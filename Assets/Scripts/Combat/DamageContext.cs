@@ -15,17 +15,20 @@ namespace ProjectU
         public float CriticalMultiplier { get; }
         public int HitMask { get; }
 
-        public DamageContext(Combatant source, AttackDataBase data, float damageMultiplier = 1f)
+        public DamageContext(Combatant source, AttackDataBase data, float damageMultiplier = 1f,
+            float flatDamage = 0f, float criticalMultiplierOverride = 0f)
         {
             IsValid = source != null && data != null;
             Source = source;
             Attacker = source != null ? source.gameObject : null;
             SourceFaction = source != null ? source.Faction : default;
             TargetRule = data != null ? data.TargetRule : default;
-            double damage = data != null ? (double)data.Damage * AttackDataBase.FiniteAtLeast(damageMultiplier, 0f) : 0;
-            Damage = (float)System.Math.Min(int.MaxValue, damage);
+            double additiveDamage = float.IsNaN(flatDamage) || float.IsInfinity(flatDamage) ? 0d : flatDamage;
+            double damage = data != null ? (double)data.Damage * AttackDataBase.FiniteAtLeast(damageMultiplier, 0f) + additiveDamage : 0d;
+            Damage = (float)System.Math.Clamp(damage, 0d, int.MaxValue);
             CanCritical = data != null && data.CanCritical;
-            CriticalMultiplier = data != null ? data.CriticalMultiplier : 1f;
+            float criticalOverride = AttackDataBase.FiniteAtLeast(criticalMultiplierOverride, 0f);
+            CriticalMultiplier = data == null ? 1f : criticalOverride >= 1f ? criticalOverride : data.CriticalMultiplier;
             HitMask = data != null ? (int)data.HitMask : 0;
         }
 

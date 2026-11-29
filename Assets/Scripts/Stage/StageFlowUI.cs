@@ -5,7 +5,6 @@ using UnityEngine.UI;
 
 namespace ProjectU
 {
-    // Rarity selection only. Reward effects will be supplied by a future reward system.
     [DefaultExecutionOrder(350), DisallowMultipleComponent]
     public sealed class StageFlowUI : MonoBehaviour
     {
@@ -23,8 +22,6 @@ namespace ProjectU
         [SerializeField] private Text restartDescription;
 
         [Header("Reward Cards")]
-        [Tooltip("Each card is rolled independently. Totals below 100 are normalized; all zero restores defaults.")]
-        [SerializeField] private RewardRarityChances rarityChances = new RewardRarityChances();
         [SerializeField] private Color commonCardColor = new Color(0.38f, 0.41f, 0.46f, 1f);
         [SerializeField] private Color rareCardColor = new Color(0.12f, 0.42f, 0.82f, 1f);
         [SerializeField] private Color epicCardColor = new Color(0.52f, 0.24f, 0.76f, 1f);
@@ -55,6 +52,7 @@ namespace ProjectU
         private bool viewReady;
         private long displayedRewardId;
         private bool selectionSubmitted;
+        private Vector2[] cardPositions;
         private bool restartFailed;
         private StageState displayedState;
 
@@ -67,11 +65,10 @@ namespace ProjectU
 
         private void Awake()
         {
-            OnValidate();
             viewReady = canvas != null && modal != null && deathModal != null && retryPanel != null &&
                 status != null && rewardTitle != null && retry != null &&
                 restart != null && restartDescription != null;
-            viewReady &= rewardCards != null && rewardCards.Length == 3;
+            viewReady &= rewardCards != null && rewardCards.Length == GameManager.RewardChoiceLimit;
             if (viewReady)
                 for (int i = 0; i < rewardCards.Length; i++)
                 {
@@ -85,13 +82,10 @@ namespace ProjectU
                 enabled = false;
                 return;
             }
+            cardPositions = new Vector2[rewardCards.Length];
+            for (int i = 0; i < rewardCards.Length; i++)
+                cardPositions[i] = ((RectTransform)rewardCards[i].Button.transform).anchoredPosition;
             canvas.gameObject.SetActive(isActiveAndEnabled);
-        }
-
-        private void OnValidate()
-        {
-            if (rarityChances == null) rarityChances = new RewardRarityChances();
-            rarityChances.Validate();
         }
 
         private void LateUpdate()
@@ -131,18 +125,14 @@ namespace ProjectU
                 {
                     displayedRewardId = game.PendingRewardId;
                     selectionSubmitted = false;
-                    foreach (RewardCardView card in rewardCards)
-                    {
-                        RewardRarity rarity = rarityChances.Roll();
-                        card.Show(rarity, CardColor(rarity));
-                    }
+                    ShowRewardChoices(game.RewardChoices);
                 }
                 rewardTitle.text = string.Format(rewardTitleFormat, game.CurrentStageIndex + 1);
                 bool opened = !modal.activeSelf;
                 modal.SetActive(true);
                 if (opened && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(RewardButton.gameObject);
             }
-            else if (!show) modal.SetActive(false);
+            else modal.SetActive(false);
             bool showDeath = game.Result == GameResult.Lost;
             bool openedDeath = showDeath && !deathModal.activeSelf;
             if (openedDeath) restartFailed = false;
@@ -153,6 +143,18 @@ namespace ProjectU
                 restartDescription.text = game.IsRestarting ? restartingMessage :
                     !restartFailed ? deathMessage : restartFailedMessage;
                 if (openedDeath && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(restart.gameObject);
+            }
+        }
+
+        private void ShowRewardChoices(IReadOnlyList<AugmentationBase> choices)
+        {
+            float offsetX = (cardPositions[cardPositions.Length - 1].x - cardPositions[choices.Count - 1].x) * 0.5f;
+            for (int i = 0; i < rewardCards.Length; i++)
+            {
+                RewardCardView view = rewardCards[i];
+                if (i >= choices.Count) { view.Hide(); continue; }
+                ((RectTransform)view.Button.transform).anchoredPosition = cardPositions[i] + Vector2.right * offsetX;
+                view.Show(choices[i], CardColor(choices[i].Rarity));
             }
         }
 
@@ -171,7 +173,7 @@ namespace ProjectU
         {
             if (!isActiveAndEnabled || !IsRewardVisible || selectionSubmitted || game == null ||
                 cardIndex < 0 || cardIndex >= rewardCards.Length || !rewardCards[cardIndex].Button.interactable ||
-                !game.CompleteReward(displayedRewardId)) return;
+                !game.TrySelectReward(displayedRewardId, rewardCards[cardIndex].Definition)) return;
             selectionSubmitted = true;
             foreach (RewardCardView card in rewardCards) card.Button.interactable = false;
         }

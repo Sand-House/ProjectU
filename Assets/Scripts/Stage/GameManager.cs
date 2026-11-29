@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -11,10 +12,14 @@ namespace ProjectU
     [DefaultExecutionOrder(300), DisallowMultipleComponent]
     public sealed class GameManager : MonoBehaviour
     {
+        internal const int RewardChoiceLimit = 3;
+
         [SerializeField] private StageData[] stages = Array.Empty<StageData>();
         [SerializeField] private StageRunner stageRunner;
         [SerializeField] private PlayerMortal player;
         [SerializeField] private ProjectilePool[] projectilePools = Array.Empty<ProjectilePool>();
+        [Tooltip("Weights apply to rarities with eligible cards. A zero weight excludes that rarity.")]
+        [SerializeField] private RewardRarityChances rarityChances = new RewardRarityChances();
         private bool suspended;
         private float previousTimeScale;
         private bool rewardCompleted;
@@ -31,6 +36,7 @@ namespace ProjectU
         public GameResult Result { get; private set; }
         public int CurrentStageIndex { get; private set; }
         public long PendingRewardId { get; private set; }
+        public IReadOnlyList<AugmentationBase> RewardChoices { get; private set; } = Array.Empty<AugmentationBase>();
         public bool IsChoosingReward => PendingRewardId != 0;
         public bool IsRestarting { get; private set; }
         public bool IsGameplayEnabled { get; private set; } = true;
@@ -41,6 +47,12 @@ namespace ProjectU
         public event Action<GameResult> OnResultChanged;
         public event Action<long> OnRewardRequested;
         public event Action<bool> OnGameplayEnabledChanged;
+
+        private void OnValidate()
+        {
+            rarityChances ??= new RewardRarityChances();
+            rarityChances.Validate();
+        }
 
         private void OnEnable()
         {
@@ -85,6 +97,7 @@ namespace ProjectU
                 if (Result == GameResult.Stopped)
                 {
                     CurrentStageIndex = 0;
+                    player.GetComponent<PlayerAugmentation>()?.ResetForNewRun();
                     SetResult(GameResult.None);
                     if (revision != sessionRevision || !isActiveAndEnabled) return false;
                 }
@@ -104,8 +117,7 @@ namespace ProjectU
             // Death wins over both clearance and a queued reward completion.
             if (player == null || !player.IsAlive)
             {
-                PendingRewardId = 0;
-                rewardCompleted = false;
+                ClearReward();
                 SuspendGameplay();
                 if (stageRunner != null) stageRunner.AbortStage();
                 ReturnProjectiles();
@@ -146,23 +158,46 @@ namespace ProjectU
         public bool TryOpenReward()
         {
             if (!isActiveAndEnabled || Result != GameResult.None || State != StageState.AfterStage ||
-                IsChoosingReward || rewardCompleted || player == null || !player.IsAlive) return false;
+                IsChoosingReward || rewardCompleted || player == null || !player.isActiveAndEnabled || !player.IsAlive) return false;
+            var augmentation = player.GetComponent<PlayerAugmentation>();
+            var choices = augmentation != null ? augmentation.DrawRewards(rarityChances, RewardChoiceLimit) : Array.Empty<AugmentationBase>();
+            if (choices.Length == 0)
+            {
+                QueueRewardCompletion();
+                return true;
+            }
             int revision = sessionRevision;
             long requestId = ++rewardSequence;
             PendingRewardId = requestId;
+            RewardChoices = Array.AsReadOnly(choices);
             SetGameplayEnabled(false);
             if (revision != sessionRevision || !isActiveAndEnabled || PendingRewardId != requestId) return false;
             OnRewardRequested?.Invoke(requestId);
             return revision == sessionRevision && PendingRewardId == requestId;
         }
 
-        public bool CompleteReward(long requestId)
+        public bool TrySelectReward(long requestId, AugmentationBase card)
         {
             if (!isActiveAndEnabled || Result != GameResult.None || State != StageState.AfterStage ||
-                rewardCompleted || requestId == 0 || requestId != PendingRewardId || player == null || !player.IsAlive) return false;
+                rewardCompleted || requestId == 0 || requestId != PendingRewardId || player == null ||
+                !player.isActiveAndEnabled || !player.IsAlive || card == null || !RewardChoices.Contains(card)) return false;
+            var augmentation = player.GetComponent<PlayerAugmentation>();
+            if (augmentation == null) return false;
+            // Reserve the request before applying. A rejected effect leaves the choices available.
+            rewardCompleted = true;
+            if (!augmentation.TryApply(card))
+            {
+                rewardCompleted = false;
+                return false;
+            }
+            QueueRewardCompletion();
+            return true;
+        }
+
+        private void QueueRewardCompletion()
+        {
             rewardCompleted = true;
             rewardCompletedFrame = Time.frameCount;
-            return true;
         }
 
         // Presenter teardown releases input without granting a reward.
@@ -170,18 +205,24 @@ namespace ProjectU
         {
             if (!isActiveAndEnabled || Result != GameResult.None || State != StageState.AfterStage ||
                 rewardCompleted || requestId == 0 || requestId != PendingRewardId) return false;
-            PendingRewardId = 0;
+            ClearReward();
             SetGameplayEnabled(true);
             return true;
         }
 
         private void FinishReward()
         {
-            PendingRewardId = 0;
-            rewardCompleted = false;
+            ClearReward();
             if (CurrentStageIndex == stages.Length - 1) SetResult(GameResult.Won);
             else CurrentStageIndex++;
             SetStageState(StageState.BeforeStage);
+        }
+
+        private void ClearReward()
+        {
+            PendingRewardId = 0;
+            RewardChoices = Array.Empty<AugmentationBase>();
+            rewardCompleted = false;
         }
 
         public bool TryRetrySpawn()
@@ -255,8 +296,7 @@ namespace ProjectU
 
             IsRestarting = true;
             sessionRevision++;
-            PendingRewardId = 0;
-            rewardCompleted = false;
+            ClearReward();
             float resumeScale = suspended ? previousTimeScale : Time.timeScale;
             if (resumeScale <= 0f || float.IsNaN(resumeScale) || float.IsInfinity(resumeScale)) resumeScale = 1f;
             suspended = false;
@@ -283,8 +323,7 @@ namespace ProjectU
             try
             {
                 sessionRevision++;
-                PendingRewardId = 0;
-                rewardCompleted = false;
+                ClearReward();
                 SetGameplayEnabled(false);
                 if (stageRunner != null) stageRunner.AbortStage();
                 ReturnProjectiles();

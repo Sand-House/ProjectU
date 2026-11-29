@@ -12,6 +12,8 @@ namespace ProjectU
         private Vector3 requestedAimPoint;
         private bool hasRequestedAim;
         private float damageMultiplier = 1f;
+        private float flatDamage;
+        private float criticalMultiplierOverride;
 
         public AttackBase Attack => attack;
         public Transform Origin => attack != null ? attack.Origin : null;
@@ -27,6 +29,18 @@ namespace ProjectU
         public bool TryStart(Transform anchor, Vector3 point) => TryStart(ActionContext.Aim(anchor, point));
         public bool TryStart(Vector3 position, Vector3 point) => TryStart(ActionContext.Aim(position, point));
         public bool TryStart(Vector3 point) => TryStart(transform, point);
+
+        internal void ApplyDamageAugmentation(float amount, float criticalMultiplier)
+        {
+            flatDamage = (float)System.Math.Clamp((double)flatDamage + amount, -float.MaxValue, float.MaxValue);
+            if (criticalMultiplier > 0f) criticalMultiplierOverride = criticalMultiplier;
+        }
+
+        internal void ResetDamageAugmentation()
+        {
+            flatDamage = 0f;
+            criticalMultiplierOverride = 0f;
+        }
 
         protected override bool CheckRequirements(in ActionContext request)
         {
@@ -64,7 +78,7 @@ namespace ProjectU
             Vector3 position = fixedPosition ? pendingPosition : pendingOrigin.position;
             Vector3 point = Combat != null ? Combat.GetAimPoint() :
                 hasRequestedAim ? requestedAimPoint : position + transform.forward;
-            return attack.TryExecute(this, position, point, DamageMultiplier)
+            return attack.TryExecute(this, position, point, DamageMultiplier, flatDamage, criticalMultiplierOverride)
                 ? ActionResult.Completed : ActionResult.Failed;
         }
 

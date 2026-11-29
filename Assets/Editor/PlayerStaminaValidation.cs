@@ -70,7 +70,7 @@ namespace ProjectU.Editor
                 motor = input.GetComponent<PlayerMotor>();
                 // Isolate resource timing from the full dash/post-delay validation.
                 var motorSettings = new SerializedObject(motor);
-                stat.DashDistanceBonus += 0.1f - stat.DashDistance;
+                stat.DashDistance = 0.1f;
                 motorSettings.FindProperty("dashDuration").floatValue = 0.01f;
                 PlayerActionValidationUtility.Set(input.GetComponent<SoilderDashAction>(), "recoveryTime", 0f);
                 motorSettings.ApplyModifiedPropertiesWithoutUndo();
@@ -114,11 +114,11 @@ namespace ProjectU.Editor
                 resource.Recover(10f);
                 Check(!resource.TryConsume(1f) && resource.Current == 10f, "Disabled component rejects consumption.");
                 resource.enabled = true;
-                testStat.MaxStaminaBonus += 5f - testStat.MaxStamina;
+                testStat.MaxStamina = 5f;
                 Check(resource.Current == 5f && resource.Max == 5f, "Lower maximum clamps reads immediately.");
                 // One update commits the clamp before increasing the maximum again.
                 typeof(PlayerStamina).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(resource, null);
-                testStat.MaxStaminaBonus += 150f - testStat.MaxStamina;
+                testStat.MaxStamina = 150f;
                 Check(resource.Current == 5f, "Higher maximum does not refill.");
                 var invalidUnit = new GameObject("Invalid Stat Settings Validation");
                 invalidUnit.SetActive(false);
@@ -260,7 +260,7 @@ namespace ProjectU.Editor
                 }
                 else if (phase == 9 && stamina.Current == stamina.Max)
                 {
-                    stat.MoveSpeedBonus += 3f - stat.MoveSpeed;
+                    stat.MoveSpeed = 3f;
                     Check(motor.MoveSpeed == 3f, "Motor uses PlayerStat.MoveSpeed.");
                     Check(notifications >= 4, "Resource changes emit notifications.");
             Debug.Log("PLAYER STAMINA VALIDATION PASSED: stats, scene references, both Shift bindings, press/hold, insufficient/invalid consumption, recovery delay/reset/rate/clamp, pause/resume, max changes, Inspector starting amount, events, movement-speed source, configured dash displacement.");

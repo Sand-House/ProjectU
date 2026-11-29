@@ -34,7 +34,7 @@ namespace ProjectU.Editor
             EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
             StageFlowUI ui = UnityEngine.Object.FindFirstObjectByType<StageFlowUI>();
             Check(ui != null && ui.RewardCards.Count == 3 && ui.RewardCards.All(card => card.IsAssigned), "three saved card views are assigned");
-            var settings = new SerializedObject(ui);
+            var settings = new SerializedObject(UnityEngine.Object.FindFirstObjectByType<GameManager>());
             for (int index = 0; index < 3; index++)
             {
                 Button button = ui.RewardCards[index].Button;
@@ -156,61 +156,202 @@ namespace ProjectU.Editor
             var player = FindFirstObjectByType<PlayerMortal>();
             var stats = player.GetComponent<PlayerStat>();
             var combat = player.GetComponent<PlayerCombat>();
+            var augmentation = player.GetComponent<PlayerAugmentation>();
+            ValidateMultiStatCard();
+            var playerSettings = new SerializedObject(augmentation);
+            var character = playerSettings.FindProperty("character");
+            var common = (AugmentationCatalog)playerSettings.FindProperty("commonCatalog").objectReferenceValue;
+            var exclusive = (AugmentationCatalog)playerSettings.FindProperty("characterCatalog").objectReferenceValue;
+            var movement = common.Cards.Single(card => card.Id == "move_speed_plus_2");
+            var attack = common.Cards.Single(card => card.Id == "attack_power_plus_10_percent");
+            var primary = exclusive.Cards.Single();
+            RewardCardValidation.Check(movement is StatAugmentation && attack is StatAugmentation && primary is ActionDamageAugmentation,
+                "saved catalogs resolve the migrated cards with their concrete types");
+            float originalSpeed = stats.MoveSpeed;
+            float originalAttack = stats.AttackMultiplier;
             var settings = new SerializedObject(game);
             var stages = settings.FindProperty("stages");
             StageData stage = game.Stages[0];
-            stages.arraySize = 5;
-            for (int i = 0; i < 5; i++) stages.GetArrayElementAtIndex(i).objectReferenceValue = stage;
+            stages.arraySize = 6;
+            for (int i = 0; i < stages.arraySize; i++) stages.GetArrayElementAtIndex(i).objectReferenceValue = stage;
             settings.ApplyModifiedPropertiesWithoutUndo();
             for (int i = 0; i < 3; i++) yield return null;
             RewardCardValidation.Check(!ui.IsRewardVisible && game.State == StageState.BeforeStage, "preparation hides all reward cards");
             string[] names = { "common", "rare", "epic", "unique" };
-            for (int step = 0; step < 5; step++)
+            AugmentationBase[] selections = { primary, movement, movement, attack, attack, null };
+            long previousRequest = 0;
+            for (int step = 0; step < selections.Length; step++)
             {
-                if (step > 0)
+                if (step >= 3)
                 {
-                    var view = new SerializedObject(ui);
-                    for (int index = 0; index < 4; index++) view.FindProperty("rarityChances." + names[index]).intValue = step - 1 == index ? 25 : 0;
-                    view.ApplyModifiedPropertiesWithoutUndo();
+                    settings.Update();
+                    for (int rarityIndex = 0; rarityIndex < names.Length; rarityIndex++)
+                        settings.FindProperty("rarityChances." + names[rarityIndex]).intValue = rarityIndex == (step < 5 ? 1 : 3) ? 100 : 0;
+                    settings.ApplyModifiedPropertiesWithoutUndo();
                 }
                 RewardCardValidation.Check(game.TryStartStage(), "stage starts: " + step);
-                for (int frame = 0; frame < 25 && game.State == StageState.OnStage; frame++)
-                {
-                    foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.GetComponent<Mortal>().Dead();
-                    yield return null;
-                }
-                yield return null; yield return null;
+                yield return ClearStage(game);
+                if (selections[step] == null) break;
                 RewardCardValidation.Check(ui.IsRewardVisible && game.IsChoosingReward && !game.IsGameplayEnabled && Time.timeScale == 1f,
-                    "clear opens three cards and gates gameplay without stopping time: " + step);
-                RewardCardValidation.Check(ui.RewardCards.All(card => card.Button.isActiveAndEnabled && card.Button.interactable), "all three cards are selectable: " + step);
-                if (step > 0)
-                    RewardCardValidation.Check(ui.RewardCards.All(card => (int)card.Rarity == step - 1), "one-hot configuration appears on all three independent cards: " + names[step - 1]);
-                foreach (RewardCardView card in ui.RewardCards)
+                    "clear opens a reward and gates gameplay without stopping time: " + step);
+                var visible = ui.RewardCards.Where(card => card.Button.isActiveAndEnabled).ToArray();
+                int expectedCount = step == 0 ? 3 : step < 3 ? 2 : 1;
+                RewardCardValidation.Check(visible.Length == expectedCount && visible.All(card => card.Button.interactable) &&
+                    game.RewardChoices.SequenceEqual(visible.Select(card => card.Definition)) &&
+                    game.RewardChoices.Select(card => card.Id).Distinct().Count() == expectedCount, "UI shows the distinct offered cards only");
+                RewardCardValidation.Check(game.RewardChoices.Contains(primary) == (step == 0), "single-acquisition card disappears after selection");
+                foreach (RewardCardView card in visible)
                 {
                     RewardCardValidation.Check(card.Button.GetComponentsInChildren<Text>().Single(text => text.name == "Rarity").text == card.Rarity.ToString(), "card label matches its rarity");
+                    RewardCardValidation.Check(card.Button.GetComponentsInChildren<Text>().Single(text => text.name == "Description").text.Contains(card.Definition.Description),
+                        "description shows the offered effect");
                     Color expected = new SerializedObject(ui).FindProperty(names[(int)card.Rarity] + "CardColor").colorValue;
                     RewardCardValidation.Check(card.Button.GetComponent<Image>().color == expected, "card color matches its rarity");
                 }
-                var rarities = ui.RewardCards.Select(card => card.Rarity).ToArray();
+                var offer = game.RewardChoices;
                 UnityEngine.Random.State randomState = UnityEngine.Random.state;
-                for (int frame = 0; frame < 5; frame++) yield return null;
-                RewardCardValidation.Check(rarities.SequenceEqual(ui.RewardCards.Select(card => card.Rarity)) && randomState.Equals(UnityEngine.Random.state), "presentation refresh never rerolls the current request");
-                Capture(step == 0 ? "Default" : names[step - 1], 1280, 720);
-                if (step == 4) Capture("Unique-4x3", 1024, 768);
+                yield return null;
+                RewardCardValidation.Check(ReferenceEquals(offer, game.RewardChoices) && randomState.Equals(UnityEngine.Random.state), "presentation refresh keeps the current request");
+                if (step < 4) Capture("Choices-" + expectedCount, step == 3 ? 1024 : 1280, step == 3 ? 768 : 720);
                 long id = game.PendingRewardId;
-                float attack = stats.AttackMultiplier;
+                AugmentationBase selected = selections[step];
+                int count = augmentation.GetAcquisitionCount(selected.Id);
                 int health = player.HP, ammo = combat.CurrentAmmo;
+                RewardCardValidation.Check(!game.TrySelectReward(previousRequest, selected), "stale request is rejected");
+                if (step == 0)
+                {
+                    character.intValue = (int)AugmentationCharacter.Any;
+                    playerSettings.ApplyModifiedPropertiesWithoutUndo();
+                    RewardCardValidation.Check(!game.TrySelectReward(id, primary) && game.PendingRewardId == id &&
+                        augmentation.GetAcquisitionCount(primary.Id) == 0, "selection revalidates class and leaves a failed request open");
+                    character.intValue = (int)AugmentationCharacter.Soilder;
+                    playerSettings.ApplyModifiedPropertiesWithoutUndo();
+                }
+                else RewardCardValidation.Check(!game.TrySelectReward(id, primary), "selecting an unoffered card is rejected");
                 ui.SelectReward(-1); ui.SelectReward(3);
-                RewardCardValidation.Check(ui.RewardCards.All(card => card.Button.interactable), "invalid card indices cannot submit a choice");
-                Click(step % 3);
-                RewardCardValidation.Check(ui.RewardCards.All(card => !card.Button.interactable) && !game.CompleteReward(id), "one click locks all cards and rejects duplicate completion");
-                RewardCardValidation.Check(stats.AttackMultiplier == attack && player.HP == health && combat.CurrentAmmo == ammo, "card selection grants no actual stats, health or ammunition");
+                RewardCardValidation.Check(visible.All(card => card.Button.interactable), "invalid card indices cannot submit a choice");
+                int index = Array.FindIndex(visible, card => card.Definition == selected);
+                RewardCardValidation.Check(index >= 0, "scheduled test choice is offered");
+                Click(index);
+                RewardCardValidation.Check(augmentation.GetAcquisitionCount(selected.Id) == count + 1 &&
+                    ui.RewardCards.All(card => !card.Button.interactable) && !game.TrySelectReward(id, selected), "one click applies exactly one card");
+                RewardCardValidation.Check(player.HP == health && combat.CurrentAmmo == ammo, "selection preserves current health and ammo");
                 for (int frame = 0; frame < 4; frame++) yield return null;
                 RewardCardValidation.Check(game.State == StageState.BeforeStage && !ui.IsRewardVisible && game.IsGameplayEnabled,
                     "selected card returns to preparation and restores input: " + step);
-                RewardCardValidation.Check(!game.CompleteReward(id), "previous card request is invalid after returning to preparation");
+                previousRequest = id;
             }
-            RewardCardValidation.Check(game.Result == GameResult.Won, "final card preserves the final victory result");
+            RewardCardValidation.Check(game.Result == GameResult.Won && !game.IsChoosingReward && !ui.IsRewardVisible,
+                "an empty weighted offer skips the modal and still completes the final stage");
+            RewardCardValidation.Check(Mathf.Approximately(stats.MoveSpeed, originalSpeed + 4f) &&
+                Mathf.Approximately(stats.AttackMultiplier, originalAttack + 0.2f), "repeat purchases add speed and attack multiplier across stages");
+            IEnumerator damageChecks = VerifyPrimaryDamage(player, combat, stats.AttackMultiplier);
+            while (damageChecks.MoveNext()) yield return damageChecks.Current;
+
+            game.StopGame();
+            settings.Update();
+            settings.FindProperty("rarityChances.common").intValue = 50;
+            settings.FindProperty("rarityChances.rare").intValue = 30;
+            settings.FindProperty("rarityChances.epic").intValue = 15;
+            settings.FindProperty("rarityChances.unique").intValue = 5;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            RewardCardValidation.Check(game.TryStartStage() && stats.MoveSpeed == originalSpeed &&
+                stats.AttackMultiplier == originalAttack && augmentation.GetAcquisitionCount(primary.Id) == 0,
+                "new run starts with the character settings and no acquired cards");
+            character.intValue = (int)AugmentationCharacter.Any;
+            playerSettings.ApplyModifiedPropertiesWithoutUndo();
+            yield return ClearStage(game);
+            RewardCardValidation.Check(game.RewardChoices.Count == 2 && !game.RewardChoices.Contains(primary),
+                "another character cannot see a class-exclusive card even with its catalog connected");
+        }
+
+        private static void ValidateMultiStatCard()
+        {
+            var target = new GameObject("Multi-stat card validation");
+            var card = ScriptableObject.CreateInstance<StatAugmentation>();
+            try
+            {
+                var stats = target.AddComponent<PlayerStat>();
+                float speed = stats.MoveSpeed;
+                int magazine = stats.MaxMagazine;
+                var settings = new SerializedObject(card);
+                var changes = settings.FindProperty("changes");
+                changes.arraySize = 2;
+                var first = changes.GetArrayElementAtIndex(0);
+                var second = changes.GetArrayElementAtIndex(1);
+                var firstStat = first.FindPropertyRelative("stat");
+                var secondStat = second.FindPropertyRelative("stat");
+                firstStat.enumValueIndex = Array.IndexOf(firstStat.enumNames, nameof(PlayerStat.MoveSpeed));
+                secondStat.enumValueIndex = Array.IndexOf(secondStat.enumNames, nameof(PlayerStat.MaxMagazine));
+                first.FindPropertyRelative("amount").floatValue = 2f;
+                second.FindPropertyRelative("amount").floatValue = 0f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                RewardCardValidation.Check(!card.CanApply(target) && stats.MoveSpeed == speed && stats.MaxMagazine == magazine,
+                    "one invalid entry makes the whole card ineligible without changing stats");
+
+                second.FindPropertyRelative("amount").floatValue = 2.5f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                RewardCardValidation.Check(card.CanApply(target) && stats.MoveSpeed == speed && stats.MaxMagazine == magazine,
+                    "multi-stat eligibility is read-only");
+                card.Apply(target);
+                RewardCardValidation.Check(stats.MoveSpeed == speed + 2f && stats.MaxMagazine == magazine + 3,
+                    "one card applies both entries and rounds integer stats");
+            }
+            finally
+            {
+                Destroy(card);
+                Destroy(target);
+            }
+        }
+
+        private static IEnumerator ClearStage(GameManager game)
+        {
+            for (int frame = 0; frame < 25 && game.State == StageState.OnStage; frame++)
+            {
+                foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.GetComponent<Mortal>().Dead();
+                yield return null;
+            }
+            yield return null;
+            yield return null;
+        }
+
+        private IEnumerator VerifyPrimaryDamage(PlayerMortal player, PlayerCombat combat, float attackMultiplier)
+        {
+            var primary = (SoilderPrimaryFireAction)combat.GetAction(PlayerActionSlot.PrimaryFire);
+            var data = primary.Attack.Data;
+            var view = combat.AimCamera.GetComponent<PlayerCamera>();
+            var aim = player.GetComponent<PlayerAim>();
+            Vector3 previousPosition = player.transform.position;
+            view.enabled = false;
+            aim.enabled = false;
+            player.transform.position = new Vector3(1000f, 1000f, 1000f);
+            Vector3 muzzle = primary.Origin.position;
+            view.transform.SetPositionAndRotation(muzzle - Vector3.forward * 5f, Quaternion.identity);
+            var target = new GameObject("Reward Damage Target");
+            target.transform.position = muzzle + Vector3.forward * 4f;
+            target.AddComponent<BoxCollider>().size = Vector3.one;
+            var enemy = target.AddComponent<Combatant>();
+            enemy.Mortal.TryInitializeHealth(200);
+            var hitbox = target.AddComponent<Hitbox>();
+            Physics.SyncTransforms();
+            float damage = data.Damage * attackMultiplier + 5f;
+            RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "normal shot is accepted");
+            yield return null;
+            RewardCardValidation.Check(enemy.Mortal.HP == 200 - (int)Math.Round(damage, MidpointRounding.AwayFromZero),
+                "a real normal hit adds fixed damage after scaling");
+            yield return new WaitForSeconds(0.35f);
+            var hitboxSettings = new SerializedObject(hitbox);
+            hitboxSettings.FindProperty("isCritical").boolValue = true;
+            hitboxSettings.ApplyModifiedPropertiesWithoutUndo();
+            enemy.Mortal.TryRestoreHealth(200);
+            RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "critical shot is accepted");
+            yield return null;
+            RewardCardValidation.Check(enemy.Mortal.HP == 200 - (int)Math.Round(damage * 1.5f, MidpointRounding.AwayFromZero) &&
+                data.CriticalMultiplier == 2f && data.Damage == 30f, "a real critical hit uses 1.5 and leaves the shared attack asset intact");
+            Destroy(target);
+            player.transform.position = previousPosition;
+            aim.enabled = true;
+            view.enabled = true;
         }
 
         private void Click(int index)
@@ -233,7 +374,7 @@ namespace ProjectU.Editor
         private void Capture(string name, int width, int height)
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
-            const string folder = "Logs/RewardCards_20261110/Screenshots";
+            const string folder = "Logs/Augmentation_20261128/Screenshots";
             Directory.CreateDirectory(folder);
             Camera camera = FindFirstObjectByType<PlayerCamera>().GetComponent<Camera>();
             Canvas canvas = ui.Canvas;
@@ -256,6 +397,10 @@ namespace ProjectU.Editor
                 var cardBounds = new List<Rect>();
                 foreach (RewardCardView card in ui.RewardCards)
                 {
+                    if (!card.Button.isActiveAndEnabled) continue;
+                    Text description = card.Button.GetComponentsInChildren<Text>().Single(text => text.name == "Description");
+                    RewardCardValidation.Check(description.preferredHeight <= description.rectTransform.rect.height + 0.5f,
+                        $"description fits at {name}: {card.Definition.Id} ({description.preferredHeight} / {description.rectTransform.rect.height})");
                     Rect bounds = ScreenBounds((RectTransform)card.Button.transform, camera);
                     RewardCardValidation.Check(bounds.xMin >= 0f && bounds.yMin >= 0f && bounds.xMax <= width && bounds.yMax <= height, "render keeps card on screen: " + name);
                     RewardCardValidation.Check(!bounds.Overlaps(titleBounds) && cardBounds.All(other => !other.Overlaps(bounds)), "cards do not cover the title or each other: " + name);

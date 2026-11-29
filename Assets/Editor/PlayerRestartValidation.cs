@@ -77,6 +77,7 @@ namespace ProjectU.Editor
         private int sceneLoads;
         private double deadline;
         private long invalidatedReward;
+        private AugmentationBase invalidatedCard;
 
         private IEnumerator Start()
         {
@@ -149,6 +150,7 @@ namespace ProjectU.Editor
             }
             Check(ui.IsRewardVisible, "first stage reaches the real reward UI");
             invalidatedReward = game.PendingRewardId;
+            invalidatedCard = game.RewardChoices[0];
             Click(ui.RewardButton);
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.CurrentStageIndex == 1 && game.State == StageState.BeforeStage, "fixture reaches second-stage preparation");
@@ -157,10 +159,10 @@ namespace ProjectU.Editor
             Check(game.CurrentStageIndex == 1 && game.State == StageState.OnStage, "death fixture is actually on the second stage");
 
             PlayerStat stats = player.GetComponent<PlayerStat>();
-            stats.MaxHealthBonus += 250 - stats.MaxHealth;
-            stats.MaxMagazineBonus += 12 - stats.MaxMagazine;
-            stats.AttackMultiplierBonus += 3f - stats.AttackMultiplier;
-            stats.MoveSpeedBonus += 9f - stats.MoveSpeed;
+            stats.MaxHealth = 250;
+            stats.MaxMagazine = 12;
+            stats.AttackMultiplier = 3f;
+            stats.MoveSpeed = 9f;
             PlayerStamina stamina = player.GetComponent<PlayerStamina>();
             stamina.RecoveryRate = 0f;
             Check(stamina.TryConsume(75f), "fixture depletes stamina before restart");
@@ -191,7 +193,7 @@ namespace ProjectU.Editor
             Check(player.GetComponent<Combatant>().IsGameplayBlocked && Cursor.lockState == CursorLockMode.None, "death blocks gameplay but releases the UI cursor");
             Check(!combat.IsReloading && !game.TryStartStage() && !game.TryRetrySpawn(), "death cancels reload and rejects combat continuation");
             Check(game.StageRunner.RemainingEnemyCount == 0 && pool.ActiveCount == 0, "death cleans owned enemies and projectiles");
-            Check(!game.CompleteReward(invalidatedReward), "death rejects the previous stage reward token");
+            Check(!game.TrySelectReward(invalidatedReward, invalidatedCard), "death rejects the previous stage reward token");
             Capture("Death-SecondStage");
 
             GameManager previousGame = game;
@@ -211,7 +213,7 @@ namespace ProjectU.Editor
             Check(Quaternion.Angle(player.transform.rotation, startingRotation) < 0.1f &&
                 Mathf.Abs(Mathf.DeltaAngle(FindFirstObjectByType<PlayerCamera>().Yaw, startingYaw)) < 0.1f,
                 "reload restores saved player facing and camera heading");
-            Check(!game.CompleteReward(invalidatedReward), "fresh preparation cannot accept a stale reward completion");
+            Check(!game.TrySelectReward(invalidatedReward, invalidatedCard), "fresh preparation cannot accept a stale reward completion");
             Capture("Restarted-BeforeStage");
             Vector3 position = player.transform.position;
             probe.Move = Vector2.right;
@@ -232,9 +234,10 @@ namespace ProjectU.Editor
             }
             Check(ui.IsRewardVisible && game.IsChoosingReward, "restarted run can clear and request rewards normally");
             invalidatedReward = game.PendingRewardId;
+            invalidatedCard = game.RewardChoices[0];
             health.Dead();
             for (int frame = 0; frame < 4; frame++) yield return null;
-            Check(ui.IsDeathVisible && !ui.IsRewardVisible && !game.IsChoosingReward && !game.CompleteReward(invalidatedReward),
+            Check(ui.IsDeathVisible && !ui.IsRewardVisible && !game.IsChoosingReward && !game.TrySelectReward(invalidatedReward, invalidatedCard),
                 "death during reward selection replaces its modal and invalidates the request");
             Capture("Death-DuringReward");
             previousGame = game;

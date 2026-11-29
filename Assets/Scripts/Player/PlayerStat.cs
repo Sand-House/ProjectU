@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -26,39 +25,67 @@ namespace ProjectU
         [SerializeField, Min(0.01f), Tooltip("Dash distance in meters, before collision limits.")]
         private float dashDistance = 5f;
 
-        private BaseStats? initializedBaseStats;
-        private BaseStats Base => initializedBaseStats ?? new BaseStats(this);
+        private StatValues current;
+        private StatValues Values => current ?? new StatValues(this);
+        private StatValues Runtime => current ??= new StatValues(this);
 
-        public float AttackMultiplierBonus { get; set; }
-        public int MaxHealthBonus { get; set; }
-        public float MaxStaminaBonus { get; set; }
-        public float AttackSpeedBonus { get; set; }
-        public float MoveSpeedBonus { get; set; }
-        public int MaxMagazineBonus { get; set; }
-        public float ReloadDurationBonus { get; set; }
-        public float ReloadSpeedMultiplierBonus { get; set; }
-        public float DashDistanceBonus { get; set; }
-
-        public float AttackMultiplier => AddBonus(Base.AttackMultiplier, AttackMultiplierBonus, 0f);
-        public int MaxHealth => AddBonus(Base.MaxHealth, MaxHealthBonus);
-        public float MaxStamina => AddBonus(Base.MaxStamina, MaxStaminaBonus, 0f);
-        public float AttackSpeed => AddBonus(Base.AttackSpeed, AttackSpeedBonus, 0.01f);
-        public float MoveSpeed => AddBonus(Base.MoveSpeed, MoveSpeedBonus, 0f);
-        public int MaxMagazine => AddBonus(Base.MaxMagazine, MaxMagazineBonus);
-        public float ReloadDuration => AddBonus(Base.ReloadDuration, ReloadDurationBonus, 0.01f);
-        public float ReloadSpeedMultiplier => AddBonus(Base.ReloadSpeedMultiplier, ReloadSpeedMultiplierBonus, 0.01f);
-        public float DashDistance => AddBonus(Base.DashDistance, DashDistanceBonus, 0.01f);
+        public float AttackMultiplier
+        {
+            get => Values.AttackMultiplier;
+            set => Runtime.AttackMultiplier = AttackDataBase.FiniteAtLeast(value, 0f);
+        }
+        public int MaxHealth
+        {
+            get => Values.MaxHealth;
+            set => Runtime.MaxHealth = Mathf.Max(1, value);
+        }
+        public float MaxStamina
+        {
+            get => Values.MaxStamina;
+            set => Runtime.MaxStamina = AttackDataBase.FiniteAtLeast(value, 0f);
+        }
+        public float AttackSpeed
+        {
+            get => Values.AttackSpeed;
+            set => Runtime.AttackSpeed = AttackDataBase.FiniteAtLeast(value, 0.01f);
+        }
+        public float MoveSpeed
+        {
+            get => Values.MoveSpeed;
+            set => Runtime.MoveSpeed = AttackDataBase.FiniteAtLeast(value, 0f);
+        }
+        public int MaxMagazine
+        {
+            get => Values.MaxMagazine;
+            set => Runtime.MaxMagazine = Mathf.Max(1, value);
+        }
+        public float ReloadDuration
+        {
+            get => Values.ReloadDuration;
+            set => Runtime.ReloadDuration = AttackDataBase.FiniteAtLeast(value, 0.01f);
+        }
+        public float ReloadSpeedMultiplier
+        {
+            get => Values.ReloadSpeedMultiplier;
+            set => Runtime.ReloadSpeedMultiplier = AttackDataBase.FiniteAtLeast(value, 0.01f);
+        }
+        public float DashDistance
+        {
+            get => Values.DashDistance;
+            set => Runtime.DashDistance = AttackDataBase.FiniteAtLeast(value, 0.01f);
+        }
 
         private void Awake()
         {
-            initializedBaseStats ??= new BaseStats(this);
             // A repeated or late initialization must preserve existing damage and death.
-            GetComponent<Mortal>().TryInitializeHealth(MaxHealth);
+            GetComponent<Mortal>().TryInitializeHealth(Runtime.MaxHealth);
         }
+
+        internal void ResetForNewRun() => current = new StatValues(this);
 
         private void OnValidate()
         {
-            var settings = new BaseStats(this);
+            var settings = new StatValues(this);
             attackMultiplier = settings.AttackMultiplier;
             maxHealth = settings.MaxHealth;
             maxStamina = settings.MaxStamina;
@@ -70,47 +97,29 @@ namespace ProjectU
             dashDistance = settings.DashDistance;
         }
 
-        private static float ClampFinite(float value, float minimum)
+        private sealed class StatValues
         {
-            return float.IsNaN(value) || float.IsInfinity(value) ? minimum : Mathf.Max(minimum, value);
-        }
+            public float AttackMultiplier;
+            public int MaxHealth;
+            public float MaxStamina;
+            public float AttackSpeed;
+            public float MoveSpeed;
+            public int MaxMagazine;
+            public float ReloadDuration;
+            public float ReloadSpeedMultiplier;
+            public float DashDistance;
 
-        private static float AddBonus(float baseValue, float bonus, float minimum)
-        {
-            if (float.IsNaN(bonus) || float.IsInfinity(bonus))
-                return baseValue;
-
-            return (float)Math.Clamp((double)baseValue + bonus, minimum, float.MaxValue);
-        }
-
-        private static int AddBonus(int baseValue, int bonus)
-        {
-            return (int)Math.Clamp((long)baseValue + bonus, 1L, int.MaxValue);
-        }
-
-        private readonly struct BaseStats
-        {
-            public readonly float AttackMultiplier;
-            public readonly int MaxHealth;
-            public readonly float MaxStamina;
-            public readonly float AttackSpeed;
-            public readonly float MoveSpeed;
-            public readonly int MaxMagazine;
-            public readonly float ReloadDuration;
-            public readonly float ReloadSpeedMultiplier;
-            public readonly float DashDistance;
-
-            public BaseStats(PlayerStat settings)
+            public StatValues(PlayerStat settings)
             {
-                AttackMultiplier = ClampFinite(settings.attackMultiplier, 0f);
+                AttackMultiplier = AttackDataBase.FiniteAtLeast(settings.attackMultiplier, 0f);
                 MaxHealth = Mathf.Max(1, settings.maxHealth);
-                MaxStamina = ClampFinite(settings.maxStamina, 0f);
-                AttackSpeed = ClampFinite(settings.attackSpeedMultiplier, 0.01f);
-                MoveSpeed = ClampFinite(settings.moveSpeed, 0f);
+                MaxStamina = AttackDataBase.FiniteAtLeast(settings.maxStamina, 0f);
+                AttackSpeed = AttackDataBase.FiniteAtLeast(settings.attackSpeedMultiplier, 0.01f);
+                MoveSpeed = AttackDataBase.FiniteAtLeast(settings.moveSpeed, 0f);
                 MaxMagazine = Mathf.Max(1, settings.maxMagazine);
-                ReloadDuration = ClampFinite(settings.reloadDuration, 0.01f);
-                ReloadSpeedMultiplier = ClampFinite(settings.reloadSpeedMultiplier, 0.01f);
-                DashDistance = ClampFinite(settings.dashDistance, 0.01f);
+                ReloadDuration = AttackDataBase.FiniteAtLeast(settings.reloadDuration, 0.01f);
+                ReloadSpeedMultiplier = AttackDataBase.FiniteAtLeast(settings.reloadSpeedMultiplier, 0.01f);
+                DashDistance = AttackDataBase.FiniteAtLeast(settings.dashDistance, 0.01f);
             }
         }
     }

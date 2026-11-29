@@ -19,7 +19,8 @@ namespace ProjectU
         public event Action OnExecuted;
 
         // Action timing and authorization precede this synchronous effect call.
-        internal bool TryExecute(ActionBase action, Vector3 position, Vector3 worldAimPoint, float damageMultiplier)
+        internal bool TryExecute(ActionBase action, Vector3 position, Vector3 worldAimPoint, float damageMultiplier,
+            float flatDamage = 0f, float criticalMultiplierOverride = 0f)
         {
             if (action == null || !action.IsExecuting || action.Owner != Owner ||
                 !IsConfiguredForExecution || Time.timeScale <= 0f ||
@@ -29,7 +30,7 @@ namespace ProjectU
             LastAttackPosition = origin;
             Vector3 direction = worldAimPoint - origin;
             if (direction.sqrMagnitude < 0.0001f) direction = transform.forward;
-            var context = new DamageContext(Owner, Data, AttackDataBase.FiniteAtLeast(damageMultiplier, 0f));
+            var context = new DamageContext(Owner, Data, damageMultiplier, flatDamage, criticalMultiplierOverride);
             if (!ExecuteAttack(origin, direction.normalized, context)) return false;
             OnExecuted?.Invoke();
             return true;

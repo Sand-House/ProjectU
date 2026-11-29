@@ -10,19 +10,30 @@ namespace ProjectU
         [SerializeField] private Button button;
         [SerializeField] private Image background;
         [SerializeField] private Text rarityLabel;
+        [SerializeField] private Text descriptionLabel;
 
         public Button Button => button;
-        public RewardRarity Rarity { get; private set; }
-        public bool IsAssigned => button != null && background != null && rarityLabel != null;
+        public AugmentationBase Definition { get; private set; }
+        public RewardRarity Rarity => Definition != null ? Definition.Rarity : default;
+        public bool IsAssigned => button != null && background != null && rarityLabel != null && descriptionLabel != null;
 
-        public void Show(RewardRarity rarity, Color color)
+        public void Show(AugmentationBase definition, Color color)
         {
-            Rarity = rarity;
+            Definition = definition;
             background.color = color;
-            rarityLabel.text = rarity.ToString();
-            Color textColor = rarity == RewardRarity.Unique ? new Color(0.08f, 0.1f, 0.14f, 1f) : Color.white;
+            rarityLabel.text = Rarity.ToString();
+            descriptionLabel.text = definition.Title + "\n" + definition.Description;
+            Color textColor = Rarity == RewardRarity.Unique ? new Color(0.08f, 0.1f, 0.14f, 1f) : Color.white;
             foreach (Text label in button.GetComponentsInChildren<Text>(true)) label.color = textColor;
             button.interactable = true;
+            button.gameObject.SetActive(true);
+        }
+
+        public void Hide()
+        {
+            Definition = null;
+            button.interactable = false;
+            button.gameObject.SetActive(false);
         }
     }
 }

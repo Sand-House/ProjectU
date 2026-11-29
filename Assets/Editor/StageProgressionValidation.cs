@@ -314,7 +314,7 @@ namespace ProjectU.Editor
             Check(!combat.IsReloading && combat.CurrentAmmo == ammo, "reset cancels reload without refilling ammo");
             Check(pool.ActiveCount == 0 && Time.timeScale == 0.5f, "projectiles returned while reward preserves world time");
             Check(player.GetComponent<Combatant>().IsGameplayBlocked && !grenade.TryStart(), "gameplay gate rejects direct actions during reward");
-            Check(ui.IsRewardVisible && ui.RewardButton.interactable, "actual dummy reward button is visible and selectable");
+            Check(ui.IsRewardVisible && ui.RewardButton.interactable, "actual reward button is visible and selectable");
             Check(player.GetComponent<PlayerController>().BufferedAction == PlayerActionSlot.None &&
                 !player.GetComponent<PlayerMotor>().IsDashing, "modal clears buffered input and dash movement");
             Capture("AfterStage-Reward");
@@ -330,11 +330,12 @@ namespace ProjectU.Editor
             reader.enabled = true;
             Check(Cursor.lockState == CursorLockMode.None, "reader reactivation cannot capture cursor during reward");
             long firstRewardId = game.PendingRewardId;
+            AugmentationBase firstRewardCard = game.RewardChoices[0];
             for (int frame = 0; frame < 5; frame++) yield return null;
             Check(rewards == 1 && game.CurrentStageIndex == 0, "reward wait never advances on elapsed time");
-            Check(!game.CompleteReward(firstRewardId + 1), "wrong reward completion token rejected");
+            Check(!game.TrySelectReward(firstRewardId + 1, firstRewardCard), "wrong reward completion token rejected");
             ClickReward();
-            Check(!ui.RewardButton.interactable && !game.CompleteReward(firstRewardId), "real UI submits reward completion only once");
+            Check(!ui.RewardButton.interactable && !game.TrySelectReward(firstRewardId, firstRewardCard), "real UI submits reward completion only once");
             Check(game.CurrentStageIndex == 0, "reward callback queues rather than recursively starts the stage");
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.State == StageState.BeforeStage && game.CurrentStageIndex == 1 && runner.RemainingEnemyCount == 0,
@@ -343,7 +344,7 @@ namespace ProjectU.Editor
             Check(health.IsInvincible && observedStates.Last() == StageState.BeforeStage, "reward completion keeps BeforeStage invulnerable");
             Check(!ui.IsRewardVisible && (bool)typeof(PlayerInputReader).GetField("suppressPrimaryFire", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(reader),
                 "reward closes and its selection click cannot also shoot");
-            Check(!game.CompleteReward(firstRewardId), "prior-stage completion cannot affect the next stage");
+            Check(!game.TrySelectReward(firstRewardId, firstRewardCard), "prior-stage completion cannot affect the next stage");
             for (int frame = 0; frame < 8; frame++) yield return null;
             Check(runner.RemainingEnemyCount == 0, "next stage waits indefinitely for a fresh start interaction");
             probe.PlaceNearStarter();
@@ -352,8 +353,9 @@ namespace ProjectU.Editor
             foreach (EnemyAI enemy in Enemies()) enemy.GetComponent<Mortal>().Dead();
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.State == StageState.AfterStage && game.PendingRewardId != firstRewardId, "last stage also has its own reward request");
-            Check(!game.CompleteReward(firstRewardId), "stale reward token cannot finish a newer request");
+            Check(!game.TrySelectReward(firstRewardId, firstRewardCard), "stale reward token cannot finish a newer request");
             long canceledReward = game.PendingRewardId;
+            AugmentationBase canceledCard = game.RewardChoices[0];
             ui.enabled = false;
             Check(!game.IsChoosingReward && game.State == StageState.AfterStage && !player.GetComponent<Combatant>().IsGameplayBlocked,
                 "presenter teardown releases input and preserves AfterStage");
@@ -366,7 +368,7 @@ namespace ProjectU.Editor
             protectedHP = health.HP;
             health.TakeDamage(20, null);
             Check(health.HP == protectedHP, "freely moving AfterStage player ignores actual damage");
-            Check(!game.CompleteReward(canceledReward), "canceled reward token is rejected");
+            Check(!game.TrySelectReward(canceledReward, canceledCard), "canceled reward token is rejected");
             ui.enabled = true;
             probe.Interact = true;
             yield return null;
@@ -382,7 +384,7 @@ namespace ProjectU.Editor
             Check(resetsObserveCleanup, "stage observers receive AfterStage after world projectile cleanup");
             game.StopGame();
             Check(game.Result == GameResult.Stopped && Time.timeScale == 0.5f && runner.RemainingEnemyCount == 0, "stop releases suspension and clears stage ownership");
-            Check(!game.CompleteReward(firstRewardId), "stopped run rejects old rewards");
+            Check(!game.TrySelectReward(firstRewardId, firstRewardCard), "stopped run rejects old rewards");
 
             ConfigureGame(oneWave);
             Check(game.TryStartStage(), "placeholder reward game starts");
@@ -391,9 +393,10 @@ namespace ProjectU.Editor
             Check(game.State == StageState.AfterStage && game.Result == GameResult.None && ui.IsRewardVisible,
                 "dummy reward never completes itself on elapsed time");
             long interruptedReward = game.PendingRewardId;
+            AugmentationBase interruptedCard = game.RewardChoices[0];
             game.StopGame();
             for (int frame = 0; frame < 3; frame++) yield return null;
-            Check(!ui.IsRewardVisible && !game.CompleteReward(interruptedReward), "stop closes dummy UI and invalidates its token");
+            Check(!ui.IsRewardVisible && !game.TrySelectReward(interruptedReward, interruptedCard), "stop closes reward UI and invalidates its token");
 
             foreach (EnemySpawner spawner in spawners) spawner.enabled = false;
             int eventsBeforeFailure = observedStates.Count;

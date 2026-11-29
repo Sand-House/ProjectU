@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: TempPrimaryFire
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.HitscanAttackData
   damage: 30
-  canCritical: 0
+  canCritical: 1
   criticalMultiplier: 2
   targetRule: 0
   hitMask:

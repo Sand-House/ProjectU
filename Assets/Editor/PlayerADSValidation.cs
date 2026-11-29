@@ -478,7 +478,7 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.3f);
             Check(view.AimBlend == 0f && Near(motor.MoveSpeed, stat.MoveSpeed), "reward gate restores camera and movement ratio");
             held = 0;
-            Check(game.CompleteReward(game.PendingRewardId), "reward completion is accepted");
+            Check(game.TrySelectReward(game.PendingRewardId, game.RewardChoices[0]), "reward completion is accepted");
             yield return new WaitForSeconds(0.08f);
             Check(game.State == StageState.BeforeStage && game.IsGameplayEnabled, "normal phase and input return after reward");
             held = Secondary;
@@ -550,9 +550,9 @@ namespace ProjectU.Editor
             var effect = input.gameObject.AddComponent<PlayerADSEffectProbe>();
             Check(Near(motor.MoveSpeed, stat.MoveSpeed * 0.5f * 0.8f),
                 "ADS composes with another movement modifier without overwriting base stats");
-            float savedBonus = stat.MoveSpeedBonus;
+            float savedSpeed = stat.MoveSpeed;
             float upgradedSpeed = stat.MoveSpeed + 2f;
-            stat.MoveSpeedBonus += 2f;
+            stat.MoveSpeed += 2f;
             Check(Near(motor.MoveSpeed, upgradedSpeed * 0.5f * 0.8f),
                 "speed upgrades remain live while independent modifiers are active");
             held = 0;
@@ -563,7 +563,7 @@ namespace ProjectU.Editor
             effect.enabled = false;
             Check(Near(motor.MoveSpeed, stat.MoveSpeed) && !input.GetComponent<Combatant>().IsInteractionBlocked,
                 "disabled generic modifiers stop contributing immediately");
-            stat.MoveSpeedBonus = savedBonus;
+            stat.MoveSpeed = savedSpeed;
             Destroy(effect);
 
             // Acceptance timing, including a nonzero windup, is intentionally preserved.

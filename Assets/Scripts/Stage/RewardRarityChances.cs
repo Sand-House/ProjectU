@@ -32,12 +32,26 @@ namespace ProjectU
 
         public RewardRarity Roll()
         {
+            TryRoll(0b1111, out RewardRarity rarity);
+            return rarity;
+        }
+
+        internal bool TryRoll(int availableRarities, out RewardRarity rarity)
+        {
             Validate();
-            int roll = UnityEngine.Random.Range(0, Total);
-            if (roll < common) return RewardRarity.Common;
-            if (roll < common + rare) return RewardRarity.Rare;
-            if (roll < common + rare + epic) return RewardRarity.Epic;
-            return RewardRarity.Unique;
+            int commonWeight = (availableRarities & (1 << (int)RewardRarity.Common)) != 0 ? common : 0;
+            int rareWeight = (availableRarities & (1 << (int)RewardRarity.Rare)) != 0 ? rare : 0;
+            int epicWeight = (availableRarities & (1 << (int)RewardRarity.Epic)) != 0 ? epic : 0;
+            int uniqueWeight = (availableRarities & (1 << (int)RewardRarity.Unique)) != 0 ? unique : 0;
+            int total = commonWeight + rareWeight + epicWeight + uniqueWeight;
+            rarity = default;
+            if (total == 0) return false;
+            int roll = UnityEngine.Random.Range(0, total);
+            if (roll < commonWeight) rarity = RewardRarity.Common;
+            else if (roll < commonWeight + rareWeight) rarity = RewardRarity.Rare;
+            else if (roll < commonWeight + rareWeight + epicWeight) rarity = RewardRarity.Epic;
+            else rarity = RewardRarity.Unique;
+            return true;
         }
     }
 }

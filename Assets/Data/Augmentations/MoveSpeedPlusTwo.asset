@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc3b062939744291a2f66b2787b65e38, type: 3}
+  m_Name: MoveSpeedPlusTwo
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
+  id: move_speed_plus_2
+  title: "이동 속도 +2"
+  description: "모든 캐릭터 · 중복 가능"
+  rarity: 0
+  character: 0
+  maxAcquisitions: 0
+  exclusiveGroup:
+  changes:
+  - stat: 0
+    amount: 2

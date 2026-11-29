@@ -10,7 +10,7 @@ namespace ProjectU.Editor
         private const float Gap = 2f;
 
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label) =>
-            (EditorGUIUtility.singleLineHeight + Gap) * 6f + 42f;
+            (EditorGUIUtility.singleLineHeight + Gap) * 6f + 54f;
 
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
@@ -36,9 +36,9 @@ namespace ProjectU.Editor
             row.y += line + Gap;
             EditorGUI.LabelField(row, "입력 합계", total + "% / 100%");
             row.y += line + Gap;
-            row.height = 40f;
+            row.height = 52f;
             EditorGUI.HelpBox(EditorGUI.IndentedRect(row),
-                "합계가 100% 미만이면 입력 비율로 정규화합니다. 모두 0이면 기본값 50 / 30 / 15 / 5로 복구합니다.", MessageType.Info);
+                "선택 가능한 카드가 남은 등급끼리 입력 비율을 적용합니다. 0인 등급은 제외하며, 모두 0이면 기본값 50 / 30 / 15 / 5로 복구합니다.", MessageType.Info);
             EditorGUI.indentLevel--;
             EditorGUI.EndProperty();
         }

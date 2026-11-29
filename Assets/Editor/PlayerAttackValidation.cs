@@ -232,13 +232,13 @@ namespace ProjectU.Editor
             // A fresh target verifies that the upgraded PlayerStat multiplier reaches the attack.
             enemy.gameObject.SetActive(false);
             Combatant scaledTarget = Target("Scaled Damage", muzzle + Vector3.forward * 4f, Faction.Enemy);
-            float savedAttackBonus = stat.AttackMultiplierBonus;
-            stat.AttackMultiplierBonus += 2f - stat.AttackMultiplier;
+            float savedAttackMultiplier = stat.AttackMultiplier;
+            stat.AttackMultiplier = 2f;
             Physics.SyncTransforms();
             pressMask = 1;
             yield return new WaitForSeconds(0.1f);
             Check(scaledTarget.Mortal.HP == 140 && primaryShots == 2, "player stat multiplier applies to connected attack");
-            stat.AttackMultiplierBonus = savedAttackBonus;
+            stat.AttackMultiplier = savedAttackMultiplier;
 
             // Runtime-only data copies exercise held fire with nonzero timings; never save them.
             scaledTarget.Mortal.IsInvincible = true;
@@ -516,8 +516,8 @@ namespace ProjectU.Editor
                 healthStat.enabled = false; healthStat.enabled = true;
                 Check(health.HP == 210, "PlayerStat reactivation does not heal");
                 PlayerActionValidationUtility.Set(healthStat, "maxHealth", 500);
-                Check(healthStat.MaxHealth == 250, "serialized settings changes after Awake preserve base health");
-                healthStat.MaxHealthBonus = 250;
+                Check(healthStat.MaxHealth == 250, "serialized settings changes after Awake preserve the current maximum");
+                healthStat.MaxHealth = 500;
                 Check(healthStat.MaxHealth == 500 && health.HP == 210,
                     "runtime MaxHealth upgrades do not implicitly refill current HP");
                 health.Dead();

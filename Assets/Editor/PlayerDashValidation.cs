@@ -341,7 +341,7 @@ namespace ProjectU.Editor
             ResetPosition();
             stamina.Recover(100f);
             var stat = input.GetComponent<PlayerStat>();
-            stat.DashDistanceBonus += 3f - stat.DashDistance;
+            stat.DashDistance = 3f;
             SetField(motor, "dashDuration", 0.4f);
             SetField(motor, "dashPostDelay", 0.25f);
             dashPress = true;
