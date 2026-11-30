@@ -10,15 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e39efaa12bee4444b20bef8526de3afe, type: 3}
-  m_Name: SoilderPrimaryFire
+  m_Name: rare_primary_fire_damage
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ActionDamageAugmentation
-  id: soilder_primary_fire
-  title: "기본 발사 강화"
-  description: "기본 발사 피해 +5\n치명타 배율 1.5배로 감소\nSoilder 전용 · 런당 1회"
+  id: rare_primary_fire_damage
+  title: "탄두 개조 : 충격탄"
+  description: "기본 발사 피해 + 5, 치명타 배율 1.5배로 감소"
   rarity: 1
   character: 1
-  maxAcquisitions: 1
-  exclusiveGroup:
-  amount: 5
+  maxAcquisitions: 0
+  exclusiveGroup: 
   actionSlot: 0
+  amount: 5
   criticalMultiplier: 1.5

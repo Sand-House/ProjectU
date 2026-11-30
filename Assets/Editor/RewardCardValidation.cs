@@ -162,9 +162,9 @@ namespace ProjectU.Editor
             var character = playerSettings.FindProperty("character");
             var common = (AugmentationCatalog)playerSettings.FindProperty("commonCatalog").objectReferenceValue;
             var exclusive = (AugmentationCatalog)playerSettings.FindProperty("characterCatalog").objectReferenceValue;
-            var movement = common.Cards.Single(card => card.Id == "move_speed_plus_2");
-            var attack = common.Cards.Single(card => card.Id == "attack_power_plus_10_percent");
-            var primary = exclusive.Cards.Single();
+            var movement = common.Cards.Single(card => card.Id == "common_move_speed");
+            var attack = common.Cards.Single(card => card.Id == "rare_attack_power");
+            var primary = exclusive.Cards.Single(card => card.Id == "rare_primary_fire_damage");
             RewardCardValidation.Check(movement is StatAugmentation && attack is StatAugmentation && primary is ActionDamageAugmentation,
                 "saved catalogs resolve the migrated cards with their concrete types");
             float originalSpeed = stats.MoveSpeed;
@@ -195,16 +195,20 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(ui.IsRewardVisible && game.IsChoosingReward && !game.IsGameplayEnabled && Time.timeScale == 1f,
                     "clear opens a reward and gates gameplay without stopping time: " + step);
                 var visible = ui.RewardCards.Where(card => card.Button.isActiveAndEnabled).ToArray();
-                int expectedCount = step == 0 ? 3 : step < 3 ? 2 : 1;
+                int primaryAcquisitions = step == 0 ? 0 : 1;
+                bool expectPrimary = primary.MaxAcquisitions == 0 || primaryAcquisitions < primary.MaxAcquisitions;
+                int expectedCount = (step < 3 ? 2 : 1) + (expectPrimary ? 1 : 0);
                 RewardCardValidation.Check(visible.Length == expectedCount && visible.All(card => card.Button.interactable) &&
                     game.RewardChoices.SequenceEqual(visible.Select(card => card.Definition)) &&
                     game.RewardChoices.Select(card => card.Id).Distinct().Count() == expectedCount, "UI shows the distinct offered cards only");
-                RewardCardValidation.Check(game.RewardChoices.Contains(primary) == (step == 0), "single-acquisition card disappears after selection");
+                RewardCardValidation.Check(game.RewardChoices.Contains(primary) == expectPrimary, "primary card follows its acquisition limit");
                 foreach (RewardCardView card in visible)
                 {
-                    RewardCardValidation.Check(card.Button.GetComponentsInChildren<Text>().Single(text => text.name == "Rarity").text == card.Rarity.ToString(), "card label matches its rarity");
-                    RewardCardValidation.Check(card.Button.GetComponentsInChildren<Text>().Single(text => text.name == "Description").text.Contains(card.Definition.Description),
-                        "description shows the offered effect");
+                    Text[] labels = card.Button.GetComponentsInChildren<Text>();
+                    RewardCardValidation.Check(labels.Single(text => text.name == "Rarity").text == card.Rarity.ToString(), "card label matches its rarity");
+                    RewardCardValidation.Check(labels.Single(text => text.name == "Title").text == card.Definition.Title &&
+                        labels.Single(text => text.name == "Description").text == card.Definition.Description,
+                        "card shows its title and effect in separate labels");
                     Color expected = new SerializedObject(ui).FindProperty(names[(int)card.Rarity] + "CardColor").colorValue;
                     RewardCardValidation.Check(card.Button.GetComponent<Image>().color == expected, "card color matches its rarity");
                 }
@@ -227,7 +231,8 @@ namespace ProjectU.Editor
                     character.intValue = (int)AugmentationCharacter.Soilder;
                     playerSettings.ApplyModifiedPropertiesWithoutUndo();
                 }
-                else RewardCardValidation.Check(!game.TrySelectReward(id, primary), "selecting an unoffered card is rejected");
+                else if (step >= 3)
+                    RewardCardValidation.Check(!game.TrySelectReward(id, movement), "selecting an unoffered card is rejected");
                 ui.SelectReward(-1); ui.SelectReward(3);
                 RewardCardValidation.Check(visible.All(card => card.Button.interactable), "invalid card indices cannot submit a choice");
                 int index = Array.FindIndex(visible, card => card.Definition == selected);
@@ -398,10 +403,21 @@ namespace ProjectU.Editor
                 foreach (RewardCardView card in ui.RewardCards)
                 {
                     if (!card.Button.isActiveAndEnabled) continue;
-                    Text description = card.Button.GetComponentsInChildren<Text>().Single(text => text.name == "Description");
-                    RewardCardValidation.Check(description.preferredHeight <= description.rectTransform.rect.height + 0.5f,
-                        $"description fits at {name}: {card.Definition.Id} ({description.preferredHeight} / {description.rectTransform.rect.height})");
+                    Text[] labels = card.Button.GetComponentsInChildren<Text>();
+                    Text rarity = labels.Single(text => text.name == "Rarity");
+                    Text cardTitle = labels.Single(text => text.name == "Title");
+                    Text description = labels.Single(text => text.name == "Description");
                     Rect bounds = ScreenBounds((RectTransform)card.Button.transform, camera);
+                    Rect rarityBounds = ScreenBounds(rarity.rectTransform, camera);
+                    Rect cardTitleBounds = ScreenBounds(cardTitle.rectTransform, camera);
+                    Rect descriptionBounds = ScreenBounds(description.rectTransform, camera);
+                    RewardCardValidation.Check(rarity.fontSize < cardTitle.fontSize && rarityBounds.xMin > bounds.center.x &&
+                        rarityBounds.xMax <= bounds.xMax && rarityBounds.yMin >= cardTitleBounds.yMax - 0.5f &&
+                        rarityBounds.yMax <= bounds.yMax, "rarity sits above the title in the upper-right corner");
+                    RewardCardValidation.Check(Mathf.Abs(cardTitleBounds.center.x - bounds.center.x) < 0.5f &&
+                        descriptionBounds.yMax < cardTitleBounds.yMin, "title is centered above the description");
+                    RewardCardValidation.Check(labels.All(label => label.preferredHeight <= label.rectTransform.rect.height + 0.5f),
+                        $"card text fits at {name}: {card.Definition.Id}");
                     RewardCardValidation.Check(bounds.xMin >= 0f && bounds.yMin >= 0f && bounds.xMax <= width && bounds.yMax <= height, "render keeps card on screen: " + name);
                     RewardCardValidation.Check(!bounds.Overlaps(titleBounds) && cardBounds.All(other => !other.Overlaps(bounds)), "cards do not cover the title or each other: " + name);
                     cardBounds.Add(bounds);

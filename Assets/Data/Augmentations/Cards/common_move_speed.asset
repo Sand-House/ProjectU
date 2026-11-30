@@ -10,15 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dc3b062939744291a2f66b2787b65e38, type: 3}
-  m_Name: AttackPowerPlusTenPercent
+  m_Name: common_move_speed
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
-  id: attack_power_plus_10_percent
-  title: "공격력 +10%"
-  description: "공격력 배율 +0.1\n모든 캐릭터 · 중복 가능"
-  rarity: 1
+  id: common_move_speed
+  title: "하체 인공 근육 강화"
+  description: "이동 속도 + 2"
+  rarity: 0
   character: 0
   maxAcquisitions: 0
   exclusiveGroup:
   changes:
-  - stat: 1
-    amount: 0.1
+  - stat: 0
+    amount: 2

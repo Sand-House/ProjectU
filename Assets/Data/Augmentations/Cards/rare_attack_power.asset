@@ -10,15 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dc3b062939744291a2f66b2787b65e38, type: 3}
-  m_Name: MoveSpeedPlusTwo
+  m_Name: rare_attack_power
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
-  id: move_speed_plus_2
-  title: "이동 속도 +2"
-  description: "모든 캐릭터 · 중복 가능"
-  rarity: 0
+  id: rare_attack_power
+  title: "전투 출력 증폭기"
+  description: "공격력 배율 + 0.1"
+  rarity: 1
   character: 0
   maxAcquisitions: 0
   exclusiveGroup:
   changes:
-  - stat: 0
-    amount: 2
+  - stat: 1
+    amount: 0.1
