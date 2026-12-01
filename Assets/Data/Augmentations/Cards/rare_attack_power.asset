@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
   id: rare_attack_power
   title: "전투 출력 증폭기"
-  description: "공격력 배율 + 0.1"
+  description: "공격력 + 10%"
   rarity: 1
   character: 0
-  maxAcquisitions: 0
+  maxAcquisitions: 5
   exclusiveGroup:
   changes:
   - stat: 1

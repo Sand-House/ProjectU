@@ -167,41 +167,39 @@ namespace ProjectU.Editor
             var primary = exclusive.Cards.Single(card => card.Id == "rare_primary_fire_damage");
             RewardCardValidation.Check(movement is StatAugmentation && attack is StatAugmentation && primary is ActionDamageAugmentation,
                 "saved catalogs resolve the migrated cards with their concrete types");
+            RewardCardValidation.Check(movement.MaxAcquisitions == 3 && attack.MaxAcquisitions == 5 && primary.MaxAcquisitions == 1,
+                "saved cards have acquisition limits of three, five, and one");
+            RewardCardValidation.Check(primary.ExclusiveGroup == "primary_fire_critical" &&
+                primary.Description == "기본 발사 피해 + 5, 치명타 피해 - 50%",
+                "saved impact rounds have their critical group and description");
             float originalSpeed = stats.MoveSpeed;
             float originalAttack = stats.AttackMultiplier;
             var settings = new SerializedObject(game);
             var stages = settings.FindProperty("stages");
             StageData stage = game.Stages[0];
-            stages.arraySize = 6;
+            AugmentationBase[] selections = { primary, movement, movement, movement, attack, attack, attack, attack, attack, null };
+            stages.arraySize = selections.Length;
             for (int i = 0; i < stages.arraySize; i++) stages.GetArrayElementAtIndex(i).objectReferenceValue = stage;
             settings.ApplyModifiedPropertiesWithoutUndo();
             for (int i = 0; i < 3; i++) yield return null;
             RewardCardValidation.Check(!ui.IsRewardVisible && game.State == StageState.BeforeStage, "preparation hides all reward cards");
             string[] names = { "common", "rare", "epic", "unique" };
-            AugmentationBase[] selections = { primary, movement, movement, attack, attack, null };
             long previousRequest = 0;
             for (int step = 0; step < selections.Length; step++)
             {
-                if (step >= 3)
-                {
-                    settings.Update();
-                    for (int rarityIndex = 0; rarityIndex < names.Length; rarityIndex++)
-                        settings.FindProperty("rarityChances." + names[rarityIndex]).intValue = rarityIndex == (step < 5 ? 1 : 3) ? 100 : 0;
-                    settings.ApplyModifiedPropertiesWithoutUndo();
-                }
                 RewardCardValidation.Check(game.TryStartStage(), "stage starts: " + step);
                 yield return ClearStage(game);
                 if (selections[step] == null) break;
                 RewardCardValidation.Check(ui.IsRewardVisible && game.IsChoosingReward && !game.IsGameplayEnabled && Time.timeScale == 1f,
                     "clear opens a reward and gates gameplay without stopping time: " + step);
                 var visible = ui.RewardCards.Where(card => card.Button.isActiveAndEnabled).ToArray();
-                int primaryAcquisitions = step == 0 ? 0 : 1;
-                bool expectPrimary = primary.MaxAcquisitions == 0 || primaryAcquisitions < primary.MaxAcquisitions;
-                int expectedCount = (step < 3 ? 2 : 1) + (expectPrimary ? 1 : 0);
+                int expectedCount = step == 0 ? 3 : step < 4 ? 2 : 1;
                 RewardCardValidation.Check(visible.Length == expectedCount && visible.All(card => card.Button.interactable) &&
                     game.RewardChoices.SequenceEqual(visible.Select(card => card.Definition)) &&
                     game.RewardChoices.Select(card => card.Id).Distinct().Count() == expectedCount, "UI shows the distinct offered cards only");
-                RewardCardValidation.Check(game.RewardChoices.Contains(primary) == expectPrimary, "primary card follows its acquisition limit");
+                RewardCardValidation.Check(game.RewardChoices.Contains(primary) == (step == 0) &&
+                    game.RewardChoices.Contains(movement) == (step < 4) && game.RewardChoices.Contains(attack),
+                    "each card is offered until its acquisition limit");
                 foreach (RewardCardView card in visible)
                 {
                     Text[] labels = card.Button.GetComponentsInChildren<Text>();
@@ -216,7 +214,12 @@ namespace ProjectU.Editor
                 UnityEngine.Random.State randomState = UnityEngine.Random.state;
                 yield return null;
                 RewardCardValidation.Check(ReferenceEquals(offer, game.RewardChoices) && randomState.Equals(UnityEngine.Random.state), "presentation refresh keeps the current request");
-                if (step < 4) Capture("Choices-" + expectedCount, step == 3 ? 1024 : 1280, step == 3 ? 768 : 720);
+                if (step == 0)
+                {
+                    Capture("Choices-3", 1280, 720);
+                    Capture("Choices-3-4x3", 1024, 768);
+                }
+                else if (step == 3) Capture("Choices-2", 1024, 768);
                 long id = game.PendingRewardId;
                 AugmentationBase selected = selections[step];
                 int count = augmentation.GetAcquisitionCount(selected.Id);
@@ -231,7 +234,7 @@ namespace ProjectU.Editor
                     character.intValue = (int)AugmentationCharacter.Soilder;
                     playerSettings.ApplyModifiedPropertiesWithoutUndo();
                 }
-                else if (step >= 3)
+                else if (step >= 4)
                     RewardCardValidation.Check(!game.TrySelectReward(id, movement), "selecting an unoffered card is rejected");
                 ui.SelectReward(-1); ui.SelectReward(3);
                 RewardCardValidation.Check(visible.All(card => card.Button.interactable), "invalid card indices cannot submit a choice");
@@ -246,20 +249,16 @@ namespace ProjectU.Editor
                     "selected card returns to preparation and restores input: " + step);
                 previousRequest = id;
             }
-            RewardCardValidation.Check(game.Result == GameResult.Won && !game.IsChoosingReward && !ui.IsRewardVisible,
-                "an empty weighted offer skips the modal and still completes the final stage");
-            RewardCardValidation.Check(Mathf.Approximately(stats.MoveSpeed, originalSpeed + 4f) &&
-                Mathf.Approximately(stats.AttackMultiplier, originalAttack + 0.2f), "repeat purchases add speed and attack multiplier across stages");
+            RewardCardValidation.Check(game.Result == GameResult.Won && game.RewardChoices.Count == 0 && !game.IsChoosingReward && !ui.IsRewardVisible,
+                "exhausting all three cards skips the final reward modal and completes the run");
+            RewardCardValidation.Check(augmentation.GetAcquisitionCount(movement.Id) == 3 &&
+                augmentation.GetAcquisitionCount(attack.Id) == 5 && augmentation.GetAcquisitionCount(primary.Id) == 1 &&
+                Mathf.Approximately(stats.MoveSpeed, originalSpeed + 6f) && Mathf.Approximately(stats.AttackMultiplier, originalAttack + 0.5f),
+                "capped purchases have the expected counts and cumulative stats");
             IEnumerator damageChecks = VerifyPrimaryDamage(player, combat, stats.AttackMultiplier);
             while (damageChecks.MoveNext()) yield return damageChecks.Current;
 
             game.StopGame();
-            settings.Update();
-            settings.FindProperty("rarityChances.common").intValue = 50;
-            settings.FindProperty("rarityChances.rare").intValue = 30;
-            settings.FindProperty("rarityChances.epic").intValue = 15;
-            settings.FindProperty("rarityChances.unique").intValue = 5;
-            settings.ApplyModifiedPropertiesWithoutUndo();
             RewardCardValidation.Check(game.TryStartStage() && stats.MoveSpeed == originalSpeed &&
                 stats.AttackMultiplier == originalAttack && augmentation.GetAcquisitionCount(primary.Id) == 0,
                 "new run starts with the character settings and no acquired cards");
@@ -268,6 +267,58 @@ namespace ProjectU.Editor
             yield return ClearStage(game);
             RewardCardValidation.Check(game.RewardChoices.Count == 2 && !game.RewardChoices.Contains(primary),
                 "another character cannot see a class-exclusive card even with its catalog connected");
+
+            IEnumerator groupChecks = VerifyCriticalGroup(game, playerSettings, primary);
+            while (groupChecks.MoveNext()) yield return groupChecks.Current;
+        }
+
+        private static IEnumerator VerifyCriticalGroup(GameManager game, SerializedObject playerSettings, AugmentationBase primary)
+        {
+            game.StopGame();
+            playerSettings.Update();
+            var commonCatalog = playerSettings.FindProperty("commonCatalog");
+            var characterCatalog = playerSettings.FindProperty("characterCatalog");
+            var originalCommon = commonCatalog.objectReferenceValue;
+            var originalCharacter = characterCatalog.objectReferenceValue;
+            var alternate = Instantiate(primary);
+            var catalog = ScriptableObject.CreateInstance<AugmentationCatalog>();
+            try
+            {
+                var alternateSettings = new SerializedObject(alternate);
+                alternateSettings.FindProperty("id").stringValue = "validation_critical_alternate";
+                alternateSettings.ApplyModifiedPropertiesWithoutUndo();
+                var catalogSettings = new SerializedObject(catalog);
+                var cards = catalogSettings.FindProperty("cards");
+                cards.arraySize = 2;
+                cards.GetArrayElementAtIndex(0).objectReferenceValue = primary;
+                cards.GetArrayElementAtIndex(1).objectReferenceValue = alternate;
+                catalogSettings.ApplyModifiedPropertiesWithoutUndo();
+                commonCatalog.objectReferenceValue = null;
+                characterCatalog.objectReferenceValue = catalog;
+                playerSettings.FindProperty("character").intValue = (int)AugmentationCharacter.Soilder;
+                playerSettings.ApplyModifiedPropertiesWithoutUndo();
+
+                RewardCardValidation.Check(game.TryStartStage(), "critical group validation starts a new run");
+                yield return ClearStage(game);
+                RewardCardValidation.Check(game.RewardChoices.Contains(primary) && game.RewardChoices.Contains(alternate),
+                    "both cards in the critical group are offered before a purchase");
+                RewardCardValidation.Check(game.TrySelectReward(game.PendingRewardId, primary), "impact rounds can be selected");
+                for (int frame = 0; frame < 4; frame++) yield return null;
+                RewardCardValidation.Check(game.TryStartStage(), "the next stage starts after impact rounds are selected");
+                yield return ClearStage(game);
+                RewardCardValidation.Check(game.State == StageState.BeforeStage && !game.IsChoosingReward && game.RewardChoices.Count == 0,
+                    "the other card in the critical group is excluded for the rest of the run");
+            }
+            finally
+            {
+                game.StopGame();
+                playerSettings.Update();
+                commonCatalog.objectReferenceValue = originalCommon;
+                characterCatalog.objectReferenceValue = originalCharacter;
+                playerSettings.ApplyModifiedPropertiesWithoutUndo();
+                Destroy(catalog);
+                Destroy(alternate);
+            }
         }
 
         private static void ValidateMultiStatCard()

@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ActionDamageAugmentation
   id: rare_primary_fire_damage
   title: "탄두 개조 : 충격탄"
-  description: "기본 발사 피해 + 5, 치명타 배율 1.5배로 감소"
+  description: "기본 발사 피해 + 5, 치명타 피해 - 50%"
   rarity: 1
   character: 1
-  maxAcquisitions: 0
-  exclusiveGroup: 
+  maxAcquisitions: 1
+  exclusiveGroup: primary_fire_critical
   actionSlot: 0
   amount: 5
   criticalMultiplier: 1.5
