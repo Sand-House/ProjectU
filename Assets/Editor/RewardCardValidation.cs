@@ -169,8 +169,8 @@ namespace ProjectU.Editor
             var precision = exclusive.Cards.Single(card => card.Id == "rare_primary_fire_critical_damage");
             RewardCardValidation.Check(movement is StatAugmentation && attack is StatAugmentation && primary is ActionDamageAugmentation,
                 "saved catalogs resolve the migrated cards with their concrete types");
-            RewardCardValidation.Check(movement.MaxAcquisitions == 3 && attack.MaxAcquisitions == 5 && primary.MaxAcquisitions == 1,
-                "saved cards have acquisition limits of three, five, and one");
+            RewardCardValidation.Check(movement.MaxAcquisitions == 0 && attack.MaxAcquisitions == 0 && primary.MaxAcquisitions == 1,
+                "movement and attack power use stat requirements while impact rounds keep their one-purchase limit");
             RewardCardValidation.Check(primary.ExclusiveGroup == "primary_fire_critical" &&
                 primary.Description == "기본 발사 피해 + 5, 치명타 피해 - 50%",
                 "saved impact rounds have their critical group and description");
@@ -208,7 +208,7 @@ namespace ProjectU.Editor
                     game.RewardChoices.Select(card => card.Id).Distinct().Count() == expectedCount, "UI shows the distinct offered cards only");
                 RewardCardValidation.Check(game.RewardChoices.Contains(primary) == (step == 0) &&
                     game.RewardChoices.Contains(movement) == (step < 4) && game.RewardChoices.Contains(attack),
-                    "each card is offered until its acquisition limit");
+                    "cards are offered until their stat or acquisition limit");
                 foreach (RewardCardView card in visible)
                 {
                     Text[] labels = card.Button.GetComponentsInChildren<Text>();
@@ -262,7 +262,7 @@ namespace ProjectU.Editor
                 "exhausting all three cards skips the final reward modal and completes the run");
             RewardCardValidation.Check(augmentation.GetAcquisitionCount(movement.Id) == 3 &&
                 augmentation.GetAcquisitionCount(attack.Id) == 5 && augmentation.GetAcquisitionCount(primary.Id) == 1 &&
-                Mathf.Approximately(stats.MoveSpeed, originalSpeed + 6f) && Mathf.Approximately(stats.AttackMultiplier, originalAttack + 0.5f),
+                Mathf.Approximately(stats.MoveSpeed, 12f) && Mathf.Approximately(stats.AttackMultiplier, 1.5f),
                 "capped purchases have the expected counts and cumulative stats");
             IEnumerator damageChecks = VerifyPrimaryDamage(player, combat, stats.AttackMultiplier);
             while (damageChecks.MoveNext()) yield return damageChecks.Current;
@@ -288,6 +288,9 @@ namespace ProjectU.Editor
             Destroy(originalSoilderCards);
             IEnumerator addedChecks = VerifyAddedCards(game, player, combat, augmentation, common, exclusive, primary, precision);
             while (addedChecks.MoveNext()) yield return addedChecks.Current;
+
+            IEnumerator statChecks = VerifyStatRequirements(game, augmentation, playerSettings, common);
+            while (statChecks.MoveNext()) yield return statChecks.Current;
         }
 
         private static AugmentationCatalog CreateCatalog(params AugmentationBase[] definitions)
@@ -367,29 +370,38 @@ namespace ProjectU.Editor
                 .CreateDelegate(typeof(Func<RewardRarityChances, int, AugmentationBase[]>), augmentation);
             var chances = new RewardRarityChances();
             RewardCardValidation.Check(draw(chances, 9).Length == 9, "all nine saved cards are initially eligible for Soilder");
-            foreach (var (card, cap) in new[] { (reload, 5), (dash, 3), (health, 8), (speed, 5), (penetration, 3), (precision, 1) })
+            foreach (var (card, purchases) in new[] { (reload, 5), (dash, 4), (health, 8), (speed, 5) })
             {
-                RewardCardValidation.Check(card.MaxAcquisitions == cap && card.CanApply(player.gameObject), "saved card is eligible: " + card.Id);
-                for (int i = 0; i < cap; i++)
-                    RewardCardValidation.Check(tryApply(card), "repeat acquisition succeeds within cap: " + card.Id);
-                RewardCardValidation.Check(!tryApply(card) && augmentation.GetAcquisitionCount(card.Id) == cap &&
-                    !draw(chances, 9).Contains(card), "capped card cannot apply or appear: " + card.Id);
+                RewardCardValidation.Check(card.MaxAcquisitions == 0 && card.CanApply(player.gameObject), "saved stat card has no acquisition limit: " + card.Id);
+                for (int i = 0; i < purchases; i++)
+                    RewardCardValidation.Check(tryApply(card), "repeat acquisition succeeds within the stat cap: " + card.Id);
+                RewardCardValidation.Check(!tryApply(card) && augmentation.GetAcquisitionCount(card.Id) == purchases &&
+                    !draw(chances, 9).Contains(card), "a card exceeding its stat cap cannot apply or appear: " + card.Id);
             }
-            RewardCardValidation.Check(Mathf.Approximately(stats.ReloadSpeedMultiplier, originalReload + 1f) &&
-                Mathf.Approximately(stats.DashDistance, originalDash + 4.5f) &&
-                Mathf.Approximately(stats.AttackSpeed, originalSpeed + 0.5f) &&
-                stats.MaxHealth == originalMaxHealth + 200 && player.HP == currentHealth,
-                "stat cards stack additively and max health preserves current HP on acquisition");
+            RewardCardValidation.Check(Mathf.Approximately(stats.ReloadSpeedMultiplier, 2f) &&
+                Mathf.Approximately(stats.DashDistance, 11f) && Mathf.Approximately(stats.AttackSpeed, 1.5f) &&
+                stats.MaxHealth == 300 && player.HP == currentHealth,
+                "stat cards reach their exact caps and max health preserves current HP on acquisition");
+
+            const int penetrationPurchases = 4;
+            RewardCardValidation.Check(penetration.MaxAcquisitions == 0, "saved penetration rounds have no acquisition limit");
+            for (int i = 0; i < penetrationPurchases; i++)
+                RewardCardValidation.Check(tryApply(penetration), "penetration rounds can be acquired again");
+            RewardCardValidation.Check(augmentation.GetAcquisitionCount(penetration.Id) == penetrationPurchases &&
+                draw(chances, 9).Contains(penetration), "penetration rounds remain eligible beyond the former limit");
+            RewardCardValidation.Check(precision.MaxAcquisitions == 1 && tryApply(precision) && !tryApply(precision) &&
+                augmentation.GetAcquisitionCount(precision.Id) == 1 && !draw(chances, 9).Contains(precision),
+                "precision rounds keep their one-purchase limit");
             RewardCardValidation.Check(!tryApply(impact) && !draw(chances, 9).Contains(impact),
                 "precision rounds exclude impact rounds for the run");
 
             var hitscan = (HitscanAttack)((PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire)).Attack;
             var data = (HitscanAttackData)hitscan.Data;
             int basePenetration = data.EnemyPenetrationCount;
-            IEnumerator shots = VerifyPrimaryDamage(player, combat, attackMultiplier, -5f, 2.5f, basePenetration + 4);
+            IEnumerator shots = VerifyPrimaryDamage(player, combat, attackMultiplier, -5f, 2.5f, basePenetration + penetrationPurchases + 1);
             while (shots.MoveNext()) yield return shots.Current;
             RewardCardValidation.Check(data.EnemyPenetrationCount == basePenetration &&
-                Mathf.Approximately(combat.GetAction(PlayerActionSlot.PrimaryFire).SpeedMultiplier, originalSpeed + 0.5f),
+                Mathf.Approximately(combat.GetAction(PlayerActionSlot.PrimaryFire).SpeedMultiplier, 1.5f),
                 "combat uses the boosted attack speed and the shared penetration stays unchanged");
             RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.Reload), "boosted reload can start after firing");
             yield return null;
@@ -408,6 +420,107 @@ namespace ProjectU.Editor
             while (shots.MoveNext()) yield return shots.Current;
         }
 
+        private static IEnumerator VerifyStatRequirements(GameManager game, PlayerAugmentation augmentation,
+            SerializedObject playerSettings, AugmentationCatalog common)
+        {
+            var card = Instantiate(common.Cards.Single(definition => definition.Id == "common_dash_distance"));
+            var cardSettings = new SerializedObject(card);
+            cardSettings.FindProperty("maxAcquisitions").intValue = 3;
+            var requirements = cardSettings.FindProperty("statRequirements");
+            var rules = new[]
+            {
+                (nameof(PlayerStat.AttackMultiplier), "Current", "AtLeast", 1.3),
+                (nameof(PlayerStat.DashDistance), "AfterApply", "AtMost", 8d),
+                (nameof(PlayerStat.MaxMagazine), "AfterApply", "GreaterThan", 3d),
+                (nameof(PlayerStat.MaxMagazine), "AfterApply", "LessThan", 5d)
+            };
+            requirements.arraySize = rules.Length;
+            for (int i = 0; i < rules.Length; i++)
+            {
+                var (stat, timing, comparison, threshold) = rules[i];
+                var requirement = requirements.GetArrayElementAtIndex(i);
+                SetEnum(requirement.FindPropertyRelative("stat"), stat);
+                SetEnum(requirement.FindPropertyRelative("timing"), timing);
+                SetEnum(requirement.FindPropertyRelative("comparison"), comparison);
+                requirement.FindPropertyRelative("threshold").doubleValue = threshold;
+            }
+            var changes = cardSettings.FindProperty("changes");
+            changes.arraySize = 3;
+            for (int i = 1; i < changes.arraySize; i++)
+            {
+                var change = changes.GetArrayElementAtIndex(i);
+                SetEnum(change.FindPropertyRelative("stat"), nameof(PlayerStat.MaxMagazine));
+                change.FindPropertyRelative("amount").floatValue = i == 1 ? -1000f : 2.5f;
+            }
+            cardSettings.ApplyModifiedPropertiesWithoutUndo();
+
+            var stats = augmentation.GetComponent<PlayerStat>();
+            var catalog = CreateCatalog(card);
+            game.StopGame();
+            playerSettings.Update();
+            var commonProperty = playerSettings.FindProperty("commonCatalog");
+            var characterProperty = playerSettings.FindProperty("characterCatalog");
+            var originalCommon = commonProperty.objectReferenceValue;
+            var originalCharacter = characterProperty.objectReferenceValue;
+            try
+            {
+                commonProperty.objectReferenceValue = catalog;
+                characterProperty.objectReferenceValue = null;
+                playerSettings.ApplyModifiedPropertiesWithoutUndo();
+
+                RewardCardValidation.Check(game.TryStartStage(), "stat requirements validation starts a new run");
+                yield return ClearStage(game);
+                RewardCardValidation.Check(!game.IsChoosingReward && game.RewardChoices.Count == 0,
+                    "a card below its current attack multiplier requirement is filtered out");
+
+                stats.AttackMultiplier = 1.3f;
+                int originalMagazine = stats.MaxMagazine;
+                RewardCardValidation.Check(game.TryStartStage(), "the next stage starts after skipping the ineligible reward");
+                yield return ClearStage(game);
+                RewardCardValidation.Check(game.RewardChoices.Contains(card) && stats.DashDistance == 5f && stats.MaxMagazine == originalMagazine,
+                    "the eligible offer previews repeated stat changes without mutating the player");
+
+                long request = game.PendingRewardId;
+                stats.DashDistance = 7f;
+                RewardCardValidation.Check(!game.TrySelectReward(request, card) && stats.DashDistance == 7f &&
+                    stats.MaxMagazine == originalMagazine && augmentation.GetAcquisitionCount(card.Id) == 0 && game.PendingRewardId == request,
+                    "selection rechecks the projected cap before applying any changes or recording the card");
+                stats.DashDistance = 5f;
+                stats.AttackMultiplier = 1.2f;
+                RewardCardValidation.Check(!game.TrySelectReward(request, card) && augmentation.GetAcquisitionCount(card.Id) == 0,
+                    "selection also rechecks the current stat requirement");
+                stats.AttackMultiplier = 1.3f;
+                RewardCardValidation.Check(game.TrySelectReward(request, card) && stats.DashDistance == 6.5f && stats.MaxMagazine == 4,
+                    "an eligible selection applies the previewed distance, minimum and rounding");
+                for (int frame = 0; frame < 4; frame++) yield return null;
+
+                RewardCardValidation.Check(game.TryStartStage(), "the next stage starts after applying the stat card");
+                yield return ClearStage(game);
+                RewardCardValidation.Check(game.RewardChoices.Contains(card) && game.TrySelectReward(game.PendingRewardId, card) &&
+                    stats.DashDistance == 8f && stats.MaxMagazine == 4, "an inclusive after-apply cap allows reaching the exact limit");
+                for (int frame = 0; frame < 4; frame++) yield return null;
+
+                RewardCardValidation.Check(game.TryStartStage(), "the next stage starts at the projected stat cap");
+                yield return ClearStage(game);
+                RewardCardValidation.Check(!game.IsChoosingReward && game.RewardChoices.Count == 0 &&
+                    augmentation.GetAcquisitionCount(card.Id) == 2 && card.MaxAcquisitions == 3,
+                    "the stat cap filters the card even with an acquisition remaining");
+            }
+            finally
+            {
+                game.StopGame();
+                playerSettings.Update();
+                commonProperty.objectReferenceValue = originalCommon;
+                characterProperty.objectReferenceValue = originalCharacter;
+                playerSettings.ApplyModifiedPropertiesWithoutUndo();
+                Destroy(catalog);
+                Destroy(card);
+            }
+        }
+
+        private static void SetEnum(SerializedProperty property, string value) =>
+            property.enumValueIndex = Array.IndexOf(property.enumNames, value);
+
         private static void ValidateMultiStatCard()
         {
             var target = new GameObject("Multi-stat card validation");
@@ -422,10 +535,8 @@ namespace ProjectU.Editor
                 changes.arraySize = 2;
                 var first = changes.GetArrayElementAtIndex(0);
                 var second = changes.GetArrayElementAtIndex(1);
-                var firstStat = first.FindPropertyRelative("stat");
-                var secondStat = second.FindPropertyRelative("stat");
-                firstStat.enumValueIndex = Array.IndexOf(firstStat.enumNames, nameof(PlayerStat.MoveSpeed));
-                secondStat.enumValueIndex = Array.IndexOf(secondStat.enumNames, nameof(PlayerStat.MaxMagazine));
+                SetEnum(first.FindPropertyRelative("stat"), nameof(PlayerStat.MoveSpeed));
+                SetEnum(second.FindPropertyRelative("stat"), nameof(PlayerStat.MaxMagazine));
                 first.FindPropertyRelative("amount").floatValue = 2f;
                 second.FindPropertyRelative("amount").floatValue = 0f;
                 settings.ApplyModifiedPropertiesWithoutUndo();

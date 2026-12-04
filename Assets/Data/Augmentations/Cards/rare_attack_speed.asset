@@ -17,8 +17,13 @@ MonoBehaviour:
   description: "공격 속도 + 10%"
   rarity: 1
   character: 0
-  maxAcquisitions: 5
+  maxAcquisitions: 0
   exclusiveGroup:
+  statRequirements:
+  - stat: 4
+    timing: 1
+    comparison: 1
+    threshold: 1.5
   changes:
   - stat: 4
     amount: 0.1

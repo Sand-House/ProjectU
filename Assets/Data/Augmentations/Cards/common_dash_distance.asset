@@ -13,12 +13,17 @@ MonoBehaviour:
   m_Name: common_dash_distance
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
   id: common_dash_distance
-  title: "키네틱 부스터"
-  description: "대시 이동 거리 증가 + 1.5m"
+  title: "\uD0A4\uB124\uD2F1 \uBD80\uC2A4\uD130"
+  description: "\uB300\uC2DC \uC774\uB3D9 \uAC70\uB9AC \uC99D\uAC00 + 1.5m"
   rarity: 0
   character: 0
-  maxAcquisitions: 3
+  maxAcquisitions: 0
   exclusiveGroup:
+  statRequirements:
+  - stat: 8
+    timing: 1
+    comparison: 1
+    threshold: 11
   changes:
   - stat: 8
     amount: 1.5

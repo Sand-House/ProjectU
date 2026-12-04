@@ -17,7 +17,7 @@ MonoBehaviour:
   description: "기본 발사 관통력 + 1"
   rarity: 1
   character: 1
-  maxAcquisitions: 3
+  maxAcquisitions: 0
   exclusiveGroup:
   actionSlot: 0
   amount: 1

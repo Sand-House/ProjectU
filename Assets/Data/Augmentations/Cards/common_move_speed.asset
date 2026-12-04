@@ -17,8 +17,13 @@ MonoBehaviour:
   description: "이동 속도 + 2"
   rarity: 0
   character: 0
-  maxAcquisitions: 3
+  maxAcquisitions: 0
   exclusiveGroup:
+  statRequirements:
+  - stat: 0
+    timing: 1
+    comparison: 1
+    threshold: 12
   changes:
   - stat: 0
     amount: 2

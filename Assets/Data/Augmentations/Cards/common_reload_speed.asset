@@ -17,8 +17,13 @@ MonoBehaviour:
   description: "장전 속도 + 20%"
   rarity: 0
   character: 0
-  maxAcquisitions: 5
+  maxAcquisitions: 0
   exclusiveGroup:
+  statRequirements:
+  - stat: 7
+    timing: 1
+    comparison: 1
+    threshold: 2
   changes:
   - stat: 7
     amount: 0.2

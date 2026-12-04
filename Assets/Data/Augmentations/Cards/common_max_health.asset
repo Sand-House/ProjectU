@@ -17,8 +17,13 @@ MonoBehaviour:
   description: "최대 체력 + 25"
   rarity: 0
   character: 0
-  maxAcquisitions: 8
+  maxAcquisitions: 0
   exclusiveGroup:
+  statRequirements:
+  - stat: 2
+    timing: 1
+    comparison: 1
+    threshold: 300
   changes:
   - stat: 2
     amount: 25

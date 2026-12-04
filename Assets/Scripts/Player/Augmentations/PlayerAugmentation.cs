@@ -71,7 +71,7 @@ namespace ProjectU
                 (card.MaxAcquisitions > 0 && GetAcquisitionCount(card.Id) >= card.MaxAcquisitions) ||
                 (!string.IsNullOrEmpty(card.ExclusiveGroup) && exclusiveGroups.TryGetValue(card.ExclusiveGroup, out string owner) && owner != card.Id)) return false;
 
-            return card.CanApply(gameObject);
+            return card.CanApply(gameObject) && card.MeetsStatRequirements(gameObject);
         }
 
         internal void ResetForNewRun()
