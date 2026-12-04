@@ -81,7 +81,12 @@ namespace ProjectU
             GetComponent<Mortal>().TryInitializeHealth(Runtime.MaxHealth);
         }
 
-        internal void ResetForNewRun() => current = new StatValues(this);
+        internal void ResetForNewRun()
+        {
+            current = new StatValues(this);
+            var mortal = GetComponent<Mortal>();
+            if (mortal.HP > MaxHealth) mortal.TryRestoreHealth(MaxHealth);
+        }
 
         private void OnValidate()
         {

@@ -12,7 +12,7 @@ namespace ProjectU
         public ProjectileBase LastProjectile { get; private set; }
         protected override bool IsConfigured => data != null && data.ProjectilePrefab != null && pool != null && pool.isActiveAndEnabled;
 
-        protected override bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context)
+        protected override bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context, int bonusEnemyPenetration)
         {
             Vector3 right = Vector3.Cross(Vector3.up, direction);
             if (right.sqrMagnitude < 0.0001f) right = transform.right;

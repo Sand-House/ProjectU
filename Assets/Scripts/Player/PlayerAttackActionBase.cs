@@ -14,6 +14,7 @@ namespace ProjectU
         private float damageMultiplier = 1f;
         private float flatDamage;
         private float criticalMultiplierOverride;
+        private int bonusEnemyPenetration;
 
         public AttackBase Attack => attack;
         public Transform Origin => attack != null ? attack.Origin : null;
@@ -36,10 +37,14 @@ namespace ProjectU
             if (criticalMultiplier > 0f) criticalMultiplierOverride = criticalMultiplier;
         }
 
-        internal void ResetDamageAugmentation()
+        internal void ApplyPenetrationAugmentation(int amount) =>
+            bonusEnemyPenetration = (int)System.Math.Min(int.MaxValue, (long)bonusEnemyPenetration + amount);
+
+        internal void ResetAugmentations()
         {
             flatDamage = 0f;
             criticalMultiplierOverride = 0f;
+            bonusEnemyPenetration = 0;
         }
 
         protected override bool CheckRequirements(in ActionContext request)
@@ -78,7 +83,7 @@ namespace ProjectU
             Vector3 position = fixedPosition ? pendingPosition : pendingOrigin.position;
             Vector3 point = Combat != null ? Combat.GetAimPoint() :
                 hasRequestedAim ? requestedAimPoint : position + transform.forward;
-            return attack.TryExecute(this, position, point, DamageMultiplier, flatDamage, criticalMultiplierOverride)
+            return attack.TryExecute(this, position, point, DamageMultiplier, flatDamage, criticalMultiplierOverride, bonusEnemyPenetration)
                 ? ActionResult.Completed : ActionResult.Failed;
         }
 

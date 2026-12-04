@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e39efaa12bee4444b20bef8526de3afe, type: 3}
+  m_Name: rare_primary_fire_critical_damage
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ActionDamageAugmentation
+  id: rare_primary_fire_critical_damage
+  title: "탄두 개조 : 정밀탄"
+  description: "기본 발사 피해 -5, 치명타 피해 + 50%"
+  rarity: 1
+  character: 1
+  maxAcquisitions: 1
+  exclusiveGroup: primary_fire_critical
+  actionSlot: 0
+  amount: -5
+  criticalMultiplier: 2.5

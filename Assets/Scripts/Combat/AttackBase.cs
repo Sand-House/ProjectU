@@ -20,7 +20,7 @@ namespace ProjectU
 
         // Action timing and authorization precede this synchronous effect call.
         internal bool TryExecute(ActionBase action, Vector3 position, Vector3 worldAimPoint, float damageMultiplier,
-            float flatDamage = 0f, float criticalMultiplierOverride = 0f)
+            float flatDamage = 0f, float criticalMultiplierOverride = 0f, int bonusEnemyPenetration = 0)
         {
             if (action == null || !action.IsExecuting || action.Owner != Owner ||
                 !IsConfiguredForExecution || Time.timeScale <= 0f ||
@@ -31,12 +31,12 @@ namespace ProjectU
             Vector3 direction = worldAimPoint - origin;
             if (direction.sqrMagnitude < 0.0001f) direction = transform.forward;
             var context = new DamageContext(Owner, Data, damageMultiplier, flatDamage, criticalMultiplierOverride);
-            if (!ExecuteAttack(origin, direction.normalized, context)) return false;
+            if (!ExecuteAttack(origin, direction.normalized, context, bonusEnemyPenetration)) return false;
             OnExecuted?.Invoke();
             return true;
         }
 
-        protected abstract bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context);
+        protected abstract bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context, int bonusEnemyPenetration);
 
         private Vector3 GetExecutionOrigin(Vector3 origin)
         {

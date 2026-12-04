@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -165,6 +166,7 @@ namespace ProjectU.Editor
             var movement = common.Cards.Single(card => card.Id == "common_move_speed");
             var attack = common.Cards.Single(card => card.Id == "rare_attack_power");
             var primary = exclusive.Cards.Single(card => card.Id == "rare_primary_fire_damage");
+            var precision = exclusive.Cards.Single(card => card.Id == "rare_primary_fire_critical_damage");
             RewardCardValidation.Check(movement is StatAugmentation && attack is StatAugmentation && primary is ActionDamageAugmentation,
                 "saved catalogs resolve the migrated cards with their concrete types");
             RewardCardValidation.Check(movement.MaxAcquisitions == 3 && attack.MaxAcquisitions == 5 && primary.MaxAcquisitions == 1,
@@ -181,6 +183,13 @@ namespace ProjectU.Editor
             stages.arraySize = selections.Length;
             for (int i = 0; i < stages.arraySize; i++) stages.GetArrayElementAtIndex(i).objectReferenceValue = stage;
             settings.ApplyModifiedPropertiesWithoutUndo();
+
+            // Keep the original UI regression deterministic while the production pool grows.
+            var originalCommonCards = CreateCatalog(movement, attack);
+            var originalSoilderCards = CreateCatalog(primary);
+            playerSettings.FindProperty("commonCatalog").objectReferenceValue = originalCommonCards;
+            playerSettings.FindProperty("characterCatalog").objectReferenceValue = originalSoilderCards;
+            playerSettings.ApplyModifiedPropertiesWithoutUndo();
             for (int i = 0; i < 3; i++) yield return null;
             RewardCardValidation.Check(!ui.IsRewardVisible && game.State == StageState.BeforeStage, "preparation hides all reward cards");
             string[] names = { "common", "rare", "epic", "unique" };
@@ -268,11 +277,33 @@ namespace ProjectU.Editor
             RewardCardValidation.Check(game.RewardChoices.Count == 2 && !game.RewardChoices.Contains(primary),
                 "another character cannot see a class-exclusive card even with its catalog connected");
 
-            IEnumerator groupChecks = VerifyCriticalGroup(game, playerSettings, primary);
+            IEnumerator groupChecks = VerifyCriticalGroup(game, playerSettings, primary, precision);
             while (groupChecks.MoveNext()) yield return groupChecks.Current;
+
+            playerSettings.Update();
+            playerSettings.FindProperty("commonCatalog").objectReferenceValue = common;
+            playerSettings.FindProperty("characterCatalog").objectReferenceValue = exclusive;
+            playerSettings.ApplyModifiedPropertiesWithoutUndo();
+            Destroy(originalCommonCards);
+            Destroy(originalSoilderCards);
+            IEnumerator addedChecks = VerifyAddedCards(game, player, combat, augmentation, common, exclusive, primary, precision);
+            while (addedChecks.MoveNext()) yield return addedChecks.Current;
         }
 
-        private static IEnumerator VerifyCriticalGroup(GameManager game, SerializedObject playerSettings, AugmentationBase primary)
+        private static AugmentationCatalog CreateCatalog(params AugmentationBase[] definitions)
+        {
+            var catalog = ScriptableObject.CreateInstance<AugmentationCatalog>();
+            var settings = new SerializedObject(catalog);
+            var cards = settings.FindProperty("cards");
+            cards.arraySize = definitions.Length;
+            for (int i = 0; i < definitions.Length; i++)
+                cards.GetArrayElementAtIndex(i).objectReferenceValue = definitions[i];
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            return catalog;
+        }
+
+        private static IEnumerator VerifyCriticalGroup(GameManager game, SerializedObject playerSettings,
+            AugmentationBase primary, AugmentationBase alternate)
         {
             game.StopGame();
             playerSettings.Update();
@@ -280,19 +311,9 @@ namespace ProjectU.Editor
             var characterCatalog = playerSettings.FindProperty("characterCatalog");
             var originalCommon = commonCatalog.objectReferenceValue;
             var originalCharacter = characterCatalog.objectReferenceValue;
-            var alternate = Instantiate(primary);
-            var catalog = ScriptableObject.CreateInstance<AugmentationCatalog>();
+            var catalog = CreateCatalog(primary, alternate);
             try
             {
-                var alternateSettings = new SerializedObject(alternate);
-                alternateSettings.FindProperty("id").stringValue = "validation_critical_alternate";
-                alternateSettings.ApplyModifiedPropertiesWithoutUndo();
-                var catalogSettings = new SerializedObject(catalog);
-                var cards = catalogSettings.FindProperty("cards");
-                cards.arraySize = 2;
-                cards.GetArrayElementAtIndex(0).objectReferenceValue = primary;
-                cards.GetArrayElementAtIndex(1).objectReferenceValue = alternate;
-                catalogSettings.ApplyModifiedPropertiesWithoutUndo();
                 commonCatalog.objectReferenceValue = null;
                 characterCatalog.objectReferenceValue = catalog;
                 playerSettings.FindProperty("character").intValue = (int)AugmentationCharacter.Soilder;
@@ -317,8 +338,74 @@ namespace ProjectU.Editor
                 characterCatalog.objectReferenceValue = originalCharacter;
                 playerSettings.ApplyModifiedPropertiesWithoutUndo();
                 Destroy(catalog);
-                Destroy(alternate);
             }
+        }
+
+        private IEnumerator VerifyAddedCards(GameManager game, PlayerMortal player, PlayerCombat combat,
+            PlayerAugmentation augmentation, AugmentationCatalog common, AugmentationCatalog soilder,
+            AugmentationBase impact, AugmentationBase precision)
+        {
+            var reload = common.Cards.Single(card => card.Id == "common_reload_speed");
+            var dash = common.Cards.Single(card => card.Id == "common_dash_distance");
+            var health = common.Cards.Single(card => card.Id == "common_max_health");
+            var speed = common.Cards.Single(card => card.Id == "rare_attack_speed");
+            var penetration = soilder.Cards.Single(card => card.Id == "rare_primary_fire_penetration");
+            RewardCardValidation.Check(common.Cards.Count == 6 && soilder.Cards.Count == 3 &&
+                common.Cards.Concat(soilder.Cards).All(card => card.name == card.Id),
+                "saved scene catalogs contain nine cards, with matching asset names and IDs");
+
+            var stats = player.GetComponent<PlayerStat>();
+            RewardCardValidation.Check(game.TryStartStage(), "start a fresh run with the saved full catalogs");
+            float originalReload = stats.ReloadSpeedMultiplier, originalDash = stats.DashDistance;
+            float originalSpeed = stats.AttackSpeed, attackMultiplier = stats.AttackMultiplier;
+            int originalMaxHealth = stats.MaxHealth, currentHealth = player.HP;
+            var tryApply = (Func<AugmentationBase, bool>)typeof(PlayerAugmentation)
+                .GetMethod("TryApply", BindingFlags.Instance | BindingFlags.NonPublic)
+                .CreateDelegate(typeof(Func<AugmentationBase, bool>), augmentation);
+            var draw = (Func<RewardRarityChances, int, AugmentationBase[]>)typeof(PlayerAugmentation)
+                .GetMethod("DrawRewards", BindingFlags.Instance | BindingFlags.NonPublic)
+                .CreateDelegate(typeof(Func<RewardRarityChances, int, AugmentationBase[]>), augmentation);
+            var chances = new RewardRarityChances();
+            RewardCardValidation.Check(draw(chances, 9).Length == 9, "all nine saved cards are initially eligible for Soilder");
+            foreach (var (card, cap) in new[] { (reload, 5), (dash, 3), (health, 8), (speed, 5), (penetration, 3), (precision, 1) })
+            {
+                RewardCardValidation.Check(card.MaxAcquisitions == cap && card.CanApply(player.gameObject), "saved card is eligible: " + card.Id);
+                for (int i = 0; i < cap; i++)
+                    RewardCardValidation.Check(tryApply(card), "repeat acquisition succeeds within cap: " + card.Id);
+                RewardCardValidation.Check(!tryApply(card) && augmentation.GetAcquisitionCount(card.Id) == cap &&
+                    !draw(chances, 9).Contains(card), "capped card cannot apply or appear: " + card.Id);
+            }
+            RewardCardValidation.Check(Mathf.Approximately(stats.ReloadSpeedMultiplier, originalReload + 1f) &&
+                Mathf.Approximately(stats.DashDistance, originalDash + 4.5f) &&
+                Mathf.Approximately(stats.AttackSpeed, originalSpeed + 0.5f) &&
+                stats.MaxHealth == originalMaxHealth + 200 && player.HP == currentHealth,
+                "stat cards stack additively and max health preserves current HP on acquisition");
+            RewardCardValidation.Check(!tryApply(impact) && !draw(chances, 9).Contains(impact),
+                "precision rounds exclude impact rounds for the run");
+
+            var hitscan = (HitscanAttack)((PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire)).Attack;
+            var data = (HitscanAttackData)hitscan.Data;
+            int basePenetration = data.EnemyPenetrationCount;
+            IEnumerator shots = VerifyPrimaryDamage(player, combat, attackMultiplier, -5f, 2.5f, basePenetration + 4);
+            while (shots.MoveNext()) yield return shots.Current;
+            RewardCardValidation.Check(data.EnemyPenetrationCount == basePenetration &&
+                Mathf.Approximately(combat.GetAction(PlayerActionSlot.PrimaryFire).SpeedMultiplier, originalSpeed + 0.5f),
+                "combat uses the boosted attack speed and the shared penetration stays unchanged");
+            RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.Reload), "boosted reload can start after firing");
+            yield return null;
+            float reloadTime = stats.ReloadDuration / stats.ReloadSpeedMultiplier;
+            RewardCardValidation.Check(combat.IsReloading && Mathf.Abs(combat.ReloadRemaining - reloadTime) <= 2f * Time.deltaTime,
+                "reload work uses the boosted reload speed");
+            yield return ClearStage(game);
+            RewardCardValidation.Check(player.HP == stats.MaxHealth && game.IsChoosingReward,
+                "stage clear restores the increased maximum HP");
+
+            game.StopGame();
+            RewardCardValidation.Check(game.TryStartStage() && stats.MaxHealth == originalMaxHealth && player.HP == originalMaxHealth &&
+                stats.ReloadSpeedMultiplier == originalReload && stats.AttackSpeed == originalSpeed && stats.DashDistance == originalDash &&
+                draw(chances, 9).Length == 9, "the new run restores base stats, HP cap and all card eligibility");
+            shots = VerifyPrimaryDamage(player, combat, attackMultiplier, 0f, data.CriticalMultiplier, basePenetration + 1);
+            while (shots.MoveNext()) yield return shots.Current;
         }
 
         private static void ValidateMultiStatCard()
@@ -371,43 +458,75 @@ namespace ProjectU.Editor
             yield return null;
         }
 
-        private IEnumerator VerifyPrimaryDamage(PlayerMortal player, PlayerCombat combat, float attackMultiplier)
+        private IEnumerator VerifyPrimaryDamage(PlayerMortal player, PlayerCombat combat, float attackMultiplier,
+            float flatDamage = 5f, float criticalMultiplier = 1.5f, int hitCount = 1)
         {
             var primary = (SoilderPrimaryFireAction)combat.GetAction(PlayerActionSlot.PrimaryFire);
-            var data = primary.Attack.Data;
+            var attack = (HitscanAttack)primary.Attack;
+            var data = attack.Data;
+            float baseDamage = data.Damage, baseCritical = data.CriticalMultiplier;
             var view = combat.AimCamera.GetComponent<PlayerCamera>();
             var aim = player.GetComponent<PlayerAim>();
+            var motor = player.GetComponent<PlayerMotor>();
             Vector3 previousPosition = player.transform.position;
+            Vector3 previousCameraPosition = view.transform.position;
+            Quaternion previousCameraRotation = view.transform.rotation;
+            float previousSpread = attack.SpreadAngleMultiplier;
             view.enabled = false;
             aim.enabled = false;
+            motor.enabled = false;
+            attack.SpreadAngleMultiplier = 0f;
             player.transform.position = new Vector3(1000f, 1000f, 1000f);
             Vector3 muzzle = primary.Origin.position;
             view.transform.SetPositionAndRotation(muzzle - Vector3.forward * 5f, Quaternion.identity);
-            var target = new GameObject("Reward Damage Target");
-            target.transform.position = muzzle + Vector3.forward * 4f;
-            target.AddComponent<BoxCollider>().size = Vector3.one;
-            var enemy = target.AddComponent<Combatant>();
-            enemy.Mortal.TryInitializeHealth(200);
-            var hitbox = target.AddComponent<Hitbox>();
-            Physics.SyncTransforms();
-            float damage = data.Damage * attackMultiplier + 5f;
-            RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "normal shot is accepted");
-            yield return null;
-            RewardCardValidation.Check(enemy.Mortal.HP == 200 - (int)Math.Round(damage, MidpointRounding.AwayFromZero),
-                "a real normal hit adds fixed damage after scaling");
-            yield return new WaitForSeconds(0.35f);
-            var hitboxSettings = new SerializedObject(hitbox);
-            hitboxSettings.FindProperty("isCritical").boolValue = true;
-            hitboxSettings.ApplyModifiedPropertiesWithoutUndo();
-            enemy.Mortal.TryRestoreHealth(200);
-            RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "critical shot is accepted");
-            yield return null;
-            RewardCardValidation.Check(enemy.Mortal.HP == 200 - (int)Math.Round(damage * 1.5f, MidpointRounding.AwayFromZero) &&
-                data.CriticalMultiplier == 2f && data.Damage == 30f, "a real critical hit uses 1.5 and leaves the shared attack asset intact");
-            Destroy(target);
-            player.transform.position = previousPosition;
-            aim.enabled = true;
-            view.enabled = true;
+            const int targetHealth = 200;
+            var targets = new Combatant[hitCount + 1];
+            try
+            {
+                for (int i = 0; i < targets.Length; i++)
+                {
+                    var target = new GameObject("Reward Damage Target");
+                    target.transform.position = muzzle + Vector3.forward * (4f + 2f * i);
+                    target.AddComponent<BoxCollider>();
+                    targets[i] = target.AddComponent<Combatant>();
+                    targets[i].Mortal.TryInitializeHealth(targetHealth);
+                    target.AddComponent<Hitbox>();
+                }
+                Physics.SyncTransforms();
+                float damage = baseDamage * attackMultiplier + flatDamage;
+                foreach (bool critical in new[] { false, true })
+                {
+                    if (critical)
+                        foreach (Combatant target in targets)
+                        {
+                            var settings = new SerializedObject(target.GetComponent<Hitbox>());
+                            settings.FindProperty("isCritical").boolValue = true;
+                            settings.ApplyModifiedPropertiesWithoutUndo();
+                            target.Mortal.TryRestoreHealth(targetHealth);
+                        }
+                    RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire),
+                        "reward-modified shot is accepted: critical=" + critical);
+                    yield return null;
+                    int expected = (int)Math.Round(damage * (critical ? criticalMultiplier : 1f), MidpointRounding.AwayFromZero);
+                    RewardCardValidation.Check(targets.Take(hitCount).All(target => target.Mortal.HP == targetHealth - expected) &&
+                        targets[hitCount].Mortal.HP == targetHealth,
+                        $"shot damages exactly {hitCount} targets for {expected} HP: critical={critical}");
+                    yield return new WaitForSeconds(0.35f);
+                }
+                RewardCardValidation.Check(data.CriticalMultiplier == baseCritical && data.Damage == baseDamage,
+                    "reward-modified shots preserve the shared damage and critical multiplier");
+            }
+            finally
+            {
+                foreach (Combatant target in targets)
+                    if (target != null) Destroy(target.gameObject);
+                attack.SpreadAngleMultiplier = previousSpread;
+                player.transform.position = previousPosition;
+                view.transform.SetPositionAndRotation(previousCameraPosition, previousCameraRotation);
+                motor.enabled = true;
+                aim.enabled = true;
+                view.enabled = true;
+            }
         }
 
         private void Click(int index)

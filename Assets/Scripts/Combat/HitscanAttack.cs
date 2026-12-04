@@ -30,7 +30,7 @@ namespace ProjectU
             set => spreadAngleMultiplier = Mathf.Clamp01(AttackDataBase.FiniteAtLeast(value, 0f));
         }
 
-        protected override bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context)
+        protected override bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context, int bonusEnemyPenetration)
         {
             consecutiveShots = ConsecutiveShots == int.MaxValue ? int.MaxValue : ConsecutiveShots + 1;
             lastShotAt = Time.timeAsDouble;
@@ -47,7 +47,7 @@ namespace ProjectU
             RaycastHit[] hits = Physics.RaycastAll(origin, direction, data.MaxDistance, data.HitMask, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             var visited = new HashSet<Combatant>();
-            long remainingTargets = (long)data.EnemyPenetrationCount + 1L;
+            long remainingTargets = 1L + data.EnemyPenetrationCount + Mathf.Max(0, bonusEnemyPenetration);
             Vector3 endPoint = origin + direction * data.MaxDistance;
             foreach (RaycastHit hit in hits)
             {

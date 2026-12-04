@@ -80,7 +80,7 @@ namespace ProjectU
             exclusiveGroups.Clear();
             GetComponent<PlayerStat>().ResetForNewRun();
             foreach (PlayerAttackActionBase action in GetComponents<PlayerAttackActionBase>())
-                action.ResetDamageAugmentation();
+                action.ResetAugmentations();
         }
     }
 }
