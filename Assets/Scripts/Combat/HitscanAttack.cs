@@ -23,7 +23,8 @@ namespace ProjectU
         public Vector3 LastShotDirection { get; private set; }
         public Vector3 LastShotEndPoint { get; private set; }
         public float LastSpreadAngle { get; private set; }
-        // Per-execution runtime modifier; shared AttackData assets are never edited.
+        // Runtime modifiers for the executing shot.
+        internal float SpreadAngleOffset { get; set; }
         public float SpreadAngleMultiplier
         {
             get => spreadAngleMultiplier;
@@ -34,7 +35,8 @@ namespace ProjectU
         {
             consecutiveShots = ConsecutiveShots == int.MaxValue ? int.MaxValue : ConsecutiveShots + 1;
             lastShotAt = Time.timeAsDouble;
-            LastSpreadAngle = consecutiveShots >= data.SpreadStartShot ? data.SpreadAngle * SpreadAngleMultiplier : 0f;
+            float spreadAngle = Mathf.Clamp(data.SpreadAngle + SpreadAngleOffset, 0f, HitscanAttackData.MaxSpreadAngle);
+            LastSpreadAngle = consecutiveShots >= data.SpreadStartShot ? spreadAngle * SpreadAngleMultiplier : 0f;
             if (LastSpreadAngle > 0f)
             {
                 // Uniform solid-angle distribution inside the cone.

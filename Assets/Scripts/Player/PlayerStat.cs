@@ -7,7 +7,8 @@ namespace ProjectU
     internal enum PlayerStatType
     {
         MoveSpeed = 0, AttackMultiplier = 1, MaxHealth = 2, MaxStamina = 3, AttackSpeed = 4,
-        MaxMagazine = 5, ReloadDuration = 6, ReloadSpeedMultiplier = 7, DashDistance = 8
+        MaxMagazine = 5, ReloadDuration = 6, ReloadSpeedMultiplier = 7, DashDistance = 8,
+        PrimaryFireSpreadOffset = 9
     }
 
     [DefaultExecutionOrder(-150), DisallowMultipleComponent]
@@ -31,6 +32,8 @@ namespace ProjectU
         private float reloadSpeedMultiplier = 1f;
         [SerializeField, Min(0.01f), Tooltip("Dash distance in meters, before collision limits.")]
         private float dashDistance = 5f;
+        [SerializeField, Tooltip("Degrees added to the primary fire spread angle before ADS scaling.")]
+        private float primaryFireSpreadOffset;
 
         private StatValues current;
         private StatValues Values => current ?? new StatValues(this);
@@ -81,6 +84,11 @@ namespace ProjectU
             get => Values.DashDistance;
             set => Runtime.DashDistance = LimitFloat(PlayerStatType.DashDistance, value);
         }
+        public float PrimaryFireSpreadOffset
+        {
+            get => Values.PrimaryFireSpreadOffset;
+            set => Runtime.PrimaryFireSpreadOffset = LimitFloat(PlayerStatType.PrimaryFireSpreadOffset, value);
+        }
 
         internal double GetValue(PlayerStatType stat) => stat switch
         {
@@ -93,6 +101,7 @@ namespace ProjectU
             PlayerStatType.ReloadDuration => ReloadDuration,
             PlayerStatType.ReloadSpeedMultiplier => ReloadSpeedMultiplier,
             PlayerStatType.DashDistance => DashDistance,
+            PlayerStatType.PrimaryFireSpreadOffset => PrimaryFireSpreadOffset,
             _ => double.NaN
         };
 
@@ -110,6 +119,7 @@ namespace ProjectU
                 case PlayerStatType.ReloadDuration: ReloadDuration = (float)value; break;
                 case PlayerStatType.ReloadSpeedMultiplier: ReloadSpeedMultiplier = (float)value; break;
                 case PlayerStatType.DashDistance: DashDistance = (float)value; break;
+                case PlayerStatType.PrimaryFireSpreadOffset: PrimaryFireSpreadOffset = (float)value; break;
             }
         }
 
@@ -128,6 +138,9 @@ namespace ProjectU
 
         private static float LimitFloat(PlayerStatType stat, float value)
         {
+            if (stat == PlayerStatType.PrimaryFireSpreadOffset)
+                return float.IsFinite(value) ? value : 0f;
+
             float minimum = stat is PlayerStatType.AttackSpeed or PlayerStatType.ReloadDuration or
                 PlayerStatType.ReloadSpeedMultiplier or PlayerStatType.DashDistance ? 0.01f : 0f;
             return AttackDataBase.FiniteAtLeast(value, minimum);
@@ -158,6 +171,7 @@ namespace ProjectU
             reloadDuration = settings.ReloadDuration;
             reloadSpeedMultiplier = settings.ReloadSpeedMultiplier;
             dashDistance = settings.DashDistance;
+            primaryFireSpreadOffset = settings.PrimaryFireSpreadOffset;
         }
 
         private sealed class StatValues
@@ -171,6 +185,7 @@ namespace ProjectU
             public float ReloadDuration;
             public float ReloadSpeedMultiplier;
             public float DashDistance;
+            public float PrimaryFireSpreadOffset;
 
             public StatValues(PlayerStat settings)
             {
@@ -183,6 +198,7 @@ namespace ProjectU
                 ReloadDuration = LimitFloat(PlayerStatType.ReloadDuration, settings.reloadDuration);
                 ReloadSpeedMultiplier = LimitFloat(PlayerStatType.ReloadSpeedMultiplier, settings.reloadSpeedMultiplier);
                 DashDistance = LimitFloat(PlayerStatType.DashDistance, settings.dashDistance);
+                PrimaryFireSpreadOffset = LimitFloat(PlayerStatType.PrimaryFireSpreadOffset, settings.primaryFireSpreadOffset);
             }
         }
     }

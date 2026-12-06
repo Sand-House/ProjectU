@@ -169,6 +169,7 @@ namespace ProjectU.Editor
             var precision = exclusive.Cards.Single(card => card.Id == "rare_primary_fire_critical_damage");
             RewardCardValidation.Check(movement is StatAugmentation && attack is StatAugmentation && primary is ActionDamageAugmentation,
                 "saved catalogs resolve the migrated cards with their concrete types");
+            RewardCardValidation.Check(movement.Title == "하체 프레임 강화", "saved movement card has the updated display title");
             RewardCardValidation.Check(movement.MaxAcquisitions == 0 && attack.MaxAcquisitions == 0 && primary.MaxAcquisitions == 1,
                 "movement and attack power use stat requirements while impact rounds keep their one-purchase limit");
             RewardCardValidation.Check(primary.ExclusiveGroup == "primary_fire_critical" &&
@@ -412,10 +413,12 @@ namespace ProjectU.Editor
             RewardCardValidation.Check(player.HP == stats.MaxHealth && game.IsChoosingReward,
                 "stage clear restores the increased maximum HP");
 
+            stats.PrimaryFireSpreadOffset = -2f;
             game.StopGame();
             RewardCardValidation.Check(game.TryStartStage() && stats.MaxHealth == originalMaxHealth && player.HP == originalMaxHealth &&
                 stats.ReloadSpeedMultiplier == originalReload && stats.AttackSpeed == originalSpeed && stats.DashDistance == originalDash &&
-                draw(chances, 9).Length == 9, "the new run restores base stats, HP cap and all card eligibility");
+                stats.PrimaryFireSpreadOffset == 0f && draw(chances, 9).Length == 9,
+                "the new run restores base stats, HP cap and all card eligibility");
             shots = VerifyPrimaryDamage(player, combat, attackMultiplier, 0f, data.CriticalMultiplier, basePenetration + 1);
             while (shots.MoveNext()) yield return shots.Current;
         }
@@ -432,7 +435,8 @@ namespace ProjectU.Editor
                 (nameof(PlayerStat.AttackMultiplier), "Current", "AtLeast", 1.3),
                 (nameof(PlayerStat.DashDistance), "AfterApply", "AtMost", 8d),
                 (nameof(PlayerStat.MaxMagazine), "AfterApply", "GreaterThan", 3d),
-                (nameof(PlayerStat.MaxMagazine), "AfterApply", "LessThan", 5d)
+                (nameof(PlayerStat.MaxMagazine), "AfterApply", "LessThan", 5d),
+                (nameof(PlayerStat.PrimaryFireSpreadOffset), "AfterApply", "AtLeast", -2d)
             };
             requirements.arraySize = rules.Length;
             for (int i = 0; i < rules.Length; i++)
@@ -445,12 +449,19 @@ namespace ProjectU.Editor
                 requirement.FindPropertyRelative("threshold").doubleValue = threshold;
             }
             var changes = cardSettings.FindProperty("changes");
-            changes.arraySize = 3;
+            var extraChanges = new[]
+            {
+                (nameof(PlayerStat.MaxMagazine), -1000f),
+                (nameof(PlayerStat.MaxMagazine), 2.5f),
+                (nameof(PlayerStat.PrimaryFireSpreadOffset), -1f)
+            };
+            changes.arraySize = 1 + extraChanges.Length;
             for (int i = 1; i < changes.arraySize; i++)
             {
+                var (stat, amount) = extraChanges[i - 1];
                 var change = changes.GetArrayElementAtIndex(i);
-                SetEnum(change.FindPropertyRelative("stat"), nameof(PlayerStat.MaxMagazine));
-                change.FindPropertyRelative("amount").floatValue = i == 1 ? -1000f : 2.5f;
+                SetEnum(change.FindPropertyRelative("stat"), stat);
+                change.FindPropertyRelative("amount").floatValue = amount;
             }
             cardSettings.ApplyModifiedPropertiesWithoutUndo();
 
@@ -490,14 +501,19 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(!game.TrySelectReward(request, card) && augmentation.GetAcquisitionCount(card.Id) == 0,
                     "selection also rechecks the current stat requirement");
                 stats.AttackMultiplier = 1.3f;
-                RewardCardValidation.Check(game.TrySelectReward(request, card) && stats.DashDistance == 6.5f && stats.MaxMagazine == 4,
-                    "an eligible selection applies the previewed distance, minimum and rounding");
+                stats.PrimaryFireSpreadOffset = -2f;
+                RewardCardValidation.Check(!game.TrySelectReward(request, card) && stats.PrimaryFireSpreadOffset == -2f &&
+                    augmentation.GetAcquisitionCount(card.Id) == 0, "selection rejects a projected offset below the negative minimum");
+                stats.PrimaryFireSpreadOffset = 0f;
+                RewardCardValidation.Check(game.TrySelectReward(request, card) && stats.DashDistance == 6.5f && stats.MaxMagazine == 4 &&
+                    stats.PrimaryFireSpreadOffset == -1f, "an eligible selection applies the previewed distance, magazine and negative offset");
                 for (int frame = 0; frame < 4; frame++) yield return null;
 
                 RewardCardValidation.Check(game.TryStartStage(), "the next stage starts after applying the stat card");
                 yield return ClearStage(game);
                 RewardCardValidation.Check(game.RewardChoices.Contains(card) && game.TrySelectReward(game.PendingRewardId, card) &&
-                    stats.DashDistance == 8f && stats.MaxMagazine == 4, "an inclusive after-apply cap allows reaching the exact limit");
+                    stats.DashDistance == 8f && stats.MaxMagazine == 4 && stats.PrimaryFireSpreadOffset == -2f,
+                    "inclusive after-apply conditions allow reaching the exact upper and lower limits");
                 for (int frame = 0; frame < 4; frame++) yield return null;
 
                 RewardCardValidation.Check(game.TryStartStage(), "the next stage starts at the projected stat cap");
@@ -505,6 +521,12 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(!game.IsChoosingReward && game.RewardChoices.Count == 0 &&
                     augmentation.GetAcquisitionCount(card.Id) == 2 && card.MaxAcquisitions == 3,
                     "the stat cap filters the card even with an acquisition remaining");
+
+                stats.DashDistance = 5f;
+                RewardCardValidation.Check(game.TryStartStage(), "the next stage starts at the spread offset minimum");
+                yield return ClearStage(game);
+                RewardCardValidation.Check(!game.IsChoosingReward && game.RewardChoices.Count == 0,
+                    "the negative offset minimum filters the card independently of the distance cap");
             }
             finally
             {

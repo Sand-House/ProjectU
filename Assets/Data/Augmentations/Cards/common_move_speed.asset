@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: common_move_speed
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
   id: common_move_speed
-  title: "하체 인공 근육 강화"
+  title: "하체 프레임 강화"
   description: "이동 속도 + 2"
   rarity: 0
   character: 0

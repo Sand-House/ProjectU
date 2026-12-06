@@ -5,14 +5,16 @@ namespace ProjectU
     [CreateAssetMenu(menuName = "ProjectU/Combat/Hitscan Attack")]
     public sealed class HitscanAttackData : AttackDataBase
     {
-        [SerializeField, Range(0f, 89f), Tooltip("Maximum spread angle in degrees. Zero disables spread.")]
+        internal const float MaxSpreadAngle = 89f;
+
+        [SerializeField, Range(0f, MaxSpreadAngle), Tooltip("Base spread angle in degrees.")]
         private float spreadAngle = 3f;
         [SerializeField, Min(1)] private int spreadStartShot = 4;
         [SerializeField, Min(0f)] private float spreadResetDelay = 0.5f;
         [SerializeField, Min(0)] private int enemyPenetrationCount;
         [SerializeField, Min(0.01f)] private float maxDistance = 100f;
 
-        public float SpreadAngle => Mathf.Min(89f, FiniteAtLeast(spreadAngle, 0f));
+        public float SpreadAngle => Mathf.Min(MaxSpreadAngle, FiniteAtLeast(spreadAngle, 0f));
         public int SpreadStartShot => Mathf.Max(1, spreadStartShot);
         public float SpreadResetDelay => FiniteAtLeast(spreadResetDelay, 0f);
         public int EnemyPenetrationCount => Mathf.Max(0, enemyPenetrationCount);

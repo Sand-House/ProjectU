@@ -208,14 +208,17 @@ namespace ProjectU.Editor
             var spreadData = Instantiate((HitscanAttackData)rifle.Data);
             Set(spreadData, "spreadStartShot", 1);
             Set(rifle, "data", spreadData);
+            Check(stat.PrimaryFireSpreadOffset == 0f, "the saved player starts with zero spread offset");
+            stat.PrimaryFireSpreadOffset = -2f;
+            float correctedSpread = baseSpread - 2f;
             shotsBefore = shots;
             held = Secondary | Primary;
             yield return new WaitForSeconds(0.85f);
             Check(shots >= shotsBefore + 3 && stance.IsAiming, "primary held fire repeats alongside ADS");
-            Check(Near(rifle.LastSpreadAngle, baseSpread * 0.5f) && rifle.SpreadAngleMultiplier == 1f,
-                "actual shots use half spread and restore the temporary execution modifier");
+            Check(Near(rifle.LastSpreadAngle, correctedSpread * 0.5f) && rifle.SpreadAngleMultiplier == 1f,
+                "actual shots halve the corrected spread and restore the temporary multiplier");
             Vector3 shotAxis = (combat.GetAimPoint() - rifle.LastAttackPosition).normalized;
-            Check(Vector3.Angle(shotAxis, rifle.LastShotDirection) <= baseSpread * 0.5f + 0.05f,
+            Check(Vector3.Angle(shotAxis, rifle.LastShotDirection) <= correctedSpread * 0.5f + 0.05f,
                 "actual hitscan direction stays inside the reduced spread cone");
             Check(((HitscanAttackData)rifle.Data).SpreadAngle == baseSpread && stat.MoveSpeed == 6f,
                 "ADS preserves base stats and shared attack configuration");
@@ -268,7 +271,8 @@ namespace ProjectU.Editor
             Capture("Returned");
             pressed = Primary;
             yield return new WaitForSeconds(0.06f);
-            Check(Near(rifle.LastSpreadAngle, baseSpread), "hip shots recover the full original spread");
+            Check(Near(rifle.LastSpreadAngle, correctedSpread), "hip shots use the base spread plus the offset");
+            stat.PrimaryFireSpreadOffset = 0f;
             held = Secondary;
             yield return new WaitForSeconds(0.04f);
             Check(primary.Phase == ActionPhase.Recovery && !stance.IsAiming && !combat.CanStart(PlayerActionSlot.SecondaryFire) &&
@@ -434,6 +438,26 @@ namespace ProjectU.Editor
             Set(stance, "transitionTime", 0.25f);
             Set(stance, "moveSpeedMultiplier", 0.5f);
             Set(stance, "spreadAngleMultiplier", 0.5f);
+
+            Set(spreadData, "spreadStartShot", 2);
+            stat.PrimaryFireSpreadOffset = 100f;
+            yield return new WaitForSeconds(0.55f);
+            shotsBefore = shots;
+            pressed = Primary;
+            yield return new WaitForSeconds(0.3f);
+            Check(shots == shotsBefore + 1 && rifle.LastSpreadAngle == 0f,
+                "positive offset waits for the consecutive-shot threshold");
+            pressed = Primary;
+            yield return new WaitForSeconds(0.3f);
+            Check(shots == shotsBefore + 2 && rifle.LastSpreadAngle == 89f,
+                "positive offset respects the maximum hitscan cone angle");
+            stat.PrimaryFireSpreadOffset = -100f;
+            pressed = Primary;
+            yield return new WaitForSeconds(0.3f);
+            Check(shots == shotsBefore + 3 && rifle.LastSpreadAngle == 0f,
+                "offset below the base spread leaves a straight shot");
+            stat.PrimaryFireSpreadOffset = 0f;
+            Set(spreadData, "spreadStartShot", 1);
 
             // Use the real manager's subscriptions, phase changes and reward gate.
             IEnumerator composition = ValidateComposition();
