@@ -7,7 +7,8 @@ namespace ProjectU
         [SerializeField] private MeleeAttackData data;
         public override AttackDataBase Data => data;
 
-        protected override bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context, int bonusEnemyPenetration)
+        protected override bool ExecuteAttack(ActionBase action, Vector3 origin, Vector3 direction, in DamageContext context,
+            int bonusEnemyPenetration)
         {
             if (data.Shape != MeleeShape.Circle && data.Shape != MeleeShape.Sector) return false;
             GetVolume(origin, direction, out Vector3 center, out Vector3 forward, out Quaternion rotation);

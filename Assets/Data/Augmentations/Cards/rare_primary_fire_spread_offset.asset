@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc3b062939744291a2f66b2787b65e38, type: 3}
+  m_Name: rare_primary_fire_spread_offset
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
+  id: rare_primary_fire_spread_offset
+  title: "\uAC15\uC120 \uC815\uBC00 \uAC1C\uC870"
+  description: "\uAE30\uBCF8 \uBC1C\uC0AC \uD0C4\uD37C\uC9D0 \uAC10\uC18C - 1\u00BA"
+  rarity: 1
+  character: 1
+  maxAcquisitions: 0
+  exclusiveGroup:
+  statRequirements:
+  - stat: 9
+    timing: 1
+    comparison: 0
+    threshold: -2
+  changes:
+  - stat: 9
+    amount: -1

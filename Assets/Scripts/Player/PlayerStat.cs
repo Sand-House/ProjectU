@@ -155,6 +155,11 @@ namespace ProjectU
         internal void ResetForNewRun()
         {
             current = new StatValues(this);
+            ClampHealthToMaximum();
+        }
+
+        internal void ClampHealthToMaximum()
+        {
             var mortal = GetComponent<Mortal>();
             if (mortal.HP > MaxHealth) mortal.TryRestoreHealth(MaxHealth);
         }

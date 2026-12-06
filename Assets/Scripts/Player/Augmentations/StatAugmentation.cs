@@ -40,8 +40,11 @@ namespace ProjectU
         public override void Apply(GameObject player)
         {
             var stats = player.GetComponent<PlayerStat>();
+            int previousMaxHealth = stats.MaxHealth;
             foreach (StatChange change in changes)
                 stats.AddValue(change.stat, change.amount);
+            if (stats.MaxHealth < previousMaxHealth)
+                stats.ClampHealthToMaximum();
         }
     }
 }

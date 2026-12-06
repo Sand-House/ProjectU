@@ -31,7 +31,8 @@ namespace ProjectU
             set => spreadAngleMultiplier = Mathf.Clamp01(AttackDataBase.FiniteAtLeast(value, 0f));
         }
 
-        protected override bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context, int bonusEnemyPenetration)
+        protected override bool ExecuteAttack(ActionBase action, Vector3 origin, Vector3 direction, in DamageContext context,
+            int bonusEnemyPenetration)
         {
             consecutiveShots = ConsecutiveShots == int.MaxValue ? int.MaxValue : ConsecutiveShots + 1;
             lastShotAt = Time.timeAsDouble;

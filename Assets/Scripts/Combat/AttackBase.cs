@@ -31,12 +31,13 @@ namespace ProjectU
             Vector3 direction = worldAimPoint - origin;
             if (direction.sqrMagnitude < 0.0001f) direction = transform.forward;
             var context = new DamageContext(Owner, Data, damageMultiplier, flatDamage, criticalMultiplierOverride);
-            if (!ExecuteAttack(origin, direction.normalized, context, bonusEnemyPenetration)) return false;
+            if (!ExecuteAttack(action, origin, direction.normalized, context, bonusEnemyPenetration)) return false;
             OnExecuted?.Invoke();
             return true;
         }
 
-        protected abstract bool ExecuteAttack(Vector3 origin, Vector3 direction, in DamageContext context, int bonusEnemyPenetration);
+        protected abstract bool ExecuteAttack(ActionBase action, Vector3 origin, Vector3 direction, in DamageContext context,
+            int bonusEnemyPenetration);
 
         private Vector3 GetExecutionOrigin(Vector3 origin)
         {

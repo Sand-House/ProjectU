@@ -40,7 +40,7 @@ namespace ProjectU
         internal void ApplyPenetrationAugmentation(int amount) =>
             bonusEnemyPenetration = (int)System.Math.Min(int.MaxValue, (long)bonusEnemyPenetration + amount);
 
-        internal void ResetAugmentations()
+        internal virtual void ResetAugmentations()
         {
             flatDamage = 0f;
             criticalMultiplierOverride = 0f;

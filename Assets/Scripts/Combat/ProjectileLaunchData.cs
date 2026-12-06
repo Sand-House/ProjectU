@@ -1,5 +1,10 @@
 namespace ProjectU
 {
+    internal interface IProjectileLaunchModifier
+    {
+        ProjectileLaunchData ModifyProjectileLaunch(in ProjectileLaunchData launch);
+    }
+
     public readonly struct ProjectileLaunchData
     {
         public DamageContext Damage { get; }
