@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a92467a8a9c4d6ebbb2cbeb46662916, type: 3}
+  m_Name: epic_grenade_focused_blast
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderGrenadeExplosionAugmentation
+  id: epic_grenade_focused_blast
+  title: "\uC9D1\uC911 \uD3ED\uBC1C \uCF54\uC5B4"
+  description: "\uC804\uC220 \uC218\uB958\uD0C4 \uD3ED\uBC1C \uBC18\uACBD - 25%, \uD53C\uD574 + 30"
+  rarity: 2
+  character: 1
+  maxAcquisitions: 1
+  exclusiveGroup: skill1_grenade_explosion
+  statRequirements: []
+  actionSlot: 2
+  radiusMultiplier: 0.75
+  flatDamage: 30

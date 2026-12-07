@@ -81,5 +81,11 @@ namespace ProjectU
 
         // Called immediately after CanApply succeeds for the same player.
         public abstract void Apply(GameObject player);
+
+        internal virtual bool TryApply(GameObject player)
+        {
+            Apply(player);
+            return true;
+        }
     }
 }

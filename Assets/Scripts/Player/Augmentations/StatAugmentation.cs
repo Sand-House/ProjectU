@@ -41,10 +41,13 @@ namespace ProjectU
         {
             var stats = player.GetComponent<PlayerStat>();
             int previousMaxHealth = stats.MaxHealth;
+            int previousMaxMagazine = stats.MaxMagazine;
             foreach (StatChange change in changes)
                 stats.AddValue(change.stat, change.amount);
             if (stats.MaxHealth < previousMaxHealth)
                 stats.ClampHealthToMaximum();
+            if (stats.MaxMagazine < previousMaxMagazine && player.TryGetComponent(out PlayerCombat combat))
+                combat.ClampAmmoToMaximum();
         }
     }
 }

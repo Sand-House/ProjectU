@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc3b062939744291a2f66b2787b65e38, type: 3}
+  m_Name: common_magazine_capacity
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
+  id: common_magazine_capacity
+  title: "\uD655\uC7A5 \uD0C4\uCC3D"
+  description: "\uCD5C\uB300 \uD0C4\uCC3D + 5\uBC1C"
+  rarity: 0
+  character: 1
+  maxAcquisitions: 0
+  exclusiveGroup:
+  statRequirements:
+  - stat: 5
+    timing: 1
+    comparison: 1
+    threshold: 40
+  changes:
+  - stat: 5
+    amount: 5

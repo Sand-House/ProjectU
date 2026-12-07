@@ -55,7 +55,7 @@ namespace ProjectU
             if (card == null || !(commonCatalog != null && commonCatalog.Contains(card) ||
                 characterCatalog != null && characterCatalog.Contains(card)) || !CanApply(card)) return false;
 
-            card.Apply(gameObject);
+            if (!card.TryApply(gameObject)) return false;
             int count = GetAcquisitionCount(card.Id);
             if (count < int.MaxValue) acquisitions[card.Id] = count + 1;
             if (!string.IsNullOrEmpty(card.ExclusiveGroup)) exclusiveGroups[card.ExclusiveGroup] = card.Id;
@@ -78,6 +78,7 @@ namespace ProjectU
         {
             acquisitions.Clear();
             exclusiveGroups.Clear();
+            if (TryGetComponent(out PlayerCombat combat)) combat.RestoreDefaultActions();
             GetComponent<PlayerStat>().ResetForNewRun();
             foreach (PlayerAttackActionBase action in GetComponents<PlayerAttackActionBase>())
                 action.ResetAugmentations();

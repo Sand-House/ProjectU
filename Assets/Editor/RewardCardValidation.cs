@@ -354,10 +354,10 @@ namespace ProjectU.Editor
             var health = common.Cards.Single(card => card.Id == "common_max_health");
             var speed = common.Cards.Single(card => card.Id == "rare_attack_speed");
             var penetration = soilder.Cards.Single(card => card.Id == "rare_primary_fire_penetration");
-            const int cardCount = 12;
-            RewardCardValidation.Check(common.Cards.Count == 7 && soilder.Cards.Count == 5 &&
+            const int cardCount = 19;
+            RewardCardValidation.Check(common.Cards.Count == 10 && soilder.Cards.Count == 9 &&
                 common.Cards.Concat(soilder.Cards).All(card => card.name == card.Id),
-                "saved scene catalogs contain twelve cards, with matching asset names and IDs");
+                "saved scene catalogs contain nineteen cards, with matching asset names and IDs");
 
             var stats = player.GetComponent<PlayerStat>();
             RewardCardValidation.Check(game.TryStartStage(), "start a fresh run with the saved full catalogs");
@@ -371,7 +371,7 @@ namespace ProjectU.Editor
                 .GetMethod("DrawRewards", BindingFlags.Instance | BindingFlags.NonPublic)
                 .CreateDelegate(typeof(Func<RewardRarityChances, int, AugmentationBase[]>), augmentation);
             var chances = new RewardRarityChances();
-            RewardCardValidation.Check(draw(chances, cardCount).Length == cardCount, "all twelve saved cards are initially eligible for Soilder");
+            RewardCardValidation.Check(draw(chances, cardCount).Length == cardCount, "all nineteen saved cards are initially eligible for Soilder");
             foreach (var (card, purchases) in new[] { (reload, 5), (dash, 4), (health, 8), (speed, 5) })
             {
                 RewardCardValidation.Check(card.MaxAcquisitions == 0 && card.CanApply(player.gameObject), "saved stat card has no acquisition limit: " + card.Id);
@@ -425,6 +425,63 @@ namespace ProjectU.Editor
 
             IEnumerator newCards = VerifyNewCards(game, player, combat, common, soilder, tryApply, () => draw(chances, cardCount));
             while (newCards.MoveNext()) yield return newCards.Current;
+            VerifyAdditionalStatCards(player, combat, common, soilder, tryApply, () => draw(chances, cardCount));
+            game.StopGame();
+            RewardCardValidation.Check(game.TryStartStage() && stats.MaxMagazine == 30 && stats.MaxStamina == 100f &&
+                stats.MoveSpeed == 6f && stats.DashDistance == 5f && stats.ReloadSpeedMultiplier == 1f &&
+                stats.MaxHealth == originalMaxHealth && draw(chances, cardCount).Length == cardCount,
+                "new run resets the added stats and restores all saved cards to the pool");
+        }
+
+        private static void VerifyAdditionalStatCards(PlayerMortal player, PlayerCombat combat,
+            AugmentationCatalog common, AugmentationCatalog soilder, Func<AugmentationBase, bool> tryApply,
+            Func<AugmentationBase[]> draw)
+        {
+            var stats = player.GetComponent<PlayerStat>();
+            var stamina = player.GetComponent<PlayerStamina>();
+            var magazine = soilder.Cards.Single(card => card.Id == "common_magazine_capacity");
+            var staminaCard = common.Cards.Single(card => card.Id == "common_max_stamina");
+            var hydraulic = common.Cards.Single(card => card.Id == "rare_hydraulic_dash");
+            var feed = soilder.Cards.Single(card => card.Id == "rare_quick_feed");
+            var heavy = common.Cards.Single(card => card.Id == "rare_heavyweight_tuning");
+            foreach (AugmentationBase card in new[] { magazine, staminaCard, hydraulic, feed, heavy })
+                RewardCardValidation.Check(card is StatAugmentation && card.MaxAcquisitions == 0 && draw().Contains(card),
+                    "new stat card is eligible and uses stat limits: " + card.Id);
+
+            int ammo = combat.CurrentAmmo;
+            RewardCardValidation.Check(tryApply(magazine) && combat.MaxAmmo == 35 && combat.CurrentAmmo == ammo &&
+                tryApply(magazine) && combat.MaxAmmo == 40 && combat.CurrentAmmo == ammo &&
+                !draw().Contains(magazine) && !tryApply(magazine), "magazine capacity grows up to 40 without refilling ammo");
+            float currentStamina = stamina.Current;
+            RewardCardValidation.Check(tryApply(staminaCard) && stamina.Max == 125f && stamina.Current == currentStamina &&
+                !draw().Contains(staminaCard) && !tryApply(staminaCard), "stamina capacity reaches 125 without an instant refill");
+            RewardCardValidation.Check(tryApply(hydraulic) && stats.DashDistance == 8f && stats.MoveSpeed == 5f &&
+                tryApply(hydraulic) && stats.DashDistance == 11f && stats.MoveSpeed == 4f &&
+                !draw().Contains(hydraulic) && !tryApply(hydraulic), "hydraulic dash allows two acquisitions up to its stat boundaries");
+
+            stats.MaxMagazine = 30;
+            PlayerActionValidationUtility.Set(combat, "currentAmmo", 30);
+            RewardCardValidation.Check(tryApply(feed) && stats.MaxMagazine == 25 && combat.CurrentAmmo == 25 &&
+                Mathf.Approximately(stats.ReloadSpeedMultiplier, 1.4f) && tryApply(feed) &&
+                stats.MaxMagazine == 20 && Mathf.Approximately(stats.ReloadSpeedMultiplier, 1.8f) &&
+                !draw().Contains(feed) && !tryApply(feed), "quick feed applies both changes up to the capacity and reload limits");
+            stats.MaxMagazine = 30;
+            RewardCardValidation.Check(combat.CurrentAmmo == 20, "restoring capacity does not recover rounds removed by quick feed");
+
+            stats.MoveSpeed = 6f;
+            stats.DashDistance = 5f;
+            int hp = player.HP;
+            RewardCardValidation.Check(tryApply(heavy) && stats.MaxHealth == 150 && player.HP == hp &&
+                stats.MoveSpeed == 4f && stats.DashDistance == 3.5f && !draw().Contains(heavy) && !tryApply(heavy),
+                "heavyweight tuning raises maximum HP without healing and stops at the mobility floor");
+            foreach (var (health, move, dash) in new[] { (251, 6f, 5f), (100, 5.9f, 5f), (100, 6f, 4.4f) })
+            {
+                stats.MaxHealth = health;
+                stats.MoveSpeed = move;
+                stats.DashDistance = dash;
+                RewardCardValidation.Check(!tryApply(heavy) && !draw().Contains(heavy) && stats.MaxHealth == health &&
+                    stats.MoveSpeed == move && stats.DashDistance == dash, "each heavyweight requirement independently blocks the card");
+            }
         }
 
         private static IEnumerator VerifyNewCards(GameManager game, PlayerMortal player, PlayerCombat combat,
@@ -433,14 +490,19 @@ namespace ProjectU.Editor
         {
             var lightweight = common.Cards.Single(card => card.Id == "rare_lightweight_tuning");
             var rifling = soilder.Cards.Single(card => card.Id == "rare_primary_fire_spread_offset");
-            var core = soilder.Cards.Single(card => card.Id == "epic_grenade_explosion_radius");
+            var wide = soilder.Cards.Single(card => card.Id == "epic_grenade_explosion_radius");
+            var focused = soilder.Cards.Single(card => card.Id == "epic_grenade_focused_blast");
+            var fuse = soilder.Cards.Single(card => card.Id == "epic_grenade_short_fuse");
             var stats = player.GetComponent<PlayerStat>();
             var skill = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.Skill1);
             var attack = (ProjectileAttack)skill.Attack;
-            float dataMultiplier = ((ProjectileAttackData)attack.Data).ExplosionRadiusMultiplier;
-            RewardCardValidation.Check(lightweight is StatAugmentation && rifling is StatAugmentation &&
-                core is ActionExplosionRadiusAugmentation && core.Rarity == RewardRarity.Epic,
-                "all three new cards use the saved types and the grenade card is Epic");
+            RewardCardValidation.Check(lightweight is StatAugmentation && rifling is StatAugmentation,
+                "lightweight tuning and rifling use the saved stat card type");
+            RewardCardValidation.Check(wide is SoilderGrenadeExplosionAugmentation && focused is SoilderGrenadeExplosionAugmentation &&
+                wide.Rarity == RewardRarity.Epic && focused.Rarity == RewardRarity.Epic &&
+                wide.ExclusiveGroup == "skill1_grenade_explosion" && focused.ExclusiveGroup == wide.ExclusiveGroup &&
+                wide.MaxAcquisitions == 1 && focused.MaxAcquisitions == 1,
+                "both saved Epic explosion cards use the same class, exclusive group and one-acquisition limit");
 
             foreach (var (maxHealth, moveSpeed, dashDistance) in new[] { (74, 10f, 9.5f), (75, 11f, 9.5f), (75, 10f, 10f) })
             {
@@ -463,16 +525,57 @@ namespace ProjectU.Editor
                 "rifling reduces the spread offset twice and stops at minus two degrees");
 
             skill.enabled = false;
-            RewardCardValidation.Check(!draw().Contains(core) && !tryApply(core), "the grenade card requires an enabled target action");
+            AugmentationBase[] offered = draw();
+            RewardCardValidation.Check(new[] { wide, focused, fuse }.All(card => !offered.Contains(card) && !tryApply(card)),
+                "all grenade cards require an enabled target action");
             skill.enabled = true;
-            RewardCardValidation.Check(draw().Contains(core) && tryApply(core) && !tryApply(core) && !draw().Contains(core),
-                "the Epic grenade card is offered and acquired once");
+            RewardCardValidation.Check(fuse is SoilderGrenadeFuseAugmentation && fuse.Rarity == RewardRarity.Epic,
+                "the short fuse card uses its saved Epic type");
+
+            var attackData = (ProjectileAttackData)attack.Data;
+            float baseDamage = attackData.Damage, baseRadiusMultiplier = attackData.ExplosionRadiusMultiplier;
+            foreach (var (selected, excluded, radius, damage) in new[] { (wide, focused, 6f, 75), (focused, wide, 3f, 130) })
+            {
+                offered = draw();
+                RewardCardValidation.Check(offered.Contains(selected) && offered.Contains(excluded) && tryApply(selected),
+                    "both explosion cards are initially offered and this variant can be acquired: " + selected.Id);
+                offered = draw();
+                RewardCardValidation.Check(!offered.Contains(selected) && !offered.Contains(excluded) &&
+                    !tryApply(selected) && !tryApply(excluded), "the acquired variant excludes the other and cannot repeat: " + selected.Id);
+                RewardCardValidation.Check(offered.Contains(fuse) && tryApply(fuse) && !tryApply(fuse) && !draw().Contains(fuse),
+                    "short fuse can be picked once with this variant: " + selected.Id);
+                yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+                IEnumerator blast = VerifyGrenadeBlast(combat, attack, radius, damage);
+                while (blast.MoveNext()) yield return blast.Current;
+                RewardCardValidation.Check(attackData.Damage == baseDamage && attackData.ExplosionRadiusMultiplier == baseRadiusMultiplier,
+                    "the blast uses the action modifiers and leaves shared attack data intact");
+
+                game.StopGame();
+                RewardCardValidation.Check(game.TryStartStage() && stats.PrimaryFireSpreadOffset == 0f,
+                    "the next run starts with the base spread offset");
+                offered = draw();
+                RewardCardValidation.Check(new[] { wide, focused, fuse, lightweight, rifling }.All(offered.Contains),
+                    "the next run restores both members of the explosion group and the other cards");
+            }
+
+            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+            RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.Skill1), "Skill1 launches after starting a new run");
+            yield return null;
+            var grenade = (ProjectileGrenade)attack.LastProjectile;
+            RewardCardValidation.Check(grenade.IsActive && Mathf.Approximately(grenade.ExplosionRadius, 4f) &&
+                Mathf.Approximately(grenade.EffectiveLifeTime, 2.5f) && grenade.AttackInfo.Damage.Damage == baseDamage,
+                "a new run restores the base radius, fuse and damage on the next launch");
+            grenade.Despawn();
+        }
+
+        private static IEnumerator VerifyGrenadeBlast(PlayerCombat combat, ProjectileAttack attack, float radius, int damage)
+        {
             RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.Skill1), "the upgraded Skill1 launches a grenade");
             yield return null;
             var grenade = (ProjectileGrenade)attack.LastProjectile;
-            RewardCardValidation.Check(grenade != null && grenade.IsActive && Mathf.Approximately(grenade.ExplosionRadius, 6f) &&
-                ((ProjectileAttackData)attack.Data).ExplosionRadiusMultiplier == dataMultiplier,
-                "the launched grenade has a six meter radius and the shared attack data retains its multiplier");
+            RewardCardValidation.Check(grenade != null && grenade.IsActive && Mathf.Approximately(grenade.ExplosionRadius, radius) &&
+                grenade.AttackInfo.Damage.Damage == damage && Mathf.Approximately(grenade.EffectiveLifeTime, 1.5f) &&
+                grenade.MaxLifeTime == 2.5f, $"the shot has radius {radius} m, damage {damage}, and a 1.5 second fuse");
 
             var body = grenade.GetComponent<Rigidbody>();
             body.linearVelocity = Vector3.zero;
@@ -480,19 +583,23 @@ namespace ProjectU.Editor
             Vector3 center = new Vector3(1000f, 1000f, 1000f);
             body.position = center;
             var targets = new Combatant[2];
+            const int targetHealth = 200;
             try
             {
                 for (int index = 0; index < targets.Length; index++)
                 {
                     var target = new GameObject("Grenade Radius Validation Target");
-                    target.transform.position = center + Vector3.right * (5f + 2f * index);
+                    target.transform.position = center + Vector3.right * (radius - 1f + 2f * index);
                     target.AddComponent<BoxCollider>();
                     targets[index] = target.AddComponent<Combatant>();
+                    targets[index].Mortal.TryRestoreHealth(targetHealth);
                 }
                 Physics.SyncTransforms();
-                yield return new WaitForSeconds(grenade.MaxLifeTime + 0.1f);
-                RewardCardValidation.Check(targets[0].Mortal.HP == 0 && targets[1].Mortal.HP == 100,
-                    "the actual blast hits the target five meters away and leaves the target seven meters away untouched");
+                yield return new WaitForSeconds(1f);
+                RewardCardValidation.Check(targets[0].Mortal.HP == targetHealth, "the grenade has not exploded after one second");
+                yield return new WaitForSeconds(0.65f);
+                RewardCardValidation.Check(targets[0].Mortal.HP == targetHealth - damage && targets[1].Mortal.HP == targetHealth,
+                    $"the {radius} meter blast deals exactly {damage} damage only within its radius");
             }
             finally
             {
@@ -500,18 +607,6 @@ namespace ProjectU.Editor
                     if (target != null) Destroy(target.gameObject);
                 grenade.Despawn();
             }
-
-            game.StopGame();
-            RewardCardValidation.Check(game.TryStartStage() && stats.PrimaryFireSpreadOffset == 0f &&
-                draw().Contains(core) && draw().Contains(lightweight) && draw().Contains(rifling),
-                "a new run restores the three cards' eligibility");
-            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
-            RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.Skill1), "Skill1 launches after starting a new run");
-            yield return null;
-            grenade = (ProjectileGrenade)attack.LastProjectile;
-            RewardCardValidation.Check(grenade.IsActive && Mathf.Approximately(grenade.ExplosionRadius, 4f),
-                "a new run restores the four meter radius on the next launch");
-            grenade.Despawn();
         }
 
         private static IEnumerator VerifyStatRequirements(GameManager game, PlayerAugmentation augmentation,

@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc3b062939744291a2f66b2787b65e38, type: 3}
+  m_Name: rare_hydraulic_dash
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
+  id: rare_hydraulic_dash
+  title: "\uC720\uC555 \uB300\uC2DC \uBAA8\uB4C8"
+  description: "\uB300\uC2DC \uC774\uB3D9 \uAC70\uB9AC \uC99D\uAC00 + 3m, \uC774\uB3D9 \uC18D\uB3C4 - 1"
+  rarity: 1
+  character: 0
+  maxAcquisitions: 0
+  exclusiveGroup:
+  statRequirements:
+  - stat: 8
+    timing: 1
+    comparison: 1
+    threshold: 11
+  - stat: 0
+    timing: 1
+    comparison: 0
+    threshold: 4
+  changes:
+  - stat: 8
+    amount: 3
+  - stat: 0
+    amount: -1

@@ -5,6 +5,7 @@ namespace ProjectU
     public abstract class ActionAugmentationBase : AugmentationBase
     {
         [SerializeField] private PlayerActionSlot actionSlot = PlayerActionSlot.None;
+        protected PlayerActionSlot ActionSlot => actionSlot;
 
         protected TAction FindAction<TAction>(GameObject player) where TAction : PlayerActionBase
         {

@@ -189,6 +189,11 @@ namespace ProjectU
         }
 
         private void ClearBuffer() { bufferedAction = PlayerActionSlot.None; bufferExpiresAt = 0d; }
+        internal void ClearBufferedAction(PlayerActionSlot slot)
+        {
+            if (bufferedAction == slot) ClearBuffer();
+        }
+
         private void ClearActions()
         {
             ClearBuffer();

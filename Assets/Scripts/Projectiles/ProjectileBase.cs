@@ -15,6 +15,8 @@ namespace ProjectU
         public bool IsActive { get; private set; }
         public float Speed => speed;
         public float MaxLifeTime => maxLifeTime;
+        public float EffectiveLifeTime => HasAttackData
+            ? Mathf.Clamp(maxLifeTime * AttackInfo.LifetimeMultiplier, 0.01f, float.MaxValue) : maxLifeTime;
         public bool UseGravity => useGravity;
         public ProjectileLaunchData AttackInfo { get; private set; }
         public bool HasAttackData => AttackInfo.IsValid;
@@ -147,7 +149,7 @@ namespace ProjectU
         {
             if (!IsActive || expired) return;
             elapsed += Time.deltaTime;
-            if (elapsed < maxLifeTime) return;
+            if (elapsed < EffectiveLifeTime) return;
             expired = true;
             OnLifeTimeExpired();
         }

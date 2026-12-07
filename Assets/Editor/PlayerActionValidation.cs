@@ -241,6 +241,8 @@ namespace ProjectU.Editor
 
             IEnumerator heldChecks = ValidateHeldInput();
             while (heldChecks.MoveNext()) yield return heldChecks.Current;
+            IEnumerator replacementChecks = ValidateActionReplacement();
+            while (replacementChecks.MoveNext()) yield return replacementChecks.Current;
 
             PlayerStamina stamina = input.GetComponent<PlayerStamina>();
             PlayerMotor motor = input.GetComponent<PlayerMotor>();
@@ -414,6 +416,91 @@ namespace ProjectU.Editor
             PlayerActionValidationUtility.Set(combat, "actionBindings", savedBindings);
             combat.enabled = true;
             yield return new WaitForSeconds(0.25f);
+        }
+
+        private IEnumerator ValidateActionReplacement()
+        {
+            const PlayerActionSlot slot = PlayerActionSlot.Skill1;
+            var original = combat.GetAction(slot);
+            var stance = input.gameObject.AddComponent<PlayerActionStanceProbe>();
+            var augmentation = input.GetComponent<PlayerAugmentation>();
+            var card = ScriptableObject.CreateInstance<ActionReplacementAugmentation>();
+            var catalog = ScriptableObject.CreateInstance<AugmentationCatalog>();
+            PlayerActionValidationUtility.Set(card, "id", "epic_test_action_replacement");
+            PlayerActionValidationUtility.Set(card, "actionSlot", slot);
+            PlayerActionValidationUtility.Set(catalog, "cards", new AugmentationBase[] { card });
+            var augmentationSettings = new SerializedObject(augmentation);
+            var catalogField = augmentationSettings.FindProperty("characterCatalog");
+            var originalCatalog = catalogField.objectReferenceValue;
+            catalogField.objectReferenceValue = catalog;
+            augmentationSettings.ApplyModifiedPropertiesWithoutUndo();
+            var tryApply = (Func<AugmentationBase, bool>)typeof(PlayerAugmentation)
+                .GetMethod("TryApply", BindingFlags.Instance | BindingFlags.NonPublic)
+                .CreateDelegate(typeof(Func<AugmentationBase, bool>), augmentation);
+            Check(!card.CanApply(input.gameObject) && !tryApply(card), "a replacement card requires a registered action on the player");
+
+            var configuration = new SerializedObject(combat);
+            int index = Array.IndexOf(combat.ActionBindings.ToArray(), combat.GetBinding(slot));
+            var replacements = configuration.FindProperty("actionBindings").GetArrayElementAtIndex(index)
+                .FindPropertyRelative("replacements");
+            replacements.arraySize = 1;
+            var replacement = replacements.GetArrayElementAtIndex(0);
+            replacement.FindPropertyRelative("card").objectReferenceValue = card;
+            replacement.FindPropertyRelative("action").objectReferenceValue = stance;
+            configuration.ApplyModifiedPropertiesWithoutUndo();
+            Check(!tryApply(card) && combat.GetAction(slot) == original && augmentation.GetAcquisitionCount(card.Id) == 0,
+                "an already enabled replacement is rejected without changing the slot or recording the card");
+            stance.enabled = false;
+
+            int executions = 0;
+            Action<PlayerActionSlot> onExecution = executed => { if (executed == slot) executions++; };
+            combat.ActionExecuted += onExecution;
+            PlayerActionValidationUtility.Set(original, "windupTime", 0.5f);
+            Check(combat.TryStartAction(slot) && original.Phase == ActionPhase.Windup && card.CanApply(input.gameObject),
+                "the original Skill1 has a pending cast before replacement");
+            combat.RequestAction(slot);
+            Check(tryApply(card) && !original.enabled && original.Phase == ActionPhase.Ready &&
+                stance.enabled && combat.GetAction(slot) == stance && augmentation.GetAcquisitionCount(card.Id) == 1 && !tryApply(card),
+                "acquisition replaces one slot, cancels its old action and records one successful acquisition");
+            yield return null;
+            yield return null;
+            Check(executions == 0 && stance.Starts == 0, "the previous queued request cannot start the replacement");
+            extraPressed = Skill1Input;
+            yield return null;
+            yield return null;
+            Check(stance.Starts == 0, "the replaced slot ignores a pressed-only snapshot");
+            extraHeld = Skill1Input;
+            yield return null;
+            yield return null;
+            Check(stance.IsActive && stance.Starts == 1 && executions == 1, "Held starts the replacement and publishes one slot event");
+            extraHeld = 0;
+            yield return null;
+            yield return null;
+            Check(!stance.IsActive && stance.Cleanups == 1, "releasing the slot cleans up the replacement");
+            extraHeld = Skill1Input;
+            yield return null;
+            yield return null;
+            extraHeld = 0;
+            typeof(PlayerAugmentation).GetMethod("ResetForNewRun", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(augmentation, null);
+            Check(combat.GetAction(slot) == original && original.enabled && !stance.enabled && stance.Cleanups == 2 &&
+                augmentation.GetAcquisitionCount(card.Id) == 0, "new-run reset cleans up the running replacement and restores the default action");
+
+            PlayerActionValidationUtility.Set(original, "windupTime", 0f);
+            extraPressed = Skill1Input;
+            yield return null;
+            yield return null;
+            Check(executions == 3, "the restored pressed action publishes exactly one slot execution event");
+            combat.ActionExecuted -= onExecution;
+            augmentationSettings.Update();
+            catalogField.objectReferenceValue = originalCatalog;
+            augmentationSettings.ApplyModifiedPropertiesWithoutUndo();
+            replacements.arraySize = 0;
+            configuration.ApplyModifiedPropertiesWithoutUndo();
+            Destroy(stance);
+            Destroy(catalog);
+            Destroy(card);
+            yield return new WaitForSeconds(original.RecoveryTime + 0.1f);
         }
 
         private void Update()

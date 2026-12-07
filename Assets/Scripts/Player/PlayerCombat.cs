@@ -36,6 +36,7 @@ namespace ProjectU
         private Vector3 dashDirection;
         private readonly RaycastHit[] aimHits = new RaycastHit[32];
         private readonly Dictionary<PlayerActionBase, Action> executionHandlers = new Dictionary<PlayerActionBase, Action>();
+        private bool replacingAction;
 
         public event Action<PlayerActionSlot> AttackExecuted;
         public event Action<PlayerActionSlot> ActionExecuted;
@@ -78,13 +79,16 @@ namespace ProjectU
         {
             if (!ValidateBindings()) { enabled = false; return; }
             foreach (PlayerActionBinding binding in actionBindings)
-            {
-                PlayerActionBase action = binding.Action;
-                Action handler = () => ActionExecuted?.Invoke(binding.Slot);
-                executionHandlers.Add(action, handler);
-                action.OnExecuted += handler;
-            }
+                SubscribeToAction(binding);
             stageEvents?.Enable();
+        }
+
+        private void SubscribeToAction(PlayerActionBinding binding)
+        {
+            PlayerActionBase action = binding.Action;
+            Action handler = () => ActionExecuted?.Invoke(binding.Slot);
+            executionHandlers.Add(action, handler);
+            action.OnExecuted += handler;
         }
 
         private bool ValidateBindings()
@@ -105,6 +109,69 @@ namespace ProjectU
                 }
             }
             return true;
+        }
+
+        internal bool CanReplaceAction(PlayerActionSlot slot, ActionReplacementAugmentation card) =>
+            FindValidReplacement(GetBinding(slot), card) != null;
+
+        private PlayerActionBase FindValidReplacement(PlayerActionBinding binding, ActionReplacementAugmentation card)
+        {
+            if (replacingAction || !isActiveAndEnabled || binding?.Action == null || !binding.Action.isActiveAndEnabled) return null;
+            PlayerActionBase next = binding.FindReplacement(card);
+            if (next == null || next == binding.Action || next == binding.DefaultAction || next.enabled ||
+                next.gameObject != gameObject || next.Slot != binding.Slot) return null;
+            if (binding.Slot == PlayerActionSlot.Reload && !(next is IPlayerReloadAction)) return null;
+
+            if (!(next is PlayerAttackActionBase attackAction)) return next;
+            AttackBase attack = attackAction.Attack;
+            if (attack == null || attack.gameObject != gameObject || !attack.IsConfiguredForExecution) return null;
+
+            foreach (PlayerActionBinding other in actionBindings)
+                if (other != binding && (other.Attack == attack ||
+                    (other.DefaultAction as PlayerAttackActionBase)?.Attack == attack)) return null;
+            return next;
+        }
+
+        internal bool TryReplaceAction(PlayerActionSlot slot, ActionReplacementAugmentation card)
+        {
+            PlayerActionBinding binding = GetBinding(slot);
+            PlayerActionBase next = FindValidReplacement(binding, card);
+            if (next == null) return false;
+            ChangeAction(binding, next);
+            return true;
+        }
+
+        internal void RestoreDefaultActions()
+        {
+            if (replacingAction) return;
+            foreach (PlayerActionBinding binding in actionBindings)
+                if (binding != null && binding.HasReplacement)
+                    ChangeAction(binding, binding.DefaultAction);
+        }
+
+        private void ChangeAction(PlayerActionBinding binding, PlayerActionBase next)
+        {
+            replacingAction = true;
+            try
+            {
+                if (requestedAction == binding.Slot) ClearRequests();
+                if (TryGetComponent(out PlayerController controller)) controller.ClearBufferedAction(binding.Slot);
+
+                PlayerActionBase previous = binding.Action;
+                if (previous != next && previous != null)
+                {
+                    if (executionHandlers.Remove(previous, out Action handler)) previous.OnExecuted -= handler;
+                    previous.enabled = false;
+                }
+
+                binding.SetActiveAction(next);
+                if (next != null)
+                {
+                    if (isActiveAndEnabled && !executionHandlers.ContainsKey(next)) SubscribeToAction(binding);
+                    next.enabled = true;
+                }
+            }
+            finally { replacingAction = false; }
         }
 
         internal void SetMovementContext(Vector3 movement, Vector3 forward)
@@ -128,7 +195,7 @@ namespace ProjectU
 
         public bool TryStartAction(PlayerActionSlot slot)
         {
-            if (!isActiveAndEnabled) return false;
+            if (replacingAction || !isActiveAndEnabled) return false;
             PlayerActionBase action = GetAction(slot);
             if (action == null) return false;
             Prepare(action);
@@ -162,7 +229,7 @@ namespace ProjectU
         {
             PlayerActionSlot command = requestFrame == Time.frameCount ? requestedAction : PlayerActionSlot.None;
             ClearRequests();
-            currentAmmo = CurrentAmmo;
+            ClampAmmoToMaximum();
             if (owner != null && !owner.IsAlive)
             {
                 foreach (PlayerActionBinding binding in actionBindings) binding.Action.Cancel(ActionCancelReason.Death);
@@ -183,6 +250,7 @@ namespace ProjectU
 
         public bool TryReload() => TryStartAction(PlayerActionSlot.Reload);
         public bool CancelReload() => GetAction(PlayerActionSlot.Reload)?.Cancel() == true;
+        internal void ClampAmmoToMaximum() => currentAmmo = CurrentAmmo;
         internal void ConsumePrimaryAmmo() => currentAmmo = Mathf.Max(0, CurrentAmmo - 1);
         internal void NotifyAttackExecuted(PlayerActionSlot slot) => AttackExecuted?.Invoke(slot);
         internal void NotifyReloadStarted() => OnReloadStarted?.Invoke();

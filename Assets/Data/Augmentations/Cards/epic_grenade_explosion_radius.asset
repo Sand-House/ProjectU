@@ -11,14 +11,15 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5a92467a8a9c4d6ebbb2cbeb46662916, type: 3}
   m_Name: epic_grenade_explosion_radius
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ActionExplosionRadiusAugmentation
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderGrenadeExplosionAugmentation
   id: epic_grenade_explosion_radius
-  title: "\uACFC\uCD9C\uB825 \uCF54\uC5B4 \uAC1C\uC870"
-  description: "\uC804\uC220 \uC218\uB958\uD0C4 \uD3ED\uBC1C \uBC18\uACBD \uC99D\uAC00 + 50%"
+  title: "\uD655\uC0B0 \uCF54\uC5B4 \uAC1C\uC870"
+  description: "\uC804\uC220 \uC218\uB958\uD0C4 \uD3ED\uBC1C \uBC18\uACBD + 50%, \uD53C\uD574 - 25"
   rarity: 2
   character: 1
   maxAcquisitions: 1
-  exclusiveGroup:
+  exclusiveGroup: skill1_grenade_explosion
   statRequirements: []
   actionSlot: 2
   radiusMultiplier: 1.5
+  flatDamage: -25
