@@ -14,7 +14,7 @@ namespace ProjectU
 
         public int HP => hp;
         public bool isDead { get; private set; }
-        public bool IsInvincible
+        public virtual bool IsInvincible
         {
             get => isInvincible;
             set => isInvincible = value;

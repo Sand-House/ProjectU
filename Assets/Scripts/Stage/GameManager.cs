@@ -29,6 +29,9 @@ namespace ProjectU
         private bool startingStage;
         private bool stoppingGame;
         private readonly List<IPlayerStageSubscriber> playerSubscribers = new List<IPlayerStageSubscriber>();
+#if UNITY_EDITOR
+        private GameDebugPanel debugPanel;
+#endif
 
         public IReadOnlyList<StageData> Stages => stages;
         public StageRunner StageRunner => stageRunner;
@@ -67,6 +70,14 @@ namespace ProjectU
                         subscriber.BindStageEvents(this);
                     }
             PublishStageState(State);
+#if UNITY_EDITOR
+            if (isActiveAndEnabled)
+            {
+                if (debugPanel == null) debugPanel = gameObject.AddComponent<GameDebugPanel>();
+                debugPanel.Initialize(this, player);
+                debugPanel.enabled = true;
+            }
+#endif
         }
 
         private void HandleStageStateChanged(StageState state)
@@ -242,6 +253,25 @@ namespace ProjectU
             return revision == sessionRevision && Result == GameResult.None && State == StageState.OnStage;
         }
 
+#if UNITY_EDITOR
+        internal bool CanDebugAdvanceStage => isActiveAndEnabled && !startingStage && !IsRestarting &&
+            player != null && player.isActiveAndEnabled && player.IsAlive &&
+            (State == StageState.BeforeStage && (Result == GameResult.None || Result == GameResult.Stopped) ||
+             State == StageState.OnStage && Result == GameResult.None && stageRunner != null && stageRunner.IsRunning);
+
+        internal bool TryDebugAdvanceStage()
+        {
+            if (!CanDebugAdvanceStage) return false;
+            if (State == StageState.BeforeStage) return IsSpawnFailed ? TryRetrySpawn() : TryStartStage();
+
+            int revision = sessionRevision;
+            if (!stageRunner.TryDebugClear() || revision != sessionRevision) return false;
+            LastError = null;
+            ResumeTime();
+            return true;
+        }
+#endif
+
         private void SuspendGameplay()
         {
             if (!suspended)
@@ -365,6 +395,9 @@ namespace ProjectU
         private bool Invalid(string error) { LastError = error; return false; }
         private void OnDisable()
         {
+#if UNITY_EDITOR
+            if (debugPanel != null) debugPanel.enabled = false;
+#endif
             if (Application.isPlaying) StopGame();
             foreach (IPlayerStageSubscriber subscriber in playerSubscribers) subscriber.UnbindStageEvents(this);
             playerSubscribers.Clear();

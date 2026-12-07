@@ -80,6 +80,12 @@ namespace ProjectU
         private void Update()
         {
             ClearInput();
+            if (UICursorRequest.IsRequested)
+            {
+                skipLook = true;
+                suppressPrimaryFire = true;
+                return;
+            }
             if (gameplayBlocked || !Application.isFocused || Time.timeScale == 0f)
                 return;
 
@@ -119,8 +125,7 @@ namespace ProjectU
         private void SetCursorCaptured(bool captured)
         {
             if (!captured) ClearInput();
-            Cursor.lockState = captured ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !captured;
+            UICursorRequest.SetGameplayCapture(captured);
             skipLook = true;
         }
 

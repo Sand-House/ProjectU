@@ -123,9 +123,7 @@ namespace ProjectU
             if (CurrentWaveIndex == CurrentStage.Waves.Count - 1)
             {
                 if (RemainingEnemyCount != 0) return;
-                IsRunning = false;
-                IsComplete = true;
-                OnStageCleared?.Invoke();
+                CompleteStage();
             }
             else if (RemainingEnemyCount <= CurrentStage.Waves[CurrentWaveIndex].NextWaveRemainingEnemyThreshold)
             {
@@ -134,26 +132,53 @@ namespace ProjectU
             }
         }
 
+        private void CompleteStage()
+        {
+            IsRunning = false;
+            IsComplete = true;
+            OnStageCleared?.Invoke();
+        }
+
+#if UNITY_EDITOR
+        internal bool TryDebugClear()
+        {
+            if (!isActiveAndEnabled || !IsRunning || operationInProgress) return false;
+            operationInProgress = true;
+            try
+            {
+                RemoveStageEnemies();
+                if (!IsRunning) return false;
+                CompleteStage();
+                return true;
+            }
+            finally { operationInProgress = false; }
+        }
+#endif
+
         public void AbortStage()
         {
-            bool hadEnemies = aliveEnemies.Count > 0;
             IsRunning = false;
             IsComplete = false; // Teardown must never look like a successful clear.
-            foreach (EnemyAI enemy in new List<EnemyAI>(aliveEnemies))
+            RemoveStageEnemies();
+        }
+
+        private void RemoveStageEnemies()
+        {
+            var enemies = new List<EnemyAI>(aliveEnemies);
+            aliveEnemies.Clear();
+            countChanged = false;
+            pendingWaveIndex = -1;
+            LastError = null;
+            foreach (EnemyAI enemy in enemies) Unsubscribe(enemy);
+            foreach (EnemyAI enemy in enemies)
             {
-                Unsubscribe(enemy);
                 if (enemy != null)
                 {
                     enemy.gameObject.SetActive(false);
                     Destroy(enemy.gameObject);
                 }
             }
-            aliveEnemies.Clear();
-            subscriptions.Clear();
-            countChanged = false;
-            pendingWaveIndex = -1;
-            LastError = null;
-            if (hadEnemies) OnRemainingEnemyCountChanged?.Invoke(0);
+            if (enemies.Count > 0) OnRemainingEnemyCountChanged?.Invoke(0);
         }
 
         private void OnDisable() => AbortStage();

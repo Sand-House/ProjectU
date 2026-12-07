@@ -17,6 +17,21 @@ namespace ProjectU
         public int GetAcquisitionCount(string cardId) =>
             cardId != null && acquisitions.TryGetValue(cardId, out int count) ? count : 0;
 
+#if UNITY_EDITOR
+        internal IEnumerable<AugmentationBase> GetDebugCards()
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (AugmentationCatalog catalog in new[] { commonCatalog, characterCatalog })
+            {
+                if (catalog == null) continue;
+                foreach (AugmentationBase card in catalog.Cards)
+                    if (card != null && !string.IsNullOrWhiteSpace(card.Id) &&
+                        (card.Character == AugmentationCharacter.Any || card.Character == character) && seen.Add(card.Id))
+                        yield return card;
+            }
+        }
+#endif
+
         internal AugmentationBase[] DrawRewards(RewardRarityChances chances, int limit)
         {
             if (!isActiveAndEnabled) return Array.Empty<AugmentationBase>();

@@ -10,6 +10,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UI;
 
 namespace ProjectU.Editor
 {
@@ -18,6 +20,7 @@ namespace ProjectU.Editor
     {
         private const string Running = "ProjectU.StageProgressionValidation";
         internal const string Automatic = "ProjectU.StageProgressionValidation.Automatic";
+        internal const string DebugPanel = "ProjectU.StageProgressionValidation.DebugPanel";
         static StageProgressionValidation()
         {
             EditorApplication.playModeStateChanged += state =>
@@ -49,6 +52,13 @@ namespace ProjectU.Editor
             EditorApplication.EnterPlaymode();
         }
 
+        [MenuItem("ProjectU/Validation/Validate Editor Debug Panel")]
+        public static void RunDebugPanel()
+        {
+            SessionState.SetBool(DebugPanel, true);
+            RunSavedScene();
+        }
+
         public static void CompilePlayerScripts()
         {
             const string path = "Logs/DistributedStageSubscribers_20261106/PlayerScripts";
@@ -69,6 +79,7 @@ namespace ProjectU.Editor
         internal static void Finish(int code)
         {
             SessionState.SetBool(Running, false);
+            SessionState.SetBool(DebugPanel, false);
             Time.timeScale = 1f;
             Time.captureDeltaTime = 0f;
             if (Application.isBatchMode) EditorApplication.Exit(code);
@@ -76,6 +87,7 @@ namespace ProjectU.Editor
         }
     }
 
+    [DefaultExecutionOrder(-300)]
     public sealed class StageProgressionValidationDriver : MonoBehaviour
     {
         private readonly List<StageData> fixtures = new List<StageData>();
@@ -85,6 +97,11 @@ namespace ProjectU.Editor
         private Mortal health;
         private StageFlowUI ui;
         private StageFlowInputProbe probe;
+        private Keyboard debugKeyboard;
+        private InputSettings.UpdateMode previousInputUpdate;
+        private InputSettings.BackgroundBehavior previousInputBackground;
+        private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
+        private bool f8Held;
         private int checks;
         private double deadline;
 
@@ -92,7 +109,8 @@ namespace ProjectU.Editor
         {
             deadline = EditorApplication.timeSinceStartup + 100d;
             Time.captureDeltaTime = 1f / 60f;
-            IEnumerator tests = SessionState.GetBool(StageProgressionValidation.Automatic, false) ? ValidateSavedScene() : Validate();
+            IEnumerator tests = SessionState.GetBool(StageProgressionValidation.DebugPanel, false) ? ValidateDebugPanel() :
+                SessionState.GetBool(StageProgressionValidation.Automatic, false) ? ValidateSavedScene() : Validate();
             while (true)
             {
                 bool more; object current = null;
@@ -644,6 +662,151 @@ namespace ProjectU.Editor
             Capture("Saved-Completed");
         }
 
+        private IEnumerator ValidateDebugPanel()
+        {
+            game = FindFirstObjectByType<GameManager>();
+            runner = game.StageRunner;
+            player = FindFirstObjectByType<PlayerMortal>();
+            health = player.GetComponent<Mortal>();
+            ui = FindFirstObjectByType<StageFlowUI>();
+            InputSettings inputSettings = InputSystem.settings;
+            previousInputUpdate = inputSettings.updateMode;
+            previousInputBackground = inputSettings.backgroundBehavior;
+            previousEditorInput = inputSettings.editorInputBehaviorInPlayMode;
+            inputSettings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            inputSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            inputSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            debugKeyboard = InputSystem.AddDevice<Keyboard>();
+            Check(game.GetComponents<MonoBehaviour>().Any(component => component.GetType().Name == "GameDebugPanel" &&
+                component.isActiveAndEnabled), "the game installs an active editor panel controller");
+            Check(GameObject.Find("Game Debug Canvas") == null, "debug canvas starts closed");
+
+            float openingTime = Time.time;
+            yield return PressF8();
+            GameObject canvas = GameObject.Find("Game Debug Canvas");
+            Check(canvas != null && canvas.GetComponent<Canvas>().renderMode == RenderMode.ScreenSpaceOverlay,
+                "F8 opens the debug UGUI canvas");
+            Check(Cursor.visible && Cursor.lockState == CursorLockMode.None, "debug UI releases and shows the cursor");
+            Check(game.IsGameplayEnabled && Time.timeScale == 1f && Time.time > openingTime &&
+                !player.GetComponent<PlayerInputReader>().IsGameplayInputEnabled,
+                "debug UI consumes player input while the simulation advances");
+
+            var stage = canvas.transform.Find("Debug Panel/Advance Stage").GetComponent<Button>();
+            var godMode = canvas.GetComponentInChildren<Toggle>();
+            var cards = canvas.GetComponentInChildren<Dropdown>();
+            var apply = canvas.transform.Find("Debug Panel/Apply Augmentation").GetComponent<Button>();
+            Check(cards.options.Any(option => option.text == "common_move_speed") &&
+                cards.options.Any(option => option.text == "rare_primary_fire_damage"),
+                "card IDs include common and character catalog entries");
+            Capture("DebugPanel", canvas.GetComponent<Canvas>());
+            ClickDebugControl(cards);
+            yield return null;
+            Check(cards.transform.Find("Dropdown List") != null, "the dropdown expands through the EventSystem");
+            cards.Hide();
+            yield return new WaitForSecondsRealtime(0.2f);
+            cards.value = cards.options.FindIndex(option => option.text == "common_move_speed");
+            var stats = player.GetComponent<PlayerStat>();
+            var augmentation = player.GetComponent<PlayerAugmentation>();
+            float initialSpeed = stats.MoveSpeed;
+            ClickDebugControl(apply);
+            Check(stats.MoveSpeed == initialSpeed + 2f && augmentation.GetAcquisitionCount("common_move_speed") == 1,
+                "the apply button grants the selected card through the acquisition path");
+            for (int attempt = 0; attempt < 5; attempt++) ClickDebugControl(apply);
+            Check(stats.MoveSpeed == 12f && augmentation.GetAcquisitionCount("common_move_speed") == 3,
+                "debug card application respects the post-apply stat cap");
+
+            ClickDebugControl(godMode);
+            ClickDebugControl(godMode);
+            int protectedHp = health.HP;
+            health.TakeDamage(1, null);
+            Check(!godMode.isOn && health.IsInvincible && health.HP == protectedHp,
+                "turning the toggle off in BeforeStage preserves inherent protection");
+            ClickDebugControl(godMode);
+            ClickDebugControl(stage);
+            Check(game.State == StageState.OnStage && game.CurrentStageIndex == 0 && runner.RemainingEnemyCount > 0,
+                "advance in BeforeStage starts the prepared stage and spawns its first wave");
+            health.TakeDamage(1, null);
+            Check(health.HP == protectedHp && godMode.isOn, "debug invincibility protects against actual combat damage");
+
+            int waveStarts = 0;
+            int clearEvents = 0;
+            runner.OnWaveStarted += _ => waveStarts++;
+            runner.OnStageCleared += () => clearEvents++;
+            ClickDebugControl(stage);
+            for (int frame = 0; frame < 3; frame++) yield return null;
+            Check(runner.IsComplete && !runner.IsRunning && !runner.HasPendingWave && Enemies().Length == 0 &&
+                clearEvents == 1 && waveStarts == 0, "debug clearance removes enemies and skips unspawned waves once");
+            Check(game.State == StageState.AfterStage && ui.IsRewardVisible && !stage.interactable,
+                "debug clearance enters the normal reward flow");
+
+            yield return PressF8();
+            Check(!canvas.activeSelf && Cursor.visible && Cursor.lockState == CursorLockMode.None,
+                "closing debug UI leaves the reward cursor available");
+            ClickReward();
+            for (int frame = 0; frame < 3; frame++) yield return null;
+            Check(game.State == StageState.BeforeStage && game.CurrentStageIndex == 1 && !ui.IsRewardVisible,
+                "the reward closes and advances to the next stage");
+            Check(Cursor.lockState == (Application.isFocused ? CursorLockMode.Locked : CursorLockMode.None),
+                "closing the reward restores the input reader's focus-dependent cursor state");
+
+            yield return PressF8();
+            Check(canvas.activeSelf && godMode.isOn, "reopening the panel preserves the invincibility toggle");
+            ClickDebugControl(stage);
+            Check(game.State == StageState.OnStage && game.CurrentStageIndex == 1 && health.IsInvincible,
+                "debug invincibility persists into the next combat stage");
+            ClickDebugControl(godMode);
+            int combatHp = health.HP;
+            health.TakeDamage(1, null);
+            Check(!health.IsInvincible && health.HP == combatHp - 1, "turning the toggle off in combat restores damage");
+
+            typeof(UICursorRequest).GetMethod("SetGameplayCapture", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { true });
+            var anotherUI = new GameObject("Additional Cursor Request", typeof(UICursorRequest));
+            yield return PressF8();
+            Check(!canvas.activeSelf && Cursor.visible && Cursor.lockState == CursorLockMode.None,
+                "a separate UI request keeps the cursor visible after F8 closes the panel");
+            anotherUI.SetActive(false);
+            Destroy(anotherUI);
+            bool cursorRequested = (bool)typeof(UICursorRequest)
+                .GetProperty("IsRequested", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            Check(!cursorRequested && (!Application.isFocused || Cursor.lockState == CursorLockMode.Locked),
+                "releasing the final request leaves capture to gameplay and Game view focus");
+        }
+
+        private IEnumerator PressF8()
+        {
+            f8Held = true;
+            yield return null;
+            f8Held = false;
+            yield return null;
+        }
+
+        private void Update()
+        {
+            if (debugKeyboard == null) return;
+            // Supply input before the panel reads it, including in a batch Game view without focus.
+            InputSystem.QueueStateEvent(debugKeyboard, f8Held ? new KeyboardState(Key.F8) : new KeyboardState());
+            InputSystem.Update();
+            debugKeyboard.MakeCurrent();
+        }
+
+        private void ClickDebugControl(Selectable control)
+        {
+            Canvas.ForceUpdateCanvases();
+            var rect = (RectTransform)control.transform;
+            var click = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center))
+            };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(click, hits);
+            Check(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == control.gameObject,
+                control.name + " receives clicks through its canvas");
+            click.pointerCurrentRaycast = hits[0];
+            ExecuteEvents.Execute(control.gameObject, click, ExecuteEvents.pointerClickHandler);
+        }
+
         private StageData Stage(params WaveData[] waves)
         {
             StageData data = ScriptableObject.CreateInstance<StageData>();
@@ -687,9 +850,9 @@ namespace ProjectU.Editor
         private void Capture(string name, Canvas hudCanvas = null)
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null || ui == null) return;
-            string folder = SessionState.GetBool(StageProgressionValidation.Automatic, false)
-                ? "Logs/GameStarter_20261125/Screenshots"
-                : "Logs/StageFlowRefactor_20261106/Screenshots";
+            string folder = SessionState.GetBool(StageProgressionValidation.DebugPanel, false) ? "Logs/DebugPanel_20261207/Screenshots" :
+                SessionState.GetBool(StageProgressionValidation.Automatic, false) ? "Logs/GameStarter_20261125/Screenshots" :
+                "Logs/StageFlowRefactor_20261106/Screenshots";
             Directory.CreateDirectory(folder);
             Camera camera = player.GetComponent<PlayerController>().GetComponentInChildren<Camera>();
             if (camera == null) camera = FindFirstObjectByType<PlayerCamera>().GetComponent<Camera>();
@@ -740,6 +903,15 @@ namespace ProjectU.Editor
 
         private void Cleanup()
         {
+            if (debugKeyboard != null)
+            {
+                InputSystem.RemoveDevice(debugKeyboard);
+                debugKeyboard = null;
+                InputSettings inputSettings = InputSystem.settings;
+                inputSettings.updateMode = previousInputUpdate;
+                inputSettings.backgroundBehavior = previousInputBackground;
+                inputSettings.editorInputBehaviorInPlayMode = previousEditorInput;
+            }
             if (game != null) game.StopGame();
             if (runner != null) runner.AbortStage();
             foreach (StageData data in fixtures) if (data != null) Destroy(data);

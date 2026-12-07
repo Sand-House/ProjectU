@@ -8,6 +8,14 @@ namespace ProjectU
         private bool protectionApplied;
         private bool previousInvincibility;
         public bool IsAlive => !isDead;
+#if UNITY_EDITOR
+        internal bool DebugInvincibility { get; set; }
+        public override bool IsInvincible
+        {
+            get => base.IsInvincible || DebugInvincibility;
+            set => base.IsInvincible = value;
+        }
+#endif
         private PlayerStageSubscription StageEvents => stageEvents ?? (stageEvents = new PlayerStageSubscription(
             this, HandleStageStateChanged, synchronize: ApplyStageProtection, released: ReleaseStageProtection));
 
@@ -18,13 +26,13 @@ namespace ProjectU
 
         private void ApplyStageProtection(StageState state)
         {
-            if (!protectionApplied) { previousInvincibility = IsInvincible; protectionApplied = true; }
-            IsInvincible = state != StageState.OnStage;
+            if (!protectionApplied) { previousInvincibility = base.IsInvincible; protectionApplied = true; }
+            base.IsInvincible = state != StageState.OnStage;
         }
 
         private void ReleaseStageProtection()
         {
-            if (protectionApplied) IsInvincible = previousInvincibility;
+            if (protectionApplied) base.IsInvincible = previousInvincibility;
             protectionApplied = false;
         }
 

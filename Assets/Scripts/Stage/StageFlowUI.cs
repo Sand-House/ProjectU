@@ -55,6 +55,7 @@ namespace ProjectU
         private Vector2[] cardPositions;
         private bool restartFailed;
         private StageState displayedState;
+        private UICursorRequest retryCursor;
 
         public bool IsRewardVisible => modal != null && modal.activeInHierarchy;
         public Button RewardButton => rewardCards != null && rewardCards.Length > 0 ? rewardCards[0]?.Button : null;
@@ -85,8 +86,14 @@ namespace ProjectU
             cardPositions = new Vector2[rewardCards.Length];
             for (int i = 0; i < rewardCards.Length; i++)
                 cardPositions[i] = ((RectTransform)rewardCards[i].Button.transform).anchoredPosition;
+            AddCursorRequest(modal);
+            AddCursorRequest(deathModal);
+            retryCursor = AddCursorRequest(retryPanel);
             canvas.gameObject.SetActive(isActiveAndEnabled);
         }
+
+        private static UICursorRequest AddCursorRequest(GameObject view) =>
+            view.TryGetComponent(out UICursorRequest request) ? request : view.AddComponent<UICursorRequest>();
 
         private void LateUpdate()
         {
@@ -116,6 +123,8 @@ namespace ProjectU
                  displayedState == StageState.OnStage && runner != null
                     ? string.Format(waveStatusFormat, runner.CurrentWaveIndex + 1, runner.RemainingEnemyCount)
                     : game.IsChoosingReward ? choosingRewardStatus : controlsEnabledStatus);
+            // A first-wave failure still allows retrying from the player’s G interaction.
+            retryCursor.enabled = displayedState == StageState.OnStage;
             retryPanel.SetActive(game.IsSpawnFailed && game.Result == GameResult.None);
             bool show = game.IsChoosingReward && game.Result == GameResult.None;
             if (show)
