@@ -100,26 +100,7 @@ namespace ProjectU
             if (stages == null || stages.Length == 0) return Invalid("At least one stage is required.");
             foreach (StageData stage in stages)
                 if (stage == null || !stage.TryValidate(out _)) return Invalid("Every stage must contain valid wave data.");
-            int revision = sessionRevision;
-            bool started;
-            startingStage = true;
-            try
-            {
-                if (Result == GameResult.Stopped)
-                {
-                    CurrentStageIndex = 0;
-                    player.GetComponent<PlayerAugmentation>()?.ResetForNewRun();
-                    SetResult(GameResult.None);
-                    if (revision != sessionRevision || !isActiveAndEnabled) return false;
-                }
-                started = stageRunner.TryBeginStage(stages[CurrentStageIndex]);
-            }
-            finally { startingStage = false; }
-            if (revision != sessionRevision || !isActiveAndEnabled) return false;
-            LastError = stageRunner.LastError;
-            if (!started) return false;
-            SetStageState(StageState.OnStage);
-            return revision == sessionRevision && Result == GameResult.None && State == StageState.OnStage;
+            return TrySpawnWave(retrySpawn: false);
         }
 
         private void LateUpdate()
@@ -240,15 +221,30 @@ namespace ProjectU
         {
             if (!isActiveAndEnabled || Result != GameResult.None || !IsSpawnFailed || startingStage ||
                 player == null || !player.isActiveAndEnabled || !player.IsAlive || !stageRunner.isActiveAndEnabled) return false;
+            return TrySpawnWave(retrySpawn: true);
+        }
+
+        private bool TrySpawnWave(bool retrySpawn)
+        {
             int revision = sessionRevision;
             bool started;
             startingStage = true;
-            try { started = stageRunner.TryRetrySpawn(); }
+            try
+            {
+                if (!retrySpawn && Result == GameResult.Stopped)
+                {
+                    CurrentStageIndex = 0;
+                    player.GetComponent<PlayerAugmentation>()?.ResetForNewRun();
+                    SetResult(GameResult.None);
+                    if (revision != sessionRevision || !isActiveAndEnabled) return false;
+                }
+                started = retrySpawn ? stageRunner.TryRetrySpawn() : stageRunner.TryBeginStage(stages[CurrentStageIndex]);
+            }
             finally { startingStage = false; }
             if (revision != sessionRevision || !isActiveAndEnabled) return false;
             LastError = stageRunner.LastError;
             if (!started) return false;
-            if (State == StageState.OnStage) ResumeGameplay(); // Retry does not change the stage phase.
+            if (retrySpawn && State == StageState.OnStage) ResumeGameplay(); // Retry does not change the stage phase.
             else SetStageState(StageState.OnStage);
             return revision == sessionRevision && Result == GameResult.None && State == StageState.OnStage;
         }

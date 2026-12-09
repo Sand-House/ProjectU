@@ -21,14 +21,8 @@ namespace ProjectU
         internal IEnumerable<AugmentationBase> GetDebugCards()
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (AugmentationCatalog catalog in new[] { commonCatalog, characterCatalog })
-            {
-                if (catalog == null) continue;
-                foreach (AugmentationBase card in catalog.Cards)
-                    if (card != null && !string.IsNullOrWhiteSpace(card.Id) &&
-                        (card.Character == AugmentationCharacter.Any || card.Character == character) && seen.Add(card.Id))
-                        yield return card;
-            }
+            foreach (AugmentationBase card in EnumerateCatalogCards())
+                if (IsCardForPlayer(card) && seen.Add(card.Id)) yield return card;
         }
 #endif
 
@@ -38,8 +32,13 @@ namespace ProjectU
             var eligibleByRarity = new List<AugmentationBase>[(int)RewardRarity.Unique + 1];
             var seen = new HashSet<string>(StringComparer.Ordinal);
             int availableRarities = 0;
-            AddEligibleCards(commonCatalog);
-            AddEligibleCards(characterCatalog);
+            foreach (AugmentationBase card in EnumerateCatalogCards())
+            {
+                if (!CanApply(card) || !seen.Add(card.Id)) continue;
+                int rarity = (int)card.Rarity;
+                (eligibleByRarity[rarity] ??= new List<AugmentationBase>()).Add(card);
+                availableRarities |= 1 << rarity;
+            }
 
             var choices = new List<AugmentationBase>(limit);
             while (choices.Count < limit && chances.TryRoll(availableRarities, out RewardRarity rarity))
@@ -51,17 +50,15 @@ namespace ProjectU
                 if (eligible.Count == 0) availableRarities &= ~(1 << (int)rarity);
             }
             return choices.ToArray();
+        }
 
-            void AddEligibleCards(AugmentationCatalog catalog)
+        private IEnumerable<AugmentationBase> EnumerateCatalogCards()
+        {
+            foreach (AugmentationCatalog catalog in new[] { commonCatalog, characterCatalog })
             {
-                if (catalog == null) return;
+                if (catalog == null) continue;
                 foreach (AugmentationBase card in catalog.Cards)
-                {
-                    if (!CanApply(card) || !seen.Add(card.Id)) continue;
-                    int rarity = (int)card.Rarity;
-                    (eligibleByRarity[rarity] ??= new List<AugmentationBase>()).Add(card);
-                    availableRarities |= 1 << rarity;
-                }
+                    yield return card;
             }
         }
 
@@ -77,10 +74,12 @@ namespace ProjectU
             return true;
         }
 
+        private bool IsCardForPlayer(AugmentationBase card) => card != null && !string.IsNullOrWhiteSpace(card.Id) &&
+            (card.Character == AugmentationCharacter.Any || card.Character == character);
+
         private bool CanApply(AugmentationBase card)
         {
-            if (!isActiveAndEnabled || card == null || string.IsNullOrWhiteSpace(card.Id) ||
-                (card.Character != AugmentationCharacter.Any && card.Character != character) ||
+            if (!isActiveAndEnabled || !IsCardForPlayer(card) ||
                 !Enum.IsDefined(typeof(RewardRarity), card.Rarity) ||
                 card.MaxAcquisitions < 0 ||
                 (card.MaxAcquisitions > 0 && GetAcquisitionCount(card.Id) >= card.MaxAcquisitions) ||

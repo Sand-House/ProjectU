@@ -11,9 +11,7 @@ namespace ProjectU
             int bonusEnemyPenetration)
         {
             if (data.Shape != MeleeShape.Circle && data.Shape != MeleeShape.Sector) return false;
-            GetVolume(origin, direction, out Vector3 center, out Vector3 forward, out Quaternion rotation);
-            Collider[] candidates = Physics.OverlapBox(center, new Vector3(data.Range, data.Height * 0.5f, data.Range),
-                rotation, data.HitMask, QueryTriggerInteraction.Collide);
+            Collider[] candidates = FindCandidates(origin, direction, out Vector3 center, out Vector3 forward);
             DamageResolver.ApplyArea(context, candidates, collider => IsInsideAndVisible(collider, center, forward));
             return true;
         }
@@ -22,21 +20,21 @@ namespace ProjectU
         public bool CanReach(Combatant target, Vector3 origin, Vector3 direction)
         {
             if (!IsConfiguredForExecution || target == null || !Owner.CanTarget(target, data.TargetRule)) return false;
-            GetVolume(origin, direction, out Vector3 center, out Vector3 forward, out Quaternion rotation);
-            foreach (Collider collider in Physics.OverlapBox(center, new Vector3(data.Range, data.Height * 0.5f, data.Range),
-                rotation, data.HitMask, QueryTriggerInteraction.Collide))
+            foreach (Collider collider in FindCandidates(origin, direction, out Vector3 center, out Vector3 forward))
                 if (Hitbox.TryResolve(collider, out Combatant resolved, out _) && resolved == target &&
                     IsInsideAndVisible(collider, center, forward)) return true;
             return false;
         }
 
-        private void GetVolume(Vector3 origin, Vector3 direction, out Vector3 center, out Vector3 forward, out Quaternion rotation)
+        private Collider[] FindCandidates(Vector3 origin, Vector3 direction, out Vector3 center, out Vector3 forward)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up);
             if (forward.sqrMagnitude < 0.0001f) forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
             if (forward.sqrMagnitude < 0.0001f) forward = Vector3.forward;
-            rotation = Quaternion.LookRotation(forward.normalized);
+            Quaternion rotation = Quaternion.LookRotation(forward.normalized);
             center = origin + rotation * data.OriginOffset;
+            return Physics.OverlapBox(center, new Vector3(data.Range, data.Height * 0.5f, data.Range),
+                rotation, data.HitMask, QueryTriggerInteraction.Collide);
         }
 
         private bool IsInsideAndVisible(Collider collider, Vector3 center, Vector3 forward)

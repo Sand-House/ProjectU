@@ -5,6 +5,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -146,15 +147,8 @@ namespace ProjectU
                 mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd")
             };
             Vector2 topLeft = Vector2.up;
-            GameObject stage = DefaultControls.CreateButton(sprites);
-            stage.name = "Advance Stage";
-            Place(stage, panel.transform, topLeft, new Vector2(16, -48), new Vector2(332, 32));
-            stageButton = stage.GetComponent<Button>();
-            stageLabel = stage.GetComponentInChildren<Text>();
-            stageLabel.font = font;
-            stageLabel.fontSize = 16;
-            stageLabel.color = ControlTextColor;
-            stageButton.onClick.AddListener(AdvanceStage);
+            stageButton = AddButton("Advance Stage", new Vector2(16, -48), new Vector2(332, 32),
+                AdvanceStage, out stageLabel);
 
             GameObject godMode = DefaultControls.CreateToggle(sprites);
             godMode.name = "Invincibility";
@@ -178,18 +172,25 @@ namespace ProjectU
             cardDropdown.captionText.fontSize = cardDropdown.itemText.fontSize = 14;
             cardDropdown.captionText.color = cardDropdown.itemText.color = ControlTextColor;
 
-            GameObject apply = DefaultControls.CreateButton(sprites);
-            apply.name = "Apply Augmentation";
-            Place(apply, panel.transform, topLeft, new Vector2(286, -147), new Vector2(62, 32));
-            applyButton = apply.GetComponent<Button>();
-            Text applyLabel = apply.GetComponentInChildren<Text>();
-            applyLabel.font = font;
-            applyLabel.fontSize = 16;
-            applyLabel.color = ControlTextColor;
+            applyButton = AddButton("Apply Augmentation", new Vector2(286, -147), new Vector2(62, 32),
+                ApplyCard, out Text applyLabel);
             applyLabel.text = "적용";
-            applyButton.onClick.AddListener(ApplyCard);
             feedback = AddLabel(panel.transform, string.Empty, 16, -184, 332, 20, 14);
             feedback.color = new Color32(187, 214, 245, 255);
+
+            Button AddButton(string name, Vector2 position, Vector2 size, UnityAction onClick, out Text label)
+            {
+                GameObject control = DefaultControls.CreateButton(sprites);
+                control.name = name;
+                Place(control, panel.transform, topLeft, position, size);
+                var button = control.GetComponent<Button>();
+                label = control.GetComponentInChildren<Text>();
+                label.font = font;
+                label.fontSize = 16;
+                label.color = ControlTextColor;
+                button.onClick.AddListener(onClick);
+                return button;
+            }
         }
 
         private Text AddLabel(Transform parent, string value, float x, float y, float width, float height, int size)
