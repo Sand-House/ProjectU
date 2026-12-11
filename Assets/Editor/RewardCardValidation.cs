@@ -198,6 +198,11 @@ namespace ProjectU.Editor
             for (int step = 0; step < selections.Length; step++)
             {
                 RewardCardValidation.Check(game.TryStartStage(), "stage starts: " + step);
+                if (selections[step] == null)
+                {
+                    player.TakeDamage(7, null);
+                    PlayerActionValidationUtility.Set(combat, "currentAmmo", combat.MaxAmmo - 1);
+                }
                 yield return ClearStage(game);
                 if (selections[step] == null) break;
                 RewardCardValidation.Check(ui.IsRewardVisible && game.IsChoosingReward && !game.IsGameplayEnabled && Time.timeScale == 1f,
@@ -261,6 +266,8 @@ namespace ProjectU.Editor
             }
             RewardCardValidation.Check(game.Result == GameResult.Won && game.RewardChoices.Count == 0 && !game.IsChoosingReward && !ui.IsRewardVisible,
                 "exhausting all three cards skips the final reward modal and completes the run");
+            RewardCardValidation.Check(player.HP == stats.MaxHealth && combat.CurrentAmmo == combat.MaxAmmo,
+                "the final stage also restores resources when no reward is eligible");
             RewardCardValidation.Check(augmentation.GetAcquisitionCount(movement.Id) == 3 &&
                 augmentation.GetAcquisitionCount(attack.Id) == 5 && augmentation.GetAcquisitionCount(primary.Id) == 1 &&
                 Mathf.Approximately(stats.MoveSpeed, 12f) && Mathf.Approximately(stats.AttackMultiplier, 1.5f),
@@ -292,6 +299,9 @@ namespace ProjectU.Editor
 
             IEnumerator statChecks = VerifyStatRequirements(game, augmentation, playerSettings, common);
             while (statChecks.MoveNext()) yield return statChecks.Current;
+
+            IEnumerator refillChecks = VerifyAugmentationRefill(game, player, stats, combat, playerSettings, common, exclusive);
+            while (refillChecks.MoveNext()) yield return refillChecks.Current;
         }
 
         private static AugmentationCatalog CreateCatalog(params AugmentationBase[] definitions)
@@ -304,6 +314,57 @@ namespace ProjectU.Editor
                 cards.GetArrayElementAtIndex(i).objectReferenceValue = definitions[i];
             settings.ApplyModifiedPropertiesWithoutUndo();
             return catalog;
+        }
+
+        private static IEnumerator VerifyAugmentationRefill(GameManager game, PlayerMortal player, PlayerStat stats, PlayerCombat combat,
+            SerializedObject playerSettings, AugmentationCatalog common, AugmentationCatalog soilder)
+        {
+            var healthCard = common.Cards.Single(card => card.Id == "common_max_health");
+            var magazineCard = soilder.Cards.Single(card => card.Id == "common_magazine_capacity");
+            var catalog = CreateCatalog(healthCard, magazineCard);
+            game.StopGame();
+            playerSettings.Update();
+            var commonProperty = playerSettings.FindProperty("commonCatalog");
+            var characterProperty = playerSettings.FindProperty("characterCatalog");
+            try
+            {
+                commonProperty.objectReferenceValue = catalog;
+                characterProperty.objectReferenceValue = null;
+                playerSettings.ApplyModifiedPropertiesWithoutUndo();
+
+                foreach (var (card, extraHealth, extraAmmo) in new[] { (healthCard, 25, 0), (magazineCard, 0, 5) })
+                {
+                    RewardCardValidation.Check(game.TryStartStage(), "resource reward fixture starts a stage");
+                    int maxHealth = stats.MaxHealth, maxAmmo = combat.MaxAmmo;
+                    player.TakeDamage(7, null);
+                    int health = player.HP, ammo = maxAmmo - 1;
+                    PlayerActionValidationUtility.Set(combat, "currentAmmo", ammo);
+                    yield return ClearStage(game);
+                    RewardCardValidation.Check(game.IsChoosingReward && player.HP == maxHealth && combat.CurrentAmmo == maxAmmo,
+                        "the clear fills both resources before a reward is selected");
+
+                    // Give both resources a deficit so a refill of the unrelated resource is detectable.
+                    player.TryRestoreHealth(health);
+                    PlayerActionValidationUtility.Set(combat, "currentAmmo", ammo);
+                    int expectedHealth = extraHealth > 0 ? maxHealth + extraHealth : health;
+                    int expectedAmmo = extraAmmo > 0 ? maxAmmo + extraAmmo : ammo;
+                    RewardCardValidation.Check(game.TrySelectReward(game.PendingRewardId, card) && stats.MaxHealth == maxHealth + extraHealth &&
+                        combat.MaxAmmo == maxAmmo + extraAmmo && player.HP == expectedHealth && combat.CurrentAmmo == expectedAmmo,
+                        "selecting " + card.Id + " immediately fills only the increased resource");
+                    for (int frame = 0; frame < 4; frame++) yield return null;
+                    RewardCardValidation.Check(game.State == StageState.BeforeStage && player.HP == expectedHealth &&
+                        combat.CurrentAmmo == expectedAmmo, "entering preparation preserves the resources set by " + card.Id);
+                }
+            }
+            finally
+            {
+                game.StopGame();
+                playerSettings.Update();
+                commonProperty.objectReferenceValue = common;
+                characterProperty.objectReferenceValue = soilder;
+                playerSettings.ApplyModifiedPropertiesWithoutUndo();
+                Destroy(catalog);
+            }
         }
 
         private static IEnumerator VerifyCriticalGroup(GameManager game, SerializedObject playerSettings,
@@ -378,7 +439,7 @@ namespace ProjectU.Editor
             RewardCardValidation.Check(game.TryStartStage(), "start a fresh run with the saved full catalogs");
             float originalReload = stats.ReloadSpeedMultiplier, originalDash = stats.DashDistance;
             float originalSpeed = stats.AttackSpeed, attackMultiplier = stats.AttackMultiplier;
-            int originalMaxHealth = stats.MaxHealth, currentHealth = player.HP;
+            int originalMaxHealth = stats.MaxHealth;
             var tryApply = (Func<AugmentationBase, bool>)typeof(PlayerAugmentation)
                 .GetMethod("TryApply", BindingFlags.Instance | BindingFlags.NonPublic)
                 .CreateDelegate(typeof(Func<AugmentationBase, bool>), augmentation);
@@ -397,8 +458,8 @@ namespace ProjectU.Editor
             }
             RewardCardValidation.Check(stats.ReloadSpeedMultiplier == 2f &&
                 stats.DashDistance == 11f && stats.AttackSpeed == 1.5f &&
-                stats.MaxHealth == 300 && player.HP == currentHealth,
-                "stat cards reach their exact caps and max health preserves current HP on acquisition");
+                stats.MaxHealth == 300 && player.HP == stats.MaxHealth,
+                "stat cards reach their exact caps and a max health increase heals immediately");
             var hydraulic = common.Cards.Single(card => card.Id == "rare_hydraulic_dash");
             RewardCardValidation.Check(!draw(chances, cardCount).Contains(hydraulic) && !tryApply(hydraulic) && stats.MoveSpeed == 6f,
                 "kinetic booster and hydraulic dash share one cap and a blocked card preserves the other stat");
@@ -428,9 +489,10 @@ namespace ProjectU.Editor
             float reloadTime = stats.ReloadDuration / stats.ReloadSpeedMultiplier;
             RewardCardValidation.Check(combat.IsReloading && Mathf.Abs(combat.ReloadRemaining - reloadTime) <= 2f * Time.deltaTime,
                 "reload work uses the boosted reload speed");
+            player.TakeDamage(7, null);
             yield return ClearStage(game);
             RewardCardValidation.Check(player.HP == stats.MaxHealth && game.IsChoosingReward,
-                "stage clear restores the increased maximum HP");
+                "the stage clear recovers to the boosted maximum before reward selection");
 
             stats.PrimaryFireSpreadOffset = -2f;
             game.StopGame();
@@ -466,10 +528,9 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(card is StatAugmentation && card.MaxAcquisitions == 0 && draw().Contains(card),
                     "new stat card is eligible and uses stat limits: " + card.Id);
 
-            int ammo = combat.CurrentAmmo;
-            RewardCardValidation.Check(tryApply(magazine) && combat.MaxAmmo == 35 && combat.CurrentAmmo == ammo &&
-                tryApply(magazine) && combat.MaxAmmo == 40 && combat.CurrentAmmo == ammo &&
-                !draw().Contains(magazine) && !tryApply(magazine), "magazine capacity grows up to 40 without refilling ammo");
+            RewardCardValidation.Check(tryApply(magazine) && combat.MaxAmmo == 35 && combat.CurrentAmmo == 35 &&
+                tryApply(magazine) && combat.MaxAmmo == 40 && combat.CurrentAmmo == 40 &&
+                !draw().Contains(magazine) && !tryApply(magazine), "each magazine increase immediately fills the magazine up to its limit");
             float currentStamina = stamina.Current;
             RewardCardValidation.Check(tryApply(staminaCard) && stamina.Max == 125f && stamina.Current == currentStamina &&
                 !draw().Contains(staminaCard) && !tryApply(staminaCard), "stamina capacity reaches 125 without an instant refill");
@@ -495,10 +556,9 @@ namespace ProjectU.Editor
 
             stats.MoveSpeed = 6f;
             stats.DashDistance = 5f;
-            int hp = player.HP;
-            RewardCardValidation.Check(tryApply(heavy) && stats.MaxHealth == 150 && player.HP == hp &&
+            RewardCardValidation.Check(tryApply(heavy) && stats.MaxHealth == 150 && player.HP == 150 &&
                 stats.MoveSpeed == 4f && stats.DashDistance == 3.5f && !draw().Contains(heavy) && !tryApply(heavy),
-                "heavyweight tuning raises maximum HP without healing and stops at the mobility floor");
+                "heavyweight tuning heals to its new maximum HP and stops at the mobility floor");
             foreach (var (health, move, dash) in new[] { (251, 6f, 5f), (100, 5.9f, 5f), (100, 6f, 4.4f) })
             {
                 stats.MaxHealth = health;

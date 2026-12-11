@@ -325,11 +325,12 @@ namespace ProjectU.Editor
             Check(health.IsInvincible && player.GetComponent<Combatant>().IsGameplayBlocked,
                 "reenabled player policy synchronizes AfterStage protection and modal input gate");
             Check(resets == resetsBeforeReenable && observedStates.Count == eventsBeforeReenable,
-                "policy reenable neither heals again nor fabricates a stage transition");
+                "policy reenable does not emit a stage transition");
             Check(resets == 1 && rewards == 1 && ultimateGauge == 0, "reset and future gauge extension run before one reward request");
-            Check(health.HP == player.GetComponent<PlayerStat>().MaxHealth, "stage clear restores current maximum HP");
+            Check(health.HP == player.GetComponent<PlayerStat>().MaxHealth && combat.CurrentAmmo == combat.MaxAmmo,
+                "entering AfterStage restores HP and fills the magazine before reward selection");
             Check(grenade.CooldownRemaining == 0f && grenade.Phase == ActionPhase.Ready, "stage clear resets cooldown and locks");
-            Check(!combat.IsReloading && combat.CurrentAmmo == ammo, "reset cancels reload without refilling ammo");
+            Check(!combat.IsReloading, "stage clear cancels the pending reload");
             Check(pool.ActiveCount == 0 && Time.timeScale == 0.5f, "projectiles returned while reward preserves world time");
             Check(player.GetComponent<Combatant>().IsGameplayBlocked && !grenade.TryStart(), "gameplay gate rejects direct actions during reward");
             Check(ui.IsRewardVisible && ui.RewardButton.interactable, "actual reward button is visible and selectable");
@@ -508,6 +509,9 @@ namespace ProjectU.Editor
                 "reenabled action catches up its missed clear exactly once");
             Check(game.CancelRewardSelection(game.PendingRewardId), "fixture releases reward input gate");
             for (int frame = 0; frame < 2; frame++) yield return null;
+            Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "fixture spends ammo after the clear for a later reload");
+            ActionBase primaryFire = combat.GetAction(PlayerActionSlot.PrimaryFire);
+            for (int frame = 0; frame < 40 && primaryFire.IsActive; frame++) yield return null;
             Check(combat.TryStartAction(PlayerActionSlot.Skill1), "free AfterStage can earn a new cooldown");
             for (int frame = 0; frame < 3; frame++) yield return null;
             grenade.enabled = false;

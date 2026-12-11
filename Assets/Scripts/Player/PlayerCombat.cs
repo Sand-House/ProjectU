@@ -27,6 +27,7 @@ namespace ProjectU
             if (!StageEvents.IsCurrent(state)) return;
             ClearRequests();
             if (state != StageState.OnStage) InterruptInput();
+            if (state == StageState.AfterStage && !GetComponent<Mortal>().isDead) RefillMagazine();
         }
         private void HandleGameplayEnabledChanged(bool enabled)
         {
@@ -250,6 +251,7 @@ namespace ProjectU
 
         public bool TryReload() => TryStartAction(PlayerActionSlot.Reload);
         public bool CancelReload() => GetAction(PlayerActionSlot.Reload)?.Cancel() == true;
+        internal void RefillMagazine() => currentAmmo = MaxAmmo;
         internal void ClampAmmoToMaximum() => currentAmmo = CurrentAmmo;
         internal void ConsumePrimaryAmmo() => currentAmmo = Mathf.Max(0, CurrentAmmo - 1);
         internal void NotifyAttackExecuted(PlayerActionSlot slot) => AttackExecuted?.Invoke(slot);

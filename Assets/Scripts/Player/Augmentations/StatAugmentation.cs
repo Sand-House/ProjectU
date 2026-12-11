@@ -40,10 +40,15 @@ namespace ProjectU
             int previousMaxHealth = stats.MaxHealth;
             int previousMaxMagazine = stats.MaxMagazine;
             if (!stats.TryApplyAugmentation(values)) return false;
-            if (stats.MaxHealth < previousMaxHealth)
+            if (stats.MaxHealth > previousMaxHealth)
+                player.GetComponent<Mortal>().TryRestoreHealth(stats.MaxHealth);
+            else if (stats.MaxHealth < previousMaxHealth)
                 stats.ClampHealthToMaximum();
-            if (stats.MaxMagazine < previousMaxMagazine && player.TryGetComponent(out PlayerCombat combat))
-                combat.ClampAmmoToMaximum();
+            if (stats.MaxMagazine != previousMaxMagazine && player.TryGetComponent(out PlayerCombat combat))
+            {
+                if (stats.MaxMagazine > previousMaxMagazine) combat.RefillMagazine();
+                else combat.ClampAmmoToMaximum();
+            }
             return true;
         }
 
