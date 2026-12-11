@@ -5030,6 +5030,34 @@ MonoBehaviour:
   reloadDuration: 3.3
   reloadSpeedMultiplier: 1
   dashDistance: 5
+  augmentationMinimums:
+  - stat: 0
+    value: 4
+  - stat: 2
+    value: 50
+  - stat: 5
+    value: 20
+  - stat: 8
+    value: 3
+  - stat: 9
+    value: -2
+  augmentationMaximums:
+  - stat: 0
+    value: 12
+  - stat: 1
+    value: 1.5
+  - stat: 2
+    value: 300
+  - stat: 3
+    value: 125
+  - stat: 4
+    value: 1.5
+  - stat: 5
+    value: 40
+  - stat: 7
+    value: 2
+  - stat: 8
+    value: 11
 --- !u!114 &1295477703
 MonoBehaviour:
   m_ObjectHideFlags: 0

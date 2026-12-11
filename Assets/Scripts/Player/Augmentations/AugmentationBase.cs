@@ -21,11 +21,7 @@ namespace ProjectU
             {
                 if (!double.IsFinite(value) || !double.IsFinite(threshold)) return false;
 
-                int relation = value.CompareTo(threshold);
-                if (!PlayerStat.IsInteger(stat) && Math.Abs(threshold) <= float.MaxValue &&
-                    Mathf.Approximately((float)value, (float)threshold))
-                    relation = 0;
-
+                int relation = PlayerStat.CompareValues(stat, value, threshold);
                 return comparison switch
                 {
                     StatComparison.AtLeast => relation >= 0,
@@ -64,7 +60,7 @@ namespace ProjectU
             {
                 double value = requirement.timing switch
                 {
-                    StatCheckTiming.Current => stats.GetValue(requirement.stat),
+                    StatCheckTiming.Current => stats.GetAugmentedValue(requirement.stat),
                     StatCheckTiming.AfterApply => GetStatValueAfterApply(stats, requirement.stat),
                     _ => double.NaN
                 };
@@ -74,7 +70,7 @@ namespace ProjectU
             return true;
         }
 
-        internal virtual double GetStatValueAfterApply(PlayerStat stats, PlayerStatType stat) => stats.GetValue(stat);
+        internal virtual double GetStatValueAfterApply(PlayerStat stats, PlayerStatType stat) => stats.GetAugmentedValue(stat);
 
         // Eligibility checks are also used when drawing offers, so they must be read-only.
         public abstract bool CanApply(GameObject player);

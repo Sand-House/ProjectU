@@ -1,5 +1,17 @@
 # ProjectU 프로젝트 지침
 
+**2026-12-11 강화 스탯 하한·상한**
+
+`PlayerStat`의 `Augmentation Minimums`와 `Augmentation Maximums`에서 강화 적용값의 두 경계를 관리한다. SampleScene의 이동 속도 4m/s, 최대 체력 50, 최대 탄창 20발, 대시 거리 3m, 기본 발사 탄퍼짐 보정 -2도의 하한을 카드 에셋에서 옮겼다. 카드가 스탯 하나라도 하한 아래로 내리거나 상한 위로 올리면 보상 추첨과 선택에서 제외한다. 두 경계는 `TryGetAugmentationMinimum()`과 `TryGetAugmentationMaximum()`으로 조회한다. `PlayerBuff`와 Soilder의 F·Q 효과는 후속 작업이다. [강화 카드 구현 가이드](강화%20카드%20구현%20가이드.md#강화-스탯-범위)
+
+Unity **6000.3.25f1** 격리 복사본에서 보상 카드 **389개**, 저장 씬 **34개**, 디버그 패널 **38개**를 통과했다. 이전 씬 형식에 저장한 사용자 지정 상한의 이관도 확인했다. 네 실행의 종료 코드는 0이다. 기존 UnityEditor.Search 시작 예외와 검증 결과는 `Logs/PlayerStatAugmentationBounds_20261211/`에 기록됐다.
+
+**2026-12-11 강화 스탯 상한**
+
+당시 `PlayerStat`의 `Augmentation Limits`에 SampleScene의 카드 에셋이 공유하던 상한 여덟 개를 옮겼다. 보상 추첨과 선택 시 변경 항목을 모두 계산한 뒤, 스탯 하나라도 증가해 상한을 넘으면 카드 전체를 제외했다. 상한과 강화 적용값은 `TryGetAugmentationLimit()`과 `GetAugmentedValue()`로 각각 조회했다. [강화 카드 구현 가이드](강화%20카드%20구현%20가이드.md#강화-스탯-범위)
+
+Unity **6000.3.25f1** 격리 복사본에서 보상 카드 **377개**, 저장 씬 **34개**, 디버그 패널 **38개**, 사망 재시작 **56개**를 통과했다. 네 실행의 종료 코드는 0이다. 서로 다른 카드의 공통 상한, 상한 도달, 선택 직전 재검사, 직접 적용 거절과 다른 스탯 보존을 확인했다. 기존 UnityEditor.Search 시작 예외와 검증 결과는 `Logs/PlayerStatAugmentationLimits_20261211/`에 기록됐다.
+
 **2026-12-08 스테이지·강화·근접 공격·디버그 패널 중복 정리**
 
 `GameManager`의 스테이지 시작과 생성 재시도가 실행 중 플래그, 세션 재검사, 오류 전달을 공유한다. `PlayerAugmentation`의 디버그 목록과 보상 추첨은 카탈로그 순회와 카드 ID·캐릭터 검사를 공유하며 각 경로의 조건을 확인한 뒤 ID 중복을 제거한다. `MeleeAttack`의 실제 공격과 AI 사거리 판단은 같은 범위 조회를 사용한다. `GameDebugPanel`의 버튼 생성과 클릭 연결은 `BuildCanvas()`의 `AddButton()`으로 모았다.

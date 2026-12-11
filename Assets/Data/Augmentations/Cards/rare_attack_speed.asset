@@ -19,11 +19,7 @@ MonoBehaviour:
   character: 0
   maxAcquisitions: 0
   exclusiveGroup:
-  statRequirements:
-  - stat: 4
-    timing: 1
-    comparison: 1
-    threshold: 1.5
+  statRequirements: []
   changes:
   - stat: 4
     amount: 0.1

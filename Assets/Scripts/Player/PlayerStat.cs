@@ -1,10 +1,11 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
 namespace ProjectU
 {
-    internal enum PlayerStatType
+    public enum PlayerStatType
     {
         MoveSpeed = 0, AttackMultiplier = 1, MaxHealth = 2, MaxStamina = 3, AttackSpeed = 4,
         MaxMagazine = 5, ReloadDuration = 6, ReloadSpeedMultiplier = 7, DashDistance = 8,
@@ -15,6 +16,20 @@ namespace ProjectU
     [RequireComponent(typeof(Mortal))]
     public sealed class PlayerStat : MonoBehaviour
     {
+        [Serializable]
+        private struct AugmentationLimit
+        {
+            public PlayerStatType stat;
+            [FormerlySerializedAs("maximum")]
+            public double value;
+
+            public AugmentationLimit(PlayerStatType stat, double value)
+            {
+                this.stat = stat;
+                this.value = value;
+            }
+        }
+
         [SerializeField, Min(0f), Tooltip("Attack power multiplier. 1 means the weapon's base damage.")]
         [FormerlySerializedAs("attackPowerMultiplier")]
         private float attackMultiplier = 1f;
@@ -34,6 +49,28 @@ namespace ProjectU
         private float dashDistance = 5f;
         [SerializeField, Tooltip("Degrees added to the primary fire spread angle before ADS scaling.")]
         private float primaryFireSpreadOffset;
+        [SerializeField, Tooltip("Minimum stat values enforced when a card decreases a stat.")]
+        private AugmentationLimit[] augmentationMinimums =
+        {
+            new(PlayerStatType.MoveSpeed, 4),
+            new(PlayerStatType.MaxHealth, 50),
+            new(PlayerStatType.MaxMagazine, 20),
+            new(PlayerStatType.DashDistance, 3),
+            new(PlayerStatType.PrimaryFireSpreadOffset, -2)
+        };
+        [SerializeField, Tooltip("Maximum stat values enforced when a card increases a stat.")]
+        [FormerlySerializedAs("augmentationLimits")]
+        private AugmentationLimit[] augmentationMaximums =
+        {
+            new(PlayerStatType.MoveSpeed, 12),
+            new(PlayerStatType.AttackMultiplier, 1.5),
+            new(PlayerStatType.MaxHealth, 300),
+            new(PlayerStatType.MaxStamina, 125),
+            new(PlayerStatType.AttackSpeed, 1.5),
+            new(PlayerStatType.MaxMagazine, 40),
+            new(PlayerStatType.ReloadSpeedMultiplier, 2),
+            new(PlayerStatType.DashDistance, 11)
+        };
 
         private StatValues current;
         private StatValues Values => current ?? new StatValues(this);
@@ -90,40 +127,111 @@ namespace ProjectU
             set => Runtime.PrimaryFireSpreadOffset = LimitFloat(PlayerStatType.PrimaryFireSpreadOffset, value);
         }
 
-        internal double GetValue(PlayerStatType stat) => stat switch
-        {
-            PlayerStatType.MoveSpeed => MoveSpeed,
-            PlayerStatType.AttackMultiplier => AttackMultiplier,
-            PlayerStatType.MaxHealth => MaxHealth,
-            PlayerStatType.MaxStamina => MaxStamina,
-            PlayerStatType.AttackSpeed => AttackSpeed,
-            PlayerStatType.MaxMagazine => MaxMagazine,
-            PlayerStatType.ReloadDuration => ReloadDuration,
-            PlayerStatType.ReloadSpeedMultiplier => ReloadSpeedMultiplier,
-            PlayerStatType.DashDistance => DashDistance,
-            PlayerStatType.PrimaryFireSpreadOffset => PrimaryFireSpreadOffset,
-            _ => double.NaN
-        };
+        public bool TryGetAugmentationMinimum(PlayerStatType stat, out double minimum) =>
+            TryGetLimit(augmentationMinimums, stat, out minimum);
 
-        internal void AddValue(PlayerStatType stat, float amount)
+        public bool TryGetAugmentationMaximum(PlayerStatType stat, out double maximum) =>
+            TryGetLimit(augmentationMaximums, stat, out maximum);
+
+        public bool TryGetAugmentationLimit(PlayerStatType stat, out double maximum) =>
+            TryGetAugmentationMaximum(stat, out maximum);
+
+        private static bool TryGetLimit(AugmentationLimit[] limits, PlayerStatType stat, out double value)
         {
-            double value = CalculateChangedValue(stat, GetValue(stat), amount);
+            foreach (AugmentationLimit limit in limits ?? Array.Empty<AugmentationLimit>())
+            {
+                if (limit.stat != stat || !double.IsFinite(limit.value)) continue;
+                value = limit.value;
+                return true;
+            }
+
+            value = default;
+            return false;
+        }
+
+        // Augmentations read the stored run stats even when gameplay applies a temporary modifier.
+        public double GetAugmentedValue(PlayerStatType stat)
+        {
+            StatValues values = Values;
+            return stat switch
+            {
+                PlayerStatType.MoveSpeed => values.MoveSpeed,
+                PlayerStatType.AttackMultiplier => values.AttackMultiplier,
+                PlayerStatType.MaxHealth => values.MaxHealth,
+                PlayerStatType.MaxStamina => values.MaxStamina,
+                PlayerStatType.AttackSpeed => values.AttackSpeed,
+                PlayerStatType.MaxMagazine => values.MaxMagazine,
+                PlayerStatType.ReloadDuration => values.ReloadDuration,
+                PlayerStatType.ReloadSpeedMultiplier => values.ReloadSpeedMultiplier,
+                PlayerStatType.DashDistance => values.DashDistance,
+                PlayerStatType.PrimaryFireSpreadOffset => values.PrimaryFireSpreadOffset,
+                _ => double.NaN
+            };
+        }
+
+        internal bool TryResolveAugmentationValue(PlayerStatType stat, double proposed, out double resolved)
+        {
+            resolved = proposed;
+            double currentValue = GetAugmentedValue(stat);
+            if (proposed > currentValue && TryGetAugmentationMaximum(stat, out double maximum))
+            {
+                if (currentValue >= maximum || CompareValues(stat, proposed, maximum) > 0) return false;
+                resolved = Math.Min(proposed, maximum);
+            }
+            else if (proposed < currentValue && TryGetAugmentationMinimum(stat, out double minimum))
+            {
+                if (currentValue <= minimum || CompareValues(stat, proposed, minimum) < 0) return false;
+                resolved = Math.Max(proposed, minimum);
+            }
+            return true;
+        }
+
+        internal bool CanApplyAugmentation(IReadOnlyDictionary<PlayerStatType, double> changes)
+        {
+            foreach (var (stat, value) in changes)
+                if (!TryResolveAugmentationValue(stat, value, out _)) return false;
+            return true;
+        }
+
+        internal bool TryApplyAugmentation(IReadOnlyDictionary<PlayerStatType, double> changes)
+        {
+            if (!CanApplyAugmentation(changes)) return false;
+
+            foreach (var (stat, value) in changes)
+            {
+                TryResolveAugmentationValue(stat, value, out double resolved);
+                SetAugmentedValue(stat, resolved);
+            }
+
+            return true;
+        }
+
+        private void SetAugmentedValue(PlayerStatType stat, double value)
+        {
+            StatValues values = Runtime;
             switch (stat)
             {
-                case PlayerStatType.MoveSpeed: MoveSpeed = (float)value; break;
-                case PlayerStatType.AttackMultiplier: AttackMultiplier = (float)value; break;
-                case PlayerStatType.MaxHealth: MaxHealth = (int)value; break;
-                case PlayerStatType.MaxStamina: MaxStamina = (float)value; break;
-                case PlayerStatType.AttackSpeed: AttackSpeed = (float)value; break;
-                case PlayerStatType.MaxMagazine: MaxMagazine = (int)value; break;
-                case PlayerStatType.ReloadDuration: ReloadDuration = (float)value; break;
-                case PlayerStatType.ReloadSpeedMultiplier: ReloadSpeedMultiplier = (float)value; break;
-                case PlayerStatType.DashDistance: DashDistance = (float)value; break;
-                case PlayerStatType.PrimaryFireSpreadOffset: PrimaryFireSpreadOffset = (float)value; break;
+                case PlayerStatType.MoveSpeed: values.MoveSpeed = (float)value; break;
+                case PlayerStatType.AttackMultiplier: values.AttackMultiplier = (float)value; break;
+                case PlayerStatType.MaxHealth: values.MaxHealth = (int)value; break;
+                case PlayerStatType.MaxStamina: values.MaxStamina = (float)value; break;
+                case PlayerStatType.AttackSpeed: values.AttackSpeed = (float)value; break;
+                case PlayerStatType.MaxMagazine: values.MaxMagazine = (int)value; break;
+                case PlayerStatType.ReloadDuration: values.ReloadDuration = (float)value; break;
+                case PlayerStatType.ReloadSpeedMultiplier: values.ReloadSpeedMultiplier = (float)value; break;
+                case PlayerStatType.DashDistance: values.DashDistance = (float)value; break;
+                case PlayerStatType.PrimaryFireSpreadOffset: values.PrimaryFireSpreadOffset = (float)value; break;
             }
         }
 
-        internal static bool IsInteger(PlayerStatType stat) => stat is PlayerStatType.MaxHealth or PlayerStatType.MaxMagazine;
+        private static bool IsInteger(PlayerStatType stat) => stat is PlayerStatType.MaxHealth or PlayerStatType.MaxMagazine;
+
+        internal static int CompareValues(PlayerStatType stat, double value, double threshold)
+        {
+            if (!IsInteger(stat) && Math.Abs(threshold) <= float.MaxValue &&
+                Mathf.Approximately((float)value, (float)threshold)) return 0;
+            return value.CompareTo(threshold);
+        }
 
         internal static double CalculateChangedValue(PlayerStatType stat, double currentValue, float amount)
         {

@@ -360,6 +360,21 @@ namespace ProjectU.Editor
                 "saved scene catalogs contain nineteen cards, with matching asset names and IDs");
 
             var stats = player.GetComponent<PlayerStat>();
+            foreach (var (stat, maximum) in new (PlayerStatType, double)[]
+            {
+                (PlayerStatType.MoveSpeed, 12), (PlayerStatType.AttackMultiplier, 1.5),
+                (PlayerStatType.MaxHealth, 300), (PlayerStatType.MaxStamina, 125), (PlayerStatType.AttackSpeed, 1.5),
+                (PlayerStatType.MaxMagazine, 40), (PlayerStatType.ReloadSpeedMultiplier, 2), (PlayerStatType.DashDistance, 11)
+            })
+                RewardCardValidation.Check(stats.TryGetAugmentationMaximum(stat, out double cap) && cap == maximum,
+                    "saved PlayerStat exposes the augmentation maximum for " + stat);
+            foreach (var (stat, minimum) in new (PlayerStatType, double)[]
+            {
+                (PlayerStatType.MoveSpeed, 4), (PlayerStatType.MaxHealth, 50), (PlayerStatType.MaxMagazine, 20),
+                (PlayerStatType.DashDistance, 3), (PlayerStatType.PrimaryFireSpreadOffset, -2)
+            })
+                RewardCardValidation.Check(stats.TryGetAugmentationMinimum(stat, out double floor) && floor == minimum,
+                    "saved PlayerStat exposes the augmentation minimum for " + stat);
             RewardCardValidation.Check(game.TryStartStage(), "start a fresh run with the saved full catalogs");
             float originalReload = stats.ReloadSpeedMultiplier, originalDash = stats.DashDistance;
             float originalSpeed = stats.AttackSpeed, attackMultiplier = stats.AttackMultiplier;
@@ -380,10 +395,13 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(!tryApply(card) && augmentation.GetAcquisitionCount(card.Id) == purchases &&
                     !draw(chances, cardCount).Contains(card), "a card exceeding its stat cap cannot apply or appear: " + card.Id);
             }
-            RewardCardValidation.Check(Mathf.Approximately(stats.ReloadSpeedMultiplier, 2f) &&
-                Mathf.Approximately(stats.DashDistance, 11f) && Mathf.Approximately(stats.AttackSpeed, 1.5f) &&
+            RewardCardValidation.Check(stats.ReloadSpeedMultiplier == 2f &&
+                stats.DashDistance == 11f && stats.AttackSpeed == 1.5f &&
                 stats.MaxHealth == 300 && player.HP == currentHealth,
                 "stat cards reach their exact caps and max health preserves current HP on acquisition");
+            var hydraulic = common.Cards.Single(card => card.Id == "rare_hydraulic_dash");
+            RewardCardValidation.Check(!draw(chances, cardCount).Contains(hydraulic) && !tryApply(hydraulic) && stats.MoveSpeed == 6f,
+                "kinetic booster and hydraulic dash share one cap and a blocked card preserves the other stat");
 
             const int penetrationPurchases = 4;
             RewardCardValidation.Check(penetration.MaxAcquisitions == 0, "saved penetration rounds have no acquisition limit");
@@ -459,6 +477,13 @@ namespace ProjectU.Editor
                 tryApply(hydraulic) && stats.DashDistance == 11f && stats.MoveSpeed == 4f &&
                 !draw().Contains(hydraulic) && !tryApply(hydraulic), "hydraulic dash allows two acquisitions up to its stat boundaries");
 
+            stats.MoveSpeed = 4.5f;
+            stats.DashDistance = 5f;
+            var offers = draw();
+            RewardCardValidation.Check(!offers.Contains(hydraulic) && !offers.Contains(heavy) &&
+                !tryApply(hydraulic) && !tryApply(heavy) && stats.MoveSpeed == 4.5f && stats.DashDistance == 5f,
+                "hydraulic dash and heavyweight tuning share the movement speed minimum");
+
             stats.MaxMagazine = 30;
             PlayerActionValidationUtility.Set(combat, "currentAmmo", 30);
             RewardCardValidation.Check(tryApply(feed) && stats.MaxMagazine == 25 && combat.CurrentAmmo == 25 &&
@@ -480,7 +505,7 @@ namespace ProjectU.Editor
                 stats.MoveSpeed = move;
                 stats.DashDistance = dash;
                 RewardCardValidation.Check(!tryApply(heavy) && !draw().Contains(heavy) && stats.MaxHealth == health &&
-                    stats.MoveSpeed == move && stats.DashDistance == dash, "each heavyweight requirement independently blocks the card");
+                    stats.MoveSpeed == move && stats.DashDistance == dash, "each shared stat limit independently blocks heavyweight tuning");
             }
         }
 
@@ -511,7 +536,7 @@ namespace ProjectU.Editor
                 stats.DashDistance = dashDistance;
                 RewardCardValidation.Check(!draw().Contains(lightweight) && !tryApply(lightweight) &&
                     stats.MaxHealth == maxHealth && stats.MoveSpeed == moveSpeed && stats.DashDistance == dashDistance,
-                    "each lightweight tuning requirement independently prevents all three changes");
+                    "each shared stat limit independently prevents all three lightweight tuning changes");
             }
             stats.DashDistance = 9.5f;
             player.TryRestoreHealth(75);
@@ -620,9 +645,9 @@ namespace ProjectU.Editor
             {
                 (nameof(PlayerStat.AttackMultiplier), "Current", "AtLeast", 1.3),
                 (nameof(PlayerStat.DashDistance), "AfterApply", "AtMost", 8d),
-                (nameof(PlayerStat.MaxMagazine), "AfterApply", "GreaterThan", 3d),
-                (nameof(PlayerStat.MaxMagazine), "AfterApply", "LessThan", 5d),
-                (nameof(PlayerStat.PrimaryFireSpreadOffset), "AfterApply", "AtLeast", -2d)
+                (nameof(PlayerStat.MaxMagazine), "AfterApply", "GreaterThan", 19d),
+                (nameof(PlayerStat.MaxMagazine), "AfterApply", "LessThan", 21d),
+                (nameof(PlayerStat.PrimaryFireSpreadOffset), "AfterApply", "AtLeast", -1.5d)
             };
             requirements.arraySize = rules.Length;
             for (int i = 0; i < rules.Length; i++)
@@ -638,8 +663,8 @@ namespace ProjectU.Editor
             var extraChanges = new[]
             {
                 (nameof(PlayerStat.MaxMagazine), -1000f),
-                (nameof(PlayerStat.MaxMagazine), 2.5f),
-                (nameof(PlayerStat.PrimaryFireSpreadOffset), -1f)
+                (nameof(PlayerStat.MaxMagazine), 18.5f),
+                (nameof(PlayerStat.PrimaryFireSpreadOffset), -0.75f)
             };
             changes.arraySize = 1 + extraChanges.Length;
             for (int i = 1; i < changes.arraySize; i++)
@@ -678,6 +703,29 @@ namespace ProjectU.Editor
                     "the eligible offer previews repeated stat changes without mutating the player");
 
                 long request = game.PendingRewardId;
+                var statSettings = new SerializedObject(stats);
+                var dashLimit = FindAugmentationLimit(statSettings, "augmentationMaximums", PlayerStatType.DashDistance);
+                double savedDashLimit = dashLimit.doubleValue;
+                dashLimit.doubleValue = 6.25;
+                statSettings.ApplyModifiedPropertiesWithoutUndo();
+                bool selected = game.TrySelectReward(request, card);
+                dashLimit.doubleValue = savedDashLimit;
+                statSettings.ApplyModifiedPropertiesWithoutUndo();
+                RewardCardValidation.Check(!selected && stats.DashDistance == 5f && stats.MaxMagazine == originalMagazine &&
+                    augmentation.GetAcquisitionCount(card.Id) == 0 && game.PendingRewardId == request,
+                    "selection rechecks the current PlayerStat maximum independently of the card requirements");
+
+                var magazineLimit = FindAugmentationLimit(statSettings, "augmentationMinimums", PlayerStatType.MaxMagazine);
+                double savedMagazineLimit = magazineLimit.doubleValue;
+                magazineLimit.doubleValue = 21d;
+                statSettings.ApplyModifiedPropertiesWithoutUndo();
+                selected = game.TrySelectReward(request, card);
+                magazineLimit.doubleValue = savedMagazineLimit;
+                statSettings.ApplyModifiedPropertiesWithoutUndo();
+                RewardCardValidation.Check(!selected && stats.DashDistance == 5f && stats.MaxMagazine == originalMagazine &&
+                    augmentation.GetAcquisitionCount(card.Id) == 0 && game.PendingRewardId == request,
+                    "selection rechecks the current PlayerStat minimum independently of the card requirements");
+
                 stats.DashDistance = 7f;
                 RewardCardValidation.Check(!game.TrySelectReward(request, card) && stats.DashDistance == 7f &&
                     stats.MaxMagazine == originalMagazine && augmentation.GetAcquisitionCount(card.Id) == 0 && game.PendingRewardId == request,
@@ -687,18 +735,18 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(!game.TrySelectReward(request, card) && augmentation.GetAcquisitionCount(card.Id) == 0,
                     "selection also rechecks the current stat requirement");
                 stats.AttackMultiplier = 1.3f;
-                stats.PrimaryFireSpreadOffset = -2f;
-                RewardCardValidation.Check(!game.TrySelectReward(request, card) && stats.PrimaryFireSpreadOffset == -2f &&
-                    augmentation.GetAcquisitionCount(card.Id) == 0, "selection rejects a projected offset below the negative minimum");
+                stats.PrimaryFireSpreadOffset = -1f;
+                RewardCardValidation.Check(!game.TrySelectReward(request, card) && stats.PrimaryFireSpreadOffset == -1f &&
+                    augmentation.GetAcquisitionCount(card.Id) == 0, "selection rechecks the card's stricter spread offset minimum");
                 stats.PrimaryFireSpreadOffset = 0f;
-                RewardCardValidation.Check(game.TrySelectReward(request, card) && stats.DashDistance == 6.5f && stats.MaxMagazine == 4 &&
-                    stats.PrimaryFireSpreadOffset == -1f, "an eligible selection applies the previewed distance, magazine and negative offset");
+                RewardCardValidation.Check(game.TrySelectReward(request, card) && stats.DashDistance == 6.5f && stats.MaxMagazine == 20 &&
+                    stats.PrimaryFireSpreadOffset == -0.75f, "an eligible selection applies the previewed distance, magazine and negative offset");
                 for (int frame = 0; frame < 4; frame++) yield return null;
 
                 RewardCardValidation.Check(game.TryStartStage(), "the next stage starts after applying the stat card");
                 yield return ClearStage(game);
                 RewardCardValidation.Check(game.RewardChoices.Contains(card) && game.TrySelectReward(game.PendingRewardId, card) &&
-                    stats.DashDistance == 8f && stats.MaxMagazine == 4 && stats.PrimaryFireSpreadOffset == -2f,
+                    stats.DashDistance == 8f && stats.MaxMagazine == 20 && stats.PrimaryFireSpreadOffset == -1.5f,
                     "inclusive after-apply conditions allow reaching the exact upper and lower limits");
                 for (int frame = 0; frame < 4; frame++) yield return null;
 
@@ -709,6 +757,7 @@ namespace ProjectU.Editor
                     "the stat cap filters the card even with an acquisition remaining");
 
                 stats.DashDistance = 5f;
+                stats.PrimaryFireSpreadOffset = -1f;
                 RewardCardValidation.Check(game.TryStartStage(), "the next stage starts at the spread offset minimum");
                 yield return ClearStage(game);
                 RewardCardValidation.Check(!game.IsChoosingReward && game.RewardChoices.Count == 0,
@@ -728,6 +777,13 @@ namespace ProjectU.Editor
 
         private static void SetEnum(SerializedProperty property, string value) =>
             property.enumValueIndex = Array.IndexOf(property.enumNames, value);
+
+        private static SerializedProperty FindAugmentationLimit(SerializedObject stats, string field, PlayerStatType stat)
+        {
+            var limits = stats.FindProperty(field);
+            return Enumerable.Range(0, limits.arraySize).Select(limits.GetArrayElementAtIndex)
+                .Single(limit => limit.FindPropertyRelative("stat").intValue == (int)stat).FindPropertyRelative("value");
+        }
 
         private static void ValidateMultiStatCard()
         {
@@ -758,6 +814,70 @@ namespace ProjectU.Editor
                 card.Apply(target);
                 RewardCardValidation.Check(stats.MoveSpeed == speed + 2f && stats.MaxMagazine == magazine + 3,
                     "one card applies both entries and rounds integer stats");
+
+                var statSettings = new SerializedObject(stats);
+                var limits = statSettings.FindProperty("augmentationMaximums");
+                limits.arraySize = 1;
+                var limit = limits.GetArrayElementAtIndex(0);
+                SetEnum(limit.FindPropertyRelative("stat"), nameof(PlayerStat.MoveSpeed));
+                limit.FindPropertyRelative("value").doubleValue = 9d;
+                FindAugmentationLimit(statSettings, "augmentationMinimums", PlayerStatType.MoveSpeed).doubleValue = 8d;
+                statSettings.ApplyModifiedPropertiesWithoutUndo();
+                RewardCardValidation.Check(stats.TryGetAugmentationLimit(PlayerStatType.MoveSpeed, out double cap) && cap == 9d &&
+                    stats.TryGetAugmentationMinimum(PlayerStatType.MoveSpeed, out double floor) && floor == 8d &&
+                    !stats.TryGetAugmentationMaximum(PlayerStatType.MaxMagazine, out _), "custom bounds are readable and each side can be omitted");
+
+                changes.arraySize = 3;
+                changes.GetArrayElementAtIndex(0).FindPropertyRelative("amount").floatValue = 0.5f;
+                var third = changes.GetArrayElementAtIndex(2);
+                SetEnum(third.FindPropertyRelative("stat"), nameof(PlayerStat.MoveSpeed));
+                third.FindPropertyRelative("amount").floatValue = 0.75f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                RewardCardValidation.Check(!card.CanApply(target), "the shared cap checks the final value of repeated changes");
+                card.Apply(target);
+                RewardCardValidation.Check(stats.MoveSpeed == 8f && stats.MaxMagazine == magazine + 3,
+                    "direct application cannot bypass the cap or partially change another stat");
+
+                third.FindPropertyRelative("amount").floatValue = 0.5f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                card.Apply(target);
+                RewardCardValidation.Check(stats.GetAugmentedValue(PlayerStatType.MoveSpeed) == 9d && stats.MaxMagazine == magazine + 6,
+                    "the shared cap allows landing exactly on the configured value");
+
+                stats.MoveSpeed = 11f;
+                card.Apply(target);
+                RewardCardValidation.Check(stats.MoveSpeed == 11f && stats.MaxMagazine == magazine + 6,
+                    "an explicit stat above the cap is preserved and cannot be increased by a card");
+                third.FindPropertyRelative("amount").floatValue = -1f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                card.Apply(target);
+                RewardCardValidation.Check(stats.MoveSpeed == 10.5f && stats.MaxMagazine == magazine + 9,
+                    "a card can decrease a stat that is already above its augmentation cap");
+
+                third.FindPropertyRelative("amount").floatValue = -3.25f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                RewardCardValidation.Check(!card.CanApply(target), "the shared minimum checks the final value of repeated changes");
+                card.Apply(target);
+                RewardCardValidation.Check(stats.MoveSpeed == 10.5f && stats.MaxMagazine == magazine + 9,
+                    "direct application below the minimum preserves all stats");
+
+                third.FindPropertyRelative("amount").floatValue = -3f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                card.Apply(target);
+                RewardCardValidation.Check(stats.MoveSpeed == 8f && stats.MaxMagazine == magazine + 12,
+                    "a card may lower a stat exactly to its augmentation minimum");
+
+                stats.MoveSpeed = 7f;
+                third.FindPropertyRelative("amount").floatValue = -1f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                card.Apply(target);
+                RewardCardValidation.Check(stats.MoveSpeed == 7f && stats.MaxMagazine == magazine + 12,
+                    "an explicit stat below its minimum cannot be further decreased by a card");
+                third.FindPropertyRelative("amount").floatValue = 0.25f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                card.Apply(target);
+                RewardCardValidation.Check(stats.MoveSpeed == 7.75f && stats.MaxMagazine == magazine + 15,
+                    "a card may increase a stat that is already below its augmentation minimum");
             }
             finally
             {
