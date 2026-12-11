@@ -24,7 +24,7 @@ namespace ProjectU
             if (stat == null) TryGetComponent(out stat);
             float previousOffset = hitscan.SpreadAngleOffset;
             float previousMultiplier = hitscan.SpreadAngleMultiplier;
-            hitscan.SpreadAngleOffset = stat != null ? stat.PrimaryFireSpreadOffset : 0f;
+            hitscan.SpreadAngleOffset = stat != null ? stat.GetEffectiveValue(PlayerStatType.PrimaryFireSpreadOffset) : 0f;
             hitscan.SpreadAngleMultiplier = previousMultiplier * (ADS != null && ADS.IsAiming ? ADS.SpreadAngleMultiplier : 1f);
             try { return base.ExecuteCore(request); }
             finally

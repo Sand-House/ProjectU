@@ -73,6 +73,7 @@ namespace ProjectU
         };
 
         private StatValues current;
+        private PlayerBuff buffs;
         private StatValues Values => current ?? new StatValues(this);
         private StatValues Runtime => current ??= new StatValues(this);
 
@@ -167,6 +168,15 @@ namespace ProjectU
                 PlayerStatType.PrimaryFireSpreadOffset => values.PrimaryFireSpreadOffset,
                 _ => double.NaN
             };
+        }
+
+        public float GetEffectiveValue(PlayerStatType stat)
+        {
+            double value = GetAugmentedValue(stat);
+            if (double.IsNaN(value)) return float.NaN;
+            if (buffs == null) TryGetComponent(out buffs);
+            if (buffs != null) value += buffs.GetStatModifier(stat);
+            return LimitFloat(stat, (float)Math.Clamp(value, -float.MaxValue, float.MaxValue));
         }
 
         internal bool TryResolveAugmentationValue(PlayerStatType stat, double proposed, out double resolved)

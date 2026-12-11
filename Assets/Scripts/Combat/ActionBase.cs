@@ -35,7 +35,7 @@ namespace ProjectU
         public bool RequiresGrounded => requiresGrounded;
         public bool CanMove => canMove;
         public bool BlocksMovement => !CanMove && HasActionLock;
-        public float SpeedMultiplier
+        public virtual float SpeedMultiplier
         {
             get => speedMultiplier;
             set => speedMultiplier = AttackDataBase.FiniteAtLeast(value, 0.01f);
@@ -133,6 +133,7 @@ namespace ProjectU
                 return;
             }
             executing = true;
+            float executionSpeed = SpeedMultiplier;
             ActionResult result;
             try { result = ExecuteCore(context); }
             finally { executing = false; }
@@ -142,8 +143,8 @@ namespace ProjectU
                 OnFailed?.Invoke();
                 return;
             }
-            executionRecovery = RecoveryTime / SpeedMultiplier;
-            cooldownEndsAt = Time.timeAsDouble + Cooldown / SpeedMultiplier;
+            executionRecovery = RecoveryTime / executionSpeed;
+            cooldownEndsAt = Time.timeAsDouble + Cooldown / executionSpeed;
             active = result == ActionResult.Running;
             if (!active) BeginRecovery(Time.timeAsDouble);
             OnExecutionSucceeded();

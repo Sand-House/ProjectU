@@ -7,11 +7,12 @@ namespace ProjectU
         private PlayerStat stat;
         private float workRemaining;
         private PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
+        private float ReloadSpeed => Stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier);
         public override PlayerActionSlot Slot => PlayerActionSlot.Reload;
         public override PlayerActionStage Stage => PlayerActionStage.CombatLateUpdate;
         protected override bool UsesDelayLock => false;
         public bool IsReloading => Phase == ActionPhase.Active;
-        public float ReloadRemaining => IsReloading ? workRemaining / Stat.ReloadSpeedMultiplier : 0f;
+        public float ReloadRemaining => IsReloading ? workRemaining / ReloadSpeed : 0f;
 
         protected override bool BlocksCore(PlayerActionSlot slot)
             => slot == PlayerActionSlot.PrimaryFire || slot == PlayerActionSlot.SecondaryFire || slot == PlayerActionSlot.Reload;
@@ -34,7 +35,7 @@ namespace ProjectU
                 Cancel();
                 return;
             }
-            workRemaining = Mathf.Max(0f, workRemaining - deltaTime * Stat.ReloadSpeedMultiplier);
+            workRemaining = Mathf.Max(0f, workRemaining - deltaTime * ReloadSpeed);
             if (workRemaining > 0f) return;
             FinishActive();
             Combat.CompleteReload();

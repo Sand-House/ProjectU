@@ -5,6 +5,7 @@ namespace ProjectU
     public sealed class PlayerMortal : Mortal, IPlayerStageSubscriber
     {
         private PlayerStageSubscription stageEvents;
+        private PlayerBuff buffs;
         private bool protectionApplied;
         private bool previousInvincibility;
         public bool IsAlive => !isDead;
@@ -23,6 +24,12 @@ namespace ProjectU
         void IPlayerStageSubscriber.UnbindStageEvents(GameManager game) => stageEvents?.Unbind(game);
         private void OnEnable() => stageEvents?.Enable();
         private void OnDisable() => stageEvents?.Disable();
+
+        protected override int AbsorbDamage(int damage)
+        {
+            if (buffs == null) TryGetComponent(out buffs);
+            return buffs != null ? buffs.AbsorbDamage(damage) : 0;
+        }
 
         private void ApplyStageProtection(StageState state)
         {

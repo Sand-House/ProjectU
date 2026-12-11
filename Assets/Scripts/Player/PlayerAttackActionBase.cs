@@ -21,10 +21,24 @@ namespace ProjectU
         public Vector3 WorldAttackPosition => fixedPosition ? pendingPosition :
             pendingOrigin != null ? pendingOrigin.position : Origin != null ? Origin.position : transform.position;
         public override bool IsAttackAction => true;
+        private PlayerStat CombatStats
+        {
+            get
+            {
+                PlayerCombat combat = Combat;
+                return combat != null && combat.GetAction(Slot) == this ? combat.Stat : null;
+            }
+        }
+
         public float DamageMultiplier
         {
-            get => damageMultiplier;
+            get => CombatStats?.GetEffectiveValue(PlayerStatType.AttackMultiplier) ?? damageMultiplier;
             set => damageMultiplier = AttackDataBase.FiniteAtLeast(value, 0f);
+        }
+        public override float SpeedMultiplier
+        {
+            get => CombatStats?.GetEffectiveValue(PlayerStatType.AttackSpeed) ?? base.SpeedMultiplier;
+            set => base.SpeedMultiplier = value;
         }
 
         public bool TryStart(Transform anchor, Vector3 point) => TryStart(ActionContext.Aim(anchor, point));

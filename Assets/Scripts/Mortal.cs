@@ -20,7 +20,7 @@ namespace ProjectU
             set => isInvincible = value;
         }
 
-        // Arguments are actual HP lost and the attacker (null for environmental damage).
+        // Arguments are actual damage taken, including extra HP, and the attacker (null for environmental damage).
         public event Action<int, GameObject> OnDamaged;
         public event Action<GameObject> OnDead;
 
@@ -45,14 +45,16 @@ namespace ProjectU
             return true;
         }
 
-        public virtual void TakeDamage(int damage, GameObject attacker)
+        public virtual int TakeDamage(int damage, GameObject attacker)
         {
             if (isDead || IsInvincible || damage <= 0 || hp <= 0)
-                return;
+                return 0;
 
-            int appliedDamage = Mathf.Min(hp, damage);
+            int absorbed = Mathf.Clamp(AbsorbDamage(damage), 0, damage);
+            int healthLost = Mathf.Min(hp, damage - absorbed);
+            int appliedDamage = absorbed + healthLost;
             healthInitialized = true;
-            hp -= appliedDamage;
+            hp -= healthLost;
 
             try
             {
@@ -64,7 +66,10 @@ namespace ProjectU
                 if (hp == 0)
                     Dead(attacker);
             }
+            return appliedDamage;
         }
+
+        protected virtual int AbsorbDamage(int damage) => 0;
 
         public virtual void Dead(GameObject attacker = null)
         {

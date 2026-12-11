@@ -13,14 +13,11 @@ namespace ProjectU
             return (int)Math.Min(int.MaxValue, Math.Round(value, MidpointRounding.AwayFromZero));
         }
 
-        // Returns actual HP lost. Mortal remains responsible for immunity, HP and death events.
+        // Returns damage taken by both regular and extra HP.
         public static int Apply(in DamageContext context, Combatant target, bool critical = false)
         {
             if (!context.CanHit(target)) return 0;
-            Mortal mortal = target.Mortal;
-            int previous = mortal.HP;
-            mortal.TakeDamage(CalculateDamage(context, critical), context.Attacker);
-            return Mathf.Max(0, previous - mortal.HP);
+            return target.Mortal.TakeDamage(CalculateDamage(context, critical), context.Attacker);
         }
 
         // Area attacks select one hit per Combatant; any qualifying critical hitbox wins.

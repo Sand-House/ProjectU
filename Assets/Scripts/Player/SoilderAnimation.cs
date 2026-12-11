@@ -51,7 +51,7 @@ namespace ProjectU
 
         protected override void UpdateCharacterAnimation()
         {
-            AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.ReloadSpeedMultiplier);
+            AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier));
             // Cancellation has no completion event and must never refill the magazine.
             if (reloadVisualActive && !IsReloading) ReturnToRifleAim();
         }
@@ -79,7 +79,7 @@ namespace ProjectU
         private void OnReloadStarted()
         {
             reloadVisualActive = true;
-            AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.ReloadSpeedMultiplier);
+            AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier));
             AnimatorComponent.ResetTrigger(Fire);
             AnimatorComponent.ResetTrigger(Skill1);
             AnimatorComponent.SetTrigger(Reload);

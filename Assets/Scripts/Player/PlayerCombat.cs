@@ -47,7 +47,7 @@ namespace ProjectU
         public Camera AimCamera => aimCamera;
         public int CurrentAmmo => Mathf.Min(currentAmmo, MaxAmmo);
         public int MaxAmmo => Stat.MaxMagazine;
-        private PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
+        internal PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
         private IPlayerReloadAction Reload => GetAction(PlayerActionSlot.Reload) as IPlayerReloadAction;
         public bool IsReloading => Reload != null && Reload.IsReloading;
         public float ReloadRemaining => Reload != null ? Reload.ReloadRemaining : 0f;
@@ -185,22 +185,10 @@ namespace ProjectU
                 binding?.Action?.Process(PlayerActionStage.BeforeMotor);
         }
 
-        private void Prepare(PlayerActionBase action)
-        {
-            if (action is PlayerAttackActionBase attackAction)
-            {
-                attackAction.DamageMultiplier = Stat.AttackMultiplier;
-                attackAction.SpeedMultiplier = Stat.AttackSpeed;
-            }
-        }
-
         public bool TryStartAction(PlayerActionSlot slot)
         {
             if (replacingAction || !isActiveAndEnabled) return false;
-            PlayerActionBase action = GetAction(slot);
-            if (action == null) return false;
-            Prepare(action);
-            return action.TryStart();
+            return GetAction(slot)?.TryStart() == true;
         }
 
         // Commands last for one LateUpdate. Controller alone owns input history and priority.
@@ -238,7 +226,6 @@ namespace ProjectU
             }
             if (Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
             bool wasReloading = IsReloading;
-            foreach (PlayerActionBinding binding in actionBindings) Prepare(binding.Action);
             // Accepted skills cancel reload before this frame's reload work or completion.
             if (command != PlayerActionSlot.None && command != PlayerActionSlot.PrimaryFire &&
                 command != PlayerActionSlot.Reload) TryStartAction(command);

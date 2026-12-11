@@ -1,0 +1,211 @@
+using System;
+using System.Collections;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace ProjectU.Editor
+{
+    [InitializeOnLoad]
+    public static class PlayerBuffValidation
+    {
+        private const string Running = "ProjectU.PlayerBuffValidation";
+
+        static PlayerBuffValidation()
+        {
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(Running, false))
+                    new GameObject("Player Buff Validation").AddComponent<PlayerBuffValidationDriver>();
+            };
+        }
+
+        [MenuItem("ProjectU/Validation/Validate Player Buffs")]
+        public static void Run()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+            SessionState.SetBool(Running, true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        internal static void Finish(int exitCode)
+        {
+            SessionState.SetBool(Running, false);
+            Time.timeScale = 1f;
+            Time.captureDeltaTime = 0f;
+            if (Application.isBatchMode) EditorApplication.Exit(exitCode);
+            else EditorApplication.ExitPlaymode();
+        }
+    }
+
+    public sealed class PlayerBuffValidationDriver : MonoBehaviour
+    {
+        private int checks;
+
+        private IEnumerator Start()
+        {
+            Time.captureDeltaTime = 1f / 60f;
+            IEnumerator routine = Validate();
+            while (true)
+            {
+                object step;
+                try
+                {
+                    if (!routine.MoveNext()) break;
+                    step = routine.Current;
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                    PlayerBuffValidation.Finish(1);
+                    yield break;
+                }
+                yield return step;
+            }
+            Debug.Log($"PLAYER BUFF VALIDATION PASSED: {checks} checks.");
+            PlayerBuffValidation.Finish(0);
+        }
+
+        private IEnumerator Validate()
+        {
+            GameManager game = FindFirstObjectByType<GameManager>();
+            PlayerMortal mortal = FindFirstObjectByType<PlayerMortal>();
+            PlayerBuff buffs = mortal.GetComponent<PlayerBuff>();
+            PlayerStat stat = mortal.GetComponent<PlayerStat>();
+            PlayerCombat combat = mortal.GetComponent<PlayerCombat>();
+            PlayerMotor motor = mortal.GetComponent<PlayerMotor>();
+            var primary = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire);
+            var hitscan = (HitscanAttack)primary.Attack;
+            EnemyValidationIsolation.DisableDemoEnemies();
+
+            Check(buffs != null && !buffs.TryApply(1f, extraHealth: 1), "saved buff component rejects grants before combat");
+            yield return null;
+            Check(game.TryStartStage() && game.State == StageState.OnStage, "saved stage starts");
+            EnemyAI[] enemies = FindObjectsByType<EnemyAI>(FindObjectsSortMode.None);
+            foreach (EnemyAI enemy in enemies) enemy.enabled = false;
+            var enemyCombatant = enemies[0].GetComponent<Combatant>();
+            var playerCombatant = mortal.GetComponent<Combatant>();
+            Check(!buffs.TryApply(float.NaN, extraHealth: 10) && !buffs.TryApply(1f, extraHealth: -1) &&
+                !buffs.TryApply(1f, new[] { new BuffStatChange(PlayerStatType.MaxHealth, 10f) }, 10) &&
+                !buffs.TryApply(1f) && buffs.ExtraHealth == 0, "invalid grants cannot add partial effects");
+
+            stat.MoveSpeed = 12f;
+            var longEffect = new[] { new BuffStatChange(PlayerStatType.MoveSpeed, 2f) };
+            Check(buffs.TryApply(30f, longEffect, 30), "long effect grants movement and extra health");
+            longEffect[0] = new BuffStatChange(PlayerStatType.MoveSpeed, 50f);
+            Check(buffs.TryApply(0.1f, new[] { new BuffStatChange(PlayerStatType.MoveSpeed, -1f) }, 10) &&
+                buffs.TryApply(0.06f, new[] { new BuffStatChange(PlayerStatType.MoveSpeed, 2f) }),
+                "a debuff and a second grant of the same bonus stack independently");
+            Check(Near(motor.MoveSpeed, 15f) && stat.GetAugmentedValue(PlayerStatType.MoveSpeed) == 12d,
+                "effective movement exceeds the card cap and the copied grant preserves its amount");
+
+            int reportedDamage = -1;
+            mortal.OnDamaged += (amount, attacker) => reportedDamage = amount;
+            var absorbedHit = new DamageContext(enemyCombatant, hitscan.Data, damageMultiplier: 0f, flatDamage: 12f);
+            mortal.IsInvincible = true;
+            Check(DamageResolver.Apply(absorbedHit, playerCombatant) == 0 && buffs.ExtraHealth == 40 && reportedDamage == -1,
+                "invincibility protects extra health");
+            mortal.IsInvincible = false;
+            Check(DamageResolver.Apply(absorbedHit, playerCombatant) == 12 && reportedDamage == 12 &&
+                buffs.ExtraHealth == 28 && mortal.HP == stat.MaxHealth, "an absorbed hit counts as actual damage");
+
+            Time.timeScale = 0f;
+            for (int i = 0; i < 8; i++) yield return null;
+            Check(Near(motor.MoveSpeed, 15f), "pause freezes effect lifetimes");
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(0.11f);
+            Check(Near(motor.MoveSpeed, 14f) && buffs.ExtraHealth == 28,
+                "each short effect expires separately and the earliest extra health was used first");
+            Check(buffs.TryApply(0.03f, extraHealth: 4), "extra-health-only grant succeeds");
+            yield return new WaitForSeconds(0.05f);
+            Check(buffs.ExtraHealth == 28 && mortal.HP == stat.MaxHealth, "expired extra health drops without hurting regular HP");
+            Check(mortal.TakeDamage(40, null) == 40 && reportedDamage == 40 && buffs.ExtraHealth == 0 &&
+                mortal.HP == stat.MaxHealth - 12 && Near(motor.MoveSpeed, 14f),
+                "overflow damage crosses into regular HP while the linked stat effect stays active");
+            Check(mortal.TryRestoreHealth(stat.MaxHealth) && buffs.ExtraHealth == 0, "regular recovery does not refill spent extra health");
+
+            PlayerActionValidationUtility.Set(primary, "windupTime", 0.36f);
+            PlayerActionValidationUtility.Set(primary, "recoveryTime", 0.3f);
+            PlayerActionValidationUtility.Set(primary, "cooldown", 0.4f);
+            var shotData = Instantiate(hitscan.Data);
+            PlayerActionValidationUtility.Set(hitscan, "data", shotData);
+            PlayerActionValidationUtility.Set(shotData, "spreadStartShot", 1);
+            Vector3 origin = hitscan.Origin.position;
+            Vector3 direction = (combat.GetAimPoint() - origin).normalized;
+            var target = new GameObject("Buff validation target");
+            target.transform.position = origin + direction * 4f;
+            target.AddComponent<SphereCollider>().radius = 1.5f;
+            Mortal targetHealth = target.AddComponent<Combatant>().Mortal;
+            Physics.SyncTransforms();
+
+            float recovery = 0f, cooldown = 0f;
+            double firedAt = 0d;
+            primary.OnExecuted += () =>
+            {
+                firedAt = Time.timeAsDouble;
+                recovery = primary.RecoveryRemaining;
+                cooldown = primary.CooldownRemaining;
+            };
+            Check(buffs.TryApply(0.1f, new[] { new BuffStatChange(PlayerStatType.AttackSpeed, 1f) }), "short attack speed grant succeeds");
+            double requestedAt = Time.timeAsDouble;
+            Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "buffed primary fire enters windup");
+            yield return new WaitForSeconds(0.11f);
+            Check(primary.Phase == ActionPhase.Windup && Near(primary.SpeedMultiplier, 1f), "windup keeps its accepted duration after the speed buff expires");
+            Check(buffs.TryApply(5f, new[] { new BuffStatChange(PlayerStatType.AttackMultiplier, 0.8f),
+                new BuffStatChange(PlayerStatType.PrimaryFireSpreadOffset, 4f) }), "a buff can apply during windup");
+            yield return new WaitForSeconds(0.10f);
+            Check(firedAt - requestedAt >= 0.17d && firedAt - requestedAt <= 0.21d &&
+                Near(recovery, 0.3f) && Near(cooldown, 0.4f), "windup uses acceptance speed and recovery and cooldown use execution speed");
+            Check(targetHealth.HP == 46 && Near(hitscan.LastSpreadAngle, 7f), "execution-time buffs affect real hit damage and primary spread");
+            Destroy(target);
+
+            yield return new WaitForSeconds(0.42f);
+            Check(combat.TryReload(), "reload starts with a partially empty magazine");
+            float remaining = combat.ReloadRemaining;
+            Check(buffs.TryApply(5f, new[] { new BuffStatChange(PlayerStatType.ReloadSpeedMultiplier, 2f) }) &&
+                Near(combat.ReloadRemaining, remaining / 3f), "active reload uses the new speed immediately");
+            yield return null;
+            Animator animator = mortal.GetComponentInChildren<Animator>();
+            Check(Near(animator.GetFloat("ReloadSpeedMultiplier"), 3f), "reload animation uses the effective reload speed");
+            Check(buffs.TryApply(5f, new[] { new BuffStatChange(PlayerStatType.AttackSpeed, -100f),
+                new BuffStatChange(PlayerStatType.ReloadSpeedMultiplier, -100f) }) &&
+                Near(primary.SpeedMultiplier, 0.01f) && Near(stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier), 0.01f),
+                "negative speed effects retain the computation minimum without using card limits");
+
+            mortal.TakeDamage(10, null);
+            Check(buffs.TryApply(30f, extraHealth: 20), "extra health is active before clearance");
+            bool clearedBeforeReward = false;
+            game.OnRewardRequested += _ => clearedBeforeReward = buffs.ExtraHealth == 0 &&
+                buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f && primary.SpeedMultiplier == stat.AttackSpeed &&
+                mortal.HP == stat.MaxHealth && combat.CurrentAmmo == combat.MaxAmmo;
+            for (int i = 0; i < 30 && game.State == StageState.OnStage; i++)
+            {
+                foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.GetComponent<Mortal>().Dead();
+                yield return null;
+            }
+            Check(game.State == StageState.AfterStage && clearedBeforeReward && !buffs.TryApply(1f, extraHealth: 1),
+                "clearance removes all effects and recovers regular resources before the reward request");
+
+            game.StopGame();
+            Check(game.TryStartStage() && buffs.ExtraHealth == 0 && buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f,
+                "clearance does not carry effects into the next battle");
+            Check(buffs.TryApply(30f, extraHealth: 5), "new battle accepts new effects");
+            game.StopGame();
+            Check(game.TryStartStage() && buffs.ExtraHealth == 0, "stop and restart discard active effects");
+            Check(buffs.TryApply(30f, extraHealth: 5), "another battle accepts new effects");
+            buffs.enabled = false;
+            buffs.enabled = true;
+            Check(buffs.ExtraHealth == 0 && buffs.TryApply(30f, extraHealth: 5), "disabling clears active effects and re-enabling restores grants");
+            mortal.Dead();
+            Check(buffs.ExtraHealth == 0 && !buffs.TryApply(1f, extraHealth: 1), "death clears effects immediately and rejects new grants");
+        }
+
+        private void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+            checks++;
+        }
+
+        private static bool Near(float actual, float expected) => Mathf.Abs(actual - expected) < 0.01f;
+    }
+}
