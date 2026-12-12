@@ -5100,6 +5100,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2a3da81fd9c4600ad65abb0a69708f7, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.PlayerBuff
+  catalog: {fileID: 11400000, guid: 7158e0411533490fa39ff10a4e76bd2a, type: 2}
 --- !u!114 &1295477705
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5229,9 +5230,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 782fd1991a6840c4a97af7a2c5965999, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderSkill2Action
-  windupTime: 0.5
-  recoveryTime: 1
-  cooldown: 0
+  windupTime: 0.25
+  recoveryTime: 0.5
+  cooldown: 15
   requiresGrounded: 1
   canMove: 1
   repeatWhileHeld: 0
@@ -5247,8 +5248,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94bb96d772a3422695803a13199ab04c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderUltimateAction
-  windupTime: 0.5
-  recoveryTime: 1
+  windupTime: 0.25
+  recoveryTime: 0.25
   cooldown: 0
   requiresGrounded: 0
   canMove: 0

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: rare_attack_speed
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StatAugmentation
   id: rare_attack_speed
-  title: "오버클럭"
+  title: "합성 아드레날린"
   description: "공격 속도 + 10%"
   rarity: 1
   character: 0

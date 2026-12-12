@@ -211,7 +211,6 @@ namespace ProjectU.Editor
             SetField(primary.Data, "recoveryTime", 0.3f);
             var stat = input.GetComponent<PlayerStat>();
             stat.AttackSpeed = 2f;
-            PlayerActionValidationUtility.For(primary).SpeedMultiplier = 2f;
             Check(PlayerActionValidationUtility.For(primary).TryStart(bindings[0].Origin, attacks.GetAimPoint()), "speed-scaled windup accepts request");
             int pauseBaseline = executions;
             Time.timeScale = 0f;

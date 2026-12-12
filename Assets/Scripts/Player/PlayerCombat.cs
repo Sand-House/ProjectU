@@ -47,7 +47,7 @@ namespace ProjectU
         public Camera AimCamera => aimCamera;
         public int CurrentAmmo => Mathf.Min(currentAmmo, MaxAmmo);
         public int MaxAmmo => Stat.MaxMagazine;
-        internal PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
+        private PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
         private IPlayerReloadAction Reload => GetAction(PlayerActionSlot.Reload) as IPlayerReloadAction;
         public bool IsReloading => Reload != null && Reload.IsReloading;
         public float ReloadRemaining => Reload != null ? Reload.ReloadRemaining : 0f;

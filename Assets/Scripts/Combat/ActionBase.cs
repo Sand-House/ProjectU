@@ -21,7 +21,6 @@ namespace ProjectU
         private bool executing;
         private double executeAt, recoveryEndsAt, cooldownEndsAt;
         private float executionRecovery;
-        private float speedMultiplier = 1f;
         private int lastBlockingFrame = -1, lastTickFrame = -1;
         private ActionContext context;
 
@@ -35,11 +34,7 @@ namespace ProjectU
         public bool RequiresGrounded => requiresGrounded;
         public bool CanMove => canMove;
         public bool BlocksMovement => !CanMove && HasActionLock;
-        public virtual float SpeedMultiplier
-        {
-            get => speedMultiplier;
-            set => speedMultiplier = AttackDataBase.FiniteAtLeast(value, 0.01f);
-        }
+        public virtual float SpeedMultiplier => 1f;
         public ActionPhase Phase => pending ? ActionPhase.Windup :
             active ? ActionPhase.Active :
             recoveryPending && (WaitForRecoveryTick || Time.timeAsDouble < recoveryEndsAt)

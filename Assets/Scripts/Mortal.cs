@@ -45,6 +45,13 @@ namespace ProjectU
             return true;
         }
 
+        internal void Heal(int amount, int maxHealth)
+        {
+            if (isDead || amount <= 0 || hp >= maxHealth) return;
+            hp += Mathf.Min(amount, maxHealth - hp);
+            healthInitialized = true;
+        }
+
         public virtual int TakeDamage(int damage, GameObject attacker)
         {
             if (isDead || IsInvincible || damage <= 0 || hp <= 0)

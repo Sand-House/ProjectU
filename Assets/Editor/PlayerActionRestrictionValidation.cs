@@ -25,7 +25,6 @@ namespace ProjectU.Editor
         public static void Run()
         {
             EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
-            GameFlowValidationUtility.DisableAutomaticGameFlow();
             SessionState.SetBool(Running, true);
             EditorApplication.EnterPlaymode();
         }
@@ -59,7 +58,7 @@ namespace ProjectU.Editor
         private PlayerActionBase skill, ultimate, dash, primary;
         private int pressed;
         private Vector2 movement;
-        private int skillExecutions, ultimateExecutions, skillLogs, ultimateLogs, attackExecutions, failures;
+        private int skillExecutions, ultimateExecutions, attackExecutions, failures;
         private double started;
         private readonly List<string> checks = new List<string>();
 
@@ -97,20 +96,28 @@ namespace ProjectU.Editor
             ultimate = combat.GetAction(PlayerActionSlot.Ultimate);
             dash = combat.GetAction(PlayerActionSlot.Dash);
             primary = combat.GetAction(PlayerActionSlot.PrimaryFire);
-            Application.logMessageReceived += ObserveLog;
+            var game = FindFirstObjectByType<GameManager>();
+            var health = input.GetComponent<PlayerMortal>();
+            var stat = input.GetComponent<PlayerStat>();
+            var buffs = input.GetComponent<PlayerBuff>();
+            double healedAt = 0d, overclockedAt = 0d;
             combat.ActionExecuted += slot =>
             {
-                if (slot == PlayerActionSlot.Skill2) skillExecutions++;
-                if (slot == PlayerActionSlot.Ultimate) ultimateExecutions++;
+                if (slot == PlayerActionSlot.Skill2) { skillExecutions++; healedAt = Time.timeAsDouble; }
+                if (slot == PlayerActionSlot.Ultimate) { ultimateExecutions++; overclockedAt = Time.timeAsDouble; }
             };
             combat.AttackExecuted += _ => attackExecutions++;
             skill.OnFailed += () => failures++;
             yield return new WaitForSeconds(0.15f);
 
-            Check(skill.RequiresGrounded && skill.CanMove && skill.WindupTime == 0.5f && skill.RecoveryTime == 1f,
-                "saved Skill2 is ground-only and movable with 0.5/1 second delays");
-            Check(!ultimate.RequiresGrounded && !ultimate.CanMove && ultimate.WindupTime == 0.5f && ultimate.RecoveryTime == 1f,
-                "saved Ultimate locks movement and supports airborne use with 0.5/1 second delays");
+            Check(skill.RequiresGrounded && skill.CanMove && skill.WindupTime == 0.25f && skill.RecoveryTime == 0.5f,
+                "saved Skill2 is ground-only and movable with 0.25/0.5 second delays");
+            Check(!ultimate.RequiresGrounded && !ultimate.CanMove && ultimate.WindupTime == 0.25f && ultimate.RecoveryTime == 0.25f,
+                "saved Ultimate locks movement and supports airborne use with 0.25/0.25 second delays");
+            Check(skill.Cooldown == 15f && ultimate.Cooldown == 0f, "First Aid has a 15-second cooldown and Overclock has none");
+            Check(!skill.CanBuffer && !ultimate.CanBuffer, "buff skills cannot be started or buffered before combat");
+            Check(game.TryStartStage(), "buff skills are exercised in the saved combat stage");
+            foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
             Check(dash.RequiresGrounded && dash.CanMove && !primary.RequiresGrounded && primary.CanMove,
                 "saved dash stays grounded and existing attacks keep movement and airborne use");
             var probe = input.gameObject.AddComponent<PlayerActionMovementProbe>();
@@ -138,9 +145,9 @@ namespace ProjectU.Editor
             Check(motor.IsGrounded && skill.CanBuffer && skill.CanStart, "ground contact enables Skill2");
             Check(skill.TryStart(), "grounded Skill2 enters windup");
             Position(10f);
-            yield return new WaitForSeconds(0.55f);
-            Check(failures == 1 && skillExecutions == 0 && skillLogs == 0 && skill.Phase == ActionPhase.Ready &&
-                skill.CooldownRemaining == 0f, "leaving ground during windup fails execution without log recovery or cooldown");
+            yield return new WaitForSeconds(0.3f);
+            Check(failures == 1 && skillExecutions == 0 && skill.Phase == ActionPhase.Ready &&
+                skill.CooldownRemaining == 0f, "leaving ground during windup fails execution without recovery or cooldown");
 
             // Exercise receipt and consumption through the real Controller buffer.
             Position(1.05f);
@@ -164,35 +171,52 @@ namespace ProjectU.Editor
             Check(controller.BufferedAction == PlayerActionSlot.Skill2, "grounded F buffers during attack recovery");
             Position(10f);
             yield return new WaitForSeconds(0.4f);
-            Check(controller.BufferedAction == PlayerActionSlot.None && skillExecutions == 0 && skillLogs == 0,
+            Check(controller.BufferedAction == PlayerActionSlot.None && skillExecutions == 0,
                 "buffered ground-only skill is consumed and discarded when execution is airborne");
             Position(1.05f);
             yield return new WaitForSeconds(0.1f);
             Check(skillExecutions == 0 && skill.Phase == ActionPhase.Ready, "discarded skill does not execute on landing");
 
             int attacksBefore = attackExecutions;
+            health.TakeDamage(45, null);
+            int injuredHealth = health.HP;
             movement = Vector2.right;
             Vector3 position = input.transform.position;
             pressed = 1;
             yield return null;
             yield return null;
-            Check(skill.Phase == ActionPhase.Windup && skillLogs == 0, "F enters windup without an early execution log");
-            yield return new WaitForSeconds(0.2f);
+            Check(skill.Phase == ActionPhase.Windup && skillExecutions == 0 && health.HP == injuredHealth,
+                "F enters windup before any healing");
+            yield return new WaitForSeconds(0.1f);
             Check(HorizontalDistance(position) > 0.2f && motor.CanMove && motor.CanJump, "movable Skill2 permits movement and jump during windup");
             Time.timeScale = 0f;
             for (int index = 0; index < 5; index++) yield return null;
-            Check(skill.Phase == ActionPhase.Windup && skillLogs == 0, "pause freezes demo skill windup");
+            Check(skill.Phase == ActionPhase.Windup && skillExecutions == 0, "pause freezes First Aid windup");
             Time.timeScale = 1f;
-            yield return new WaitForSeconds(0.35f);
-            Check(skillExecutions == 1 && skillLogs == 1 && skill.Phase == ActionPhase.Recovery && attackExecutions == attacksBefore,
-                "Skill2 logs and reports one action success after windup without an attack event");
+            yield return new WaitForSeconds(0.17f);
+            Check(skillExecutions == 1 && skill.Phase == ActionPhase.Recovery && attackExecutions == attacksBefore &&
+                health.HP < injuredHealth + 30, "First Aid starts gradual healing after windup and publishes one action event");
+            Check(skill.CooldownRemaining > 14.8f && !skill.CanBuffer && !skill.TryStart(),
+                "First Aid begins its cooldown on execution and cannot be buffered while on cooldown");
             position = input.transform.position;
             yield return new WaitForSeconds(0.15f);
             Check(HorizontalDistance(position) > 0.2f && motor.CanJump, "movable Skill2 permits movement and jump during recovery");
+            Check(health.HP > injuredHealth && health.HP < injuredHealth + 30 && buffs.ExtraHealth == 0,
+                "First Aid restores regular HP in installments during its duration");
+            int pausedHealth = health.HP;
+            float pausedCooldown = skill.CooldownRemaining;
+            Time.timeScale = 0f;
+            for (int index = 0; index < 12; index++) yield return null;
+            Check(health.HP == pausedHealth && skill.CooldownRemaining == pausedCooldown,
+                "pause freezes First Aid healing and cooldown");
+            Time.timeScale = 1f;
             movement = Vector2.zero;
             yield return new WaitForSeconds(1f);
 
             // A queued immobile action must not lock movement before acceptance.
+            stat.MoveSpeed = 8f;
+            stat.AttackSpeed = 1.4f;
+            stat.ReloadSpeedMultiplier = 1.6f;
             Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "attack starts Ultimate reservation scenario");
             yield return null;
             yield return null;
@@ -205,22 +229,46 @@ namespace ProjectU.Editor
             position = input.transform.position;
             Check(!motor.CanMove && !motor.CanJump && ultimate.BlocksMovement, "accepted Ultimate locks movement and jump during windup");
             pressed = 4;
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(0.1f);
             Check(HorizontalDistance(position) < 0.001f && motor.VerticalSpeed <= 0f && motor.HorizontalVelocity.sqrMagnitude < 0.001f,
                 "WASD and jump commands cannot move the grounded casting player");
             Time.timeScale = 0f;
             for (int index = 0; index < 5; index++) yield return null;
-            Check(!motor.CanMove && ultimateExecutions == 0, "pause preserves movement lock without executing Ultimate");
+            Check(!motor.CanMove && ultimateExecutions == 0 && Near(primary.SpeedMultiplier, 1.4f),
+                "pause preserves Overclock windup and its movement lock before applying the buff");
             Time.timeScale = 1f;
-            yield return new WaitForSeconds(0.35f);
-            Check(ultimateExecutions == 1 && ultimateLogs == 1 && ultimate.Phase == ActionPhase.Recovery &&
+            yield return new WaitForSeconds(0.17f);
+            Check(ultimateExecutions == 1 && ultimate.Phase == ActionPhase.Recovery &&
                 !motor.CanMove && !motor.CanJump && HorizontalDistance(position) < 0.001f,
-                "Ultimate logs once after windup and keeps movement locked through recovery");
-            yield return new WaitForSeconds(1.1f);
+                "Overclock executes once after windup and keeps movement locked through recovery");
+            Check(Near(primary.SpeedMultiplier, 1.75f) && Near(motor.MoveSpeed, 10f) &&
+                Near(stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier), 2f),
+                "Overclock adds 25 percent of each augmented speed");
+            double firstOverclockAt = overclockedAt;
+            yield return new WaitForSeconds(0.35f);
             Check(motor.CanMove && motor.CanJump && HorizontalDistance(position) > 0.1f,
                 "movement and jump resume after recovery without a stale lock");
 
             movement = Vector2.zero;
+            while (Time.timeAsDouble < healedAt + 3.05d) yield return null;
+            Check(health.HP == injuredHealth + 30,
+                "First Aid delivers exactly 30 HP by the end of three game seconds");
+            stat.MoveSpeed = 10f;
+            Check(Near(motor.MoveSpeed, 12.5f), "active Overclock follows a change to the augmented speed");
+            pressed = 2;
+            yield return new WaitForSeconds(0.6f);
+            Check(ultimateExecutions == 2 && ultimate.CooldownRemaining == 0f && Near(primary.SpeedMultiplier, 1.75f) &&
+                Near(motor.MoveSpeed, 12.5f) && Near(stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier), 2f),
+                "recasting Overclock refreshes the duration without stacking or starting cooldown");
+            while (Time.timeAsDouble < firstOverclockAt + 7.05d) yield return null;
+            Check(Near(motor.MoveSpeed, 12.5f), "refreshed Overclock outlasts its first expiry");
+            while (Time.timeAsDouble < overclockedAt + 6.95d) yield return null;
+            Check(Near(motor.MoveSpeed, 12.5f), "Overclock lasts nearly seven seconds from its latest execution");
+            while (Time.timeAsDouble < overclockedAt + 7.05d) yield return null;
+            Check(Near(primary.SpeedMultiplier, 1.4f) && Near(motor.MoveSpeed, 10f) &&
+                Near(stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier), 1.6f),
+                "Overclock expiry restores all three augmented speeds");
+
             Position(10f);
             Check(ultimate.CanBuffer && ultimate.CanStart && ultimate.TryStart(), "Ultimate without a ground requirement accepts airborne use");
             float height = input.transform.position.y;
@@ -248,15 +296,21 @@ namespace ProjectU.Editor
             yield return null;
 
             // Skill acceptance retains the existing reload cancellation rule.
+            while (Time.timeAsDouble < healedAt + 15.05d) yield return null;
+            health.TryRestoreHealth(stat.MaxHealth);
             Set(combat, "currentAmmo", 29);
-            Check(combat.TryReload() && combat.IsReloading, "partial magazine starts reload before demo skill");
+            Check(combat.TryReload() && combat.IsReloading, "partial magazine starts reload before First Aid");
             yield return null;
             Check(skill.TryStart() && !combat.IsReloading && combat.CurrentAmmo == 29,
-                "grounded demo skill acceptance cancels reload without refilling ammo");
-            skill.Cancel();
-            yield return null;
+                "First Aid can start after cooldown and cancels reload without refilling ammo");
+            yield return new WaitForSeconds(1.6f);
+            Check(health.HP == stat.MaxHealth && buffs.ExtraHealth == 0, "First Aid cannot exceed max HP or grant extra HP");
+            health.TakeDamage(20, null);
+            yield return new WaitForSeconds(0.55f);
+            Check(health.HP > stat.MaxHealth - 20 && health.HP < stat.MaxHealth - 10,
+                "healing missed at full HP is not banked for later damage");
             Check(ultimate.TryStart() && !motor.CanMove, "Ultimate can start again after cancellation");
-            input.GetComponent<Mortal>().Dead(null);
+            health.Dead();
             Check(motor.CanMove, "death releases action-owned movement restriction");
         }
 
@@ -293,12 +347,7 @@ namespace ProjectU.Editor
             pressed = 0;
         }
 
-        private void ObserveLog(string message, string trace, LogType type)
-        {
-            if (message == "[Player Action] Skill2 (F): Executed") skillLogs++;
-            if (message == "[Player Action] Ultimate (Q): Executed") ultimateLogs++;
-        }
-        private void OnDestroy() => Application.logMessageReceived -= ObserveLog;
+        private static bool Near(float value, float expected) => Mathf.Abs(value - expected) < 0.001f;
         private static void Set(object target, string field, object value) => PlayerActionValidationUtility.Set(target, field, value);
         private void SetInput(string name, object value) => typeof(PlayerInputReader).GetProperty(name).SetValue(input, value);
         private static ButtonInputState Snapshot(bool pressed)

@@ -87,6 +87,7 @@ namespace ProjectU.Editor
             var playerCombatant = mortal.GetComponent<Combatant>();
             Check(!buffs.TryApply(float.NaN, extraHealth: 10) && !buffs.TryApply(1f, extraHealth: -1) &&
                 !buffs.TryApply(1f, new[] { new BuffStatChange(PlayerStatType.MaxHealth, 10f) }, 10) &&
+                !buffs.TryApply(1f, extraHealth: 10, healingOverTime: -1) &&
                 !buffs.TryApply(1f) && buffs.ExtraHealth == 0, "invalid grants cannot add partial effects");
 
             stat.MoveSpeed = 12f;
@@ -189,15 +190,108 @@ namespace ProjectU.Editor
             game.StopGame();
             Check(game.TryStartStage() && buffs.ExtraHealth == 0 && buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f,
                 "clearance does not carry effects into the next battle");
-            Check(buffs.TryApply(30f, extraHealth: 5), "new battle accepts new effects");
+            Check(buffs.TryApply(30f, extraHealth: 5, healingOverTime: 300), "new battle accepts extra HP and healing");
             game.StopGame();
             Check(game.TryStartStage() && buffs.ExtraHealth == 0, "stop and restart discard active effects");
+            foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
+            mortal.TakeDamage(10, null);
+            int injuredHealth = mortal.HP;
+            yield return new WaitForSeconds(0.2f);
+            Check(mortal.HP == injuredHealth, "healing installments do not carry into the next run");
+            IEnumerator reapplication = ValidateNamedReapplication(buffs, mortal, stat.MaxHealth);
+            while (reapplication.MoveNext()) yield return reapplication.Current;
             Check(buffs.TryApply(30f, extraHealth: 5), "another battle accepts new effects");
             buffs.enabled = false;
             buffs.enabled = true;
             Check(buffs.ExtraHealth == 0 && buffs.TryApply(30f, extraHealth: 5), "disabling clears active effects and re-enabling restores grants");
             mortal.Dead();
             Check(buffs.ExtraHealth == 0 && !buffs.TryApply(1f, extraHealth: 1), "death clears effects immediately and rejects new grants");
+        }
+
+        private IEnumerator ValidateNamedReapplication(PlayerBuff buffs, PlayerMortal mortal, int maxHealth)
+        {
+            var playerSettings = new SerializedObject(buffs);
+            var catalogField = playerSettings.FindProperty("catalog");
+            var savedCatalog = catalogField.objectReferenceValue as PlayerBuffCatalog;
+            Check(savedCatalog != null && AssetDatabase.GetAssetPath(savedCatalog) == "Assets/Data/Buffs/PlayerBuffs.asset",
+                "saved player references the buff catalog asset");
+            Check(!buffs.TryApply(PlayerBuffId.None) && !buffs.TryApply((PlayerBuffId)int.MaxValue),
+                "named applications require a registered buff ID");
+
+            var testCatalog = ScriptableObject.CreateInstance<PlayerBuffCatalog>();
+            var catalogSettings = new SerializedObject(testCatalog);
+            var definitions = catalogSettings.FindProperty("definitions");
+            definitions.arraySize = 2;
+            for (int i = 0; i < definitions.arraySize; i++)
+            {
+                var definition = definitions.GetArrayElementAtIndex(i);
+                definition.FindPropertyRelative("id").enumValueIndex = (int)PlayerBuffId.FirstAid;
+                definition.FindPropertyRelative("durationSeconds").floatValue = 0.6f;
+                definition.FindPropertyRelative("canStack").boolValue = i == 1;
+                definition.FindPropertyRelative("extraHealth").intValue = 10;
+                definition.FindPropertyRelative("healingOverTime").intValue = 12;
+                var changes = definition.FindPropertyRelative("statChanges");
+                changes.arraySize = 1;
+                var change = changes.GetArrayElementAtIndex(0);
+                change.FindPropertyRelative("stat").enumValueIndex = (int)PlayerStatType.MoveSpeed;
+                change.FindPropertyRelative("amount").floatValue = 2f;
+            }
+            catalogSettings.ApplyModifiedPropertiesWithoutUndo();
+            try
+            {
+                catalogField.objectReferenceValue = testCatalog;
+                playerSettings.ApplyModifiedPropertiesWithoutUndo();
+                Check(!buffs.TryApply(PlayerBuffId.FirstAid) && !buffs.TryApply(PlayerBuffId.Overclock) && buffs.ExtraHealth == 0,
+                    "duplicate and absent catalog IDs cannot apply effects");
+                definitions.GetArrayElementAtIndex(1).FindPropertyRelative("id").enumValueIndex = (int)PlayerBuffId.Overclock;
+                catalogSettings.ApplyModifiedPropertiesWithoutUndo();
+
+                mortal.TryRestoreHealth(maxHealth);
+                mortal.TakeDamage(50, null);
+                int injuredHealth = mortal.HP;
+                Check(buffs.TryApply(PlayerBuffId.FirstAid), "refresh-only buff grants one set of effects");
+                yield return new WaitForSeconds(0.3f);
+                int partiallyHealed = mortal.HP;
+                Check(partiallyHealed > injuredHealth && partiallyHealed < injuredHealth + 12 &&
+                    mortal.TakeDamage(7, null) == 7 && mortal.HP == partiallyHealed && buffs.ExtraHealth == 3,
+                    "refresh-only fixture has spent additional HP and partially healed");
+                Check(buffs.TryApply(PlayerBuffId.FirstAid) && buffs.ExtraHealth == 3 && mortal.HP == partiallyHealed &&
+                    Near(buffs.GetStatModifier(PlayerStatType.MoveSpeed), 2f),
+                    "refresh preserves all effect amounts, extra HP spent and healing progress");
+                yield return new WaitForSeconds(0.35f);
+                Check(Near(buffs.GetStatModifier(PlayerStatType.MoveSpeed), 2f) && buffs.ExtraHealth == 3 &&
+                    mortal.HP == injuredHealth + 12, "refreshed effects outlast the original expiry and healing finishes on schedule");
+                yield return new WaitForSeconds(0.3f);
+                Check(buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f && buffs.ExtraHealth == 0 &&
+                    mortal.HP == injuredHealth + 12, "refresh-only effects end at the new expiry with no repeat healing");
+
+                mortal.TryRestoreHealth(maxHealth);
+                mortal.TakeDamage(50, null);
+                injuredHealth = mortal.HP;
+                Check(buffs.TryApply(PlayerBuffId.Overclock), "stacking buff starts with a single application");
+                yield return new WaitForSeconds(0.3f);
+                mortal.TakeDamage(7, null);
+                Check(buffs.TryApply(PlayerBuffId.Overclock) && Near(buffs.GetStatModifier(PlayerStatType.MoveSpeed), 4f) &&
+                    buffs.ExtraHealth == 13, "reapplication adds one stack and preserves damage to the first shield");
+                yield return new WaitForSeconds(0.35f);
+                Check(Near(buffs.GetStatModifier(PlayerStatType.MoveSpeed), 4f) && buffs.ExtraHealth == 13,
+                    "both stacks remain active past the first expiry");
+                yield return new WaitForSeconds(0.3f);
+                Check(buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f && buffs.ExtraHealth == 0 &&
+                    mortal.HP == injuredHealth + 24, "both stacks share one expiry and each delivers its own healing");
+
+                Check(buffs.TryApply(PlayerBuffId.Overclock) && Near(buffs.GetStatModifier(PlayerStatType.MoveSpeed), 2f) &&
+                    buffs.TryApply(PlayerBuffId.FirstAid) && Near(buffs.GetStatModifier(PlayerStatType.MoveSpeed), 4f) &&
+                    buffs.TryApply(PlayerBuffId.FirstAid) && Near(buffs.GetStatModifier(PlayerStatType.MoveSpeed), 4f),
+                    "expired stacks start fresh and different buff IDs can contribute to the same stat");
+            }
+            finally
+            {
+                playerSettings.Update();
+                catalogField.objectReferenceValue = savedCatalog;
+                playerSettings.ApplyModifiedPropertiesWithoutUndo();
+                Destroy(testCatalog);
+            }
         }
 
         private void Check(bool condition, string message)

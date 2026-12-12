@@ -152,7 +152,7 @@ namespace ProjectU.Editor
             Set(critical, "spreadAngle", 0f);
             Set(critical, "canCritical", true);
             HitscanAttack enemyAttack = Attack<HitscanAttack>(enemyShooter, critical);
-            PlayerActionValidationUtility.For(enemyAttack).DamageMultiplier = 1.5f;
+            enemyShooter.gameObject.AddComponent<PlayerStat>().AttackMultiplier = 1.5f;
             Physics.SyncTransforms();
             Check(PlayerActionValidationUtility.For(enemyAttack).TryStart(playerTarget.transform.position), "enemy uses same attack component");
             yield return null;
@@ -243,6 +243,7 @@ namespace ProjectU.Editor
             Set(projectile, "sizeMultiplier", 2f);
             ProjectileAttack projectileAttack = Attack<ProjectileAttack>(projectileSource, projectile);
             projectileAttack.Pool = pool;
+            var projectileStats = projectileSource.gameObject.AddComponent<PlayerStat>();
             Physics.SyncTransforms();
             PlayerActionValidationUtility.For(projectileAttack).TryStart(projectileSource.transform.position + Vector3.forward * 20f);
             yield return null;
@@ -250,7 +251,7 @@ namespace ProjectU.Editor
             Check(shotInstance != null && shotInstance.HasAttackData &&
                 Vector3.Distance(shotInstance.transform.localScale, bulletPrefab.transform.localScale * 2f) < 0.001f, "projectile executes and scales");
             projectileSource.Faction = Faction.Enemy;
-            PlayerActionValidationUtility.For(projectileAttack).DamageMultiplier = 3f;
+            projectileStats.AttackMultiplier = 3f;
             yield return new WaitForSeconds(0.3f + 6f / bulletPrefab.Speed);
             Check(projectileNear.Mortal.HP == 90 && projectileFar.Mortal.HP == 90 && projectileFriendly.Mortal.HP == 100,
                 "projectile piercing, ally passage and launch snapshot");
@@ -261,7 +262,7 @@ namespace ProjectU.Editor
             Check(!legacy.HasAttackData && Vector3.Distance(legacy.transform.localScale, bulletPrefab.transform.localScale) < 0.001f, "legacy spawn resets payload and scale");
             legacy.Despawn();
             Set(projectile, "piercesEnemies", false);
-            PlayerActionValidationUtility.For(projectileAttack).DamageMultiplier = 1f;
+            projectileStats.AttackMultiplier = 1f;
             PlayerActionValidationUtility.For(projectileAttack).TryStart();
             yield return new WaitForSeconds(0.15f + 2f / bulletPrefab.Speed);
             Check(projectileNear.Mortal.HP == 80 && projectileFar.Mortal.HP == 90 && !projectileAttack.LastProjectile.IsActive, "nonpiercing projectile stops at first target");

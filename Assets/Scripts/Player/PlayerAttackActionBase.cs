@@ -11,7 +11,7 @@ namespace ProjectU
         private Vector3 pendingPosition;
         private Vector3 requestedAimPoint;
         private bool hasRequestedAim;
-        private float damageMultiplier = 1f;
+        private PlayerStat stat;
         private float flatDamage;
         private float criticalMultiplierOverride;
         private int bonusEnemyPenetration;
@@ -21,25 +21,9 @@ namespace ProjectU
         public Vector3 WorldAttackPosition => fixedPosition ? pendingPosition :
             pendingOrigin != null ? pendingOrigin.position : Origin != null ? Origin.position : transform.position;
         public override bool IsAttackAction => true;
-        private PlayerStat CombatStats
-        {
-            get
-            {
-                PlayerCombat combat = Combat;
-                return combat != null && combat.GetAction(Slot) == this ? combat.Stat : null;
-            }
-        }
-
-        public float DamageMultiplier
-        {
-            get => CombatStats?.GetEffectiveValue(PlayerStatType.AttackMultiplier) ?? damageMultiplier;
-            set => damageMultiplier = AttackDataBase.FiniteAtLeast(value, 0f);
-        }
-        public override float SpeedMultiplier
-        {
-            get => CombatStats?.GetEffectiveValue(PlayerStatType.AttackSpeed) ?? base.SpeedMultiplier;
-            set => base.SpeedMultiplier = value;
-        }
+        protected PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
+        public float DamageMultiplier => Stat?.GetEffectiveValue(PlayerStatType.AttackMultiplier) ?? 1f;
+        public override float SpeedMultiplier => Stat?.GetEffectiveValue(PlayerStatType.AttackSpeed) ?? base.SpeedMultiplier;
 
         public bool TryStart(Transform anchor, Vector3 point) => TryStart(ActionContext.Aim(anchor, point));
         public bool TryStart(Vector3 position, Vector3 point) => TryStart(ActionContext.Aim(position, point));

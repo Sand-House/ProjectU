@@ -150,7 +150,7 @@ namespace ProjectU.Editor
             Check(combat.GetAction(PlayerActionSlot.Skill2) is SoilderSkill2Action &&
                 combat.GetAction(PlayerActionSlot.Ultimate) is SoilderUltimateAction &&
                 combat.GetBinding(PlayerActionSlot.Skill2).Attack == null && combat.GetBinding(PlayerActionSlot.Ultimate).Attack == null,
-                "demo skills use actions without attack executors");
+                "buff skills use actions without attack executors");
             Check(primary.RecoveryTime == 0.25f && primary.RepeatWhileHeld &&
                 combat.GetAction(PlayerActionSlot.Skill1).RecoveryTime == 1f && combat.GetAction(PlayerActionSlot.Skill1).Cooldown == 6f,
                 "saved action timing migrated exactly");
@@ -239,7 +239,7 @@ namespace ProjectU.Editor
             gameplay = true;
             yield return null;
 
-            IEnumerator heldChecks = ValidateHeldInput();
+            IEnumerator heldChecks = ValidateHeldInput(selective);
             while (heldChecks.MoveNext()) yield return heldChecks.Current;
             IEnumerator replacementChecks = ValidateActionReplacement();
             while (replacementChecks.MoveNext()) yield return replacementChecks.Current;
@@ -280,7 +280,7 @@ namespace ProjectU.Editor
                 "action owns dash recovery and releases the lock");
         }
 
-        private IEnumerator ValidateHeldInput()
+        private IEnumerator ValidateHeldInput(PlayerActionSelectiveProbe ultimate)
         {
             yield return new WaitForSeconds(0.25f);
             PlayerActionBinding[] savedBindings = combat.ActionBindings.ToArray();
@@ -291,6 +291,10 @@ namespace ProjectU.Editor
             PlayerActionValidationUtility.Set(binding, "action", stance);
             var bindings = savedBindings.ToArray();
             bindings[(int)PlayerActionSlot.Skill1] = binding;
+            var ultimateBinding = new PlayerActionBinding();
+            PlayerActionValidationUtility.Set(ultimateBinding, "slot", ultimate.Slot);
+            PlayerActionValidationUtility.Set(ultimateBinding, "action", ultimate);
+            bindings[(int)ultimate.Slot] = ultimateBinding;
             PlayerActionValidationUtility.Set(combat, "actionBindings", bindings);
             combat.enabled = true;
             Check(stance.RequiresHeldInput && !input.GetComponent<PlayerADS>().IsAiming && !stance.RepeatWhileHeld,
@@ -356,7 +360,7 @@ namespace ProjectU.Editor
             extraHeld = Skill1Input;
             yield return new WaitForSeconds(0.25f);
             Check(stance.IsActive && !input.GetComponent<PlayerADS>().IsAiming && controller.BufferedAction == PlayerActionSlot.None &&
-                !combat.GetAction(PlayerActionSlot.Ultimate).IsActive,
+                !ultimate.IsActive,
                 "non-ADS persistent restriction discards its blocked buffered slot");
             primaryPress = true;
             yield return null;

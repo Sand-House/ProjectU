@@ -414,6 +414,7 @@ namespace ProjectU.Editor
             var dash = common.Cards.Single(card => card.Id == "common_dash_distance");
             var health = common.Cards.Single(card => card.Id == "common_max_health");
             var speed = common.Cards.Single(card => card.Id == "rare_attack_speed");
+            RewardCardValidation.Check(speed.Title == "합성 아드레날린", "attack speed card uses the Synthetic Adrenaline display title");
             var penetration = soilder.Cards.Single(card => card.Id == "rare_primary_fire_penetration");
             const int cardCount = 19;
             RewardCardValidation.Check(common.Cards.Count == 10 && soilder.Cards.Count == 9 &&

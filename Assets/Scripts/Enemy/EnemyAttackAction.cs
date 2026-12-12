@@ -15,13 +15,9 @@ namespace ProjectU
         private EnemyStat stat;
         public AttackBase Attack => attack;
         public override bool IsAttackAction => true;
+        public override float SpeedMultiplier => stat != null && stat.IsInitialized ? stat.AttackSpeed : base.SpeedMultiplier;
 
-        protected virtual void Awake()
-        {
-            stat = GetComponent<EnemyStat>();
-            if (stat != null && stat.IsInitialized)
-                SpeedMultiplier = stat.AttackSpeed;
-        }
+        protected virtual void Awake() => stat = GetComponent<EnemyStat>();
 
         public override bool IsInPosition(Combatant candidate)
         {
