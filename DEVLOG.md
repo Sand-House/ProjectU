@@ -28,6 +28,7 @@
 | 12-13 수류탄 투척 자세 | `Soldier.controller`의 `Upper Body`에서 `Toss Grenade` 상태의 `Mirror`를 켰다. 왼손으로 던지는 동작을 재생하면서 오른손으로 소총을 잡는다. 투사체는 E를 누른 프레임에 총구에서 발사된다. Unity 6000.3.25f1의 `SampleScene`에서 `PlayerAnimationValidation`을 실행해 오른손 소총 고정, 이동 중 투척 1회, 일시정지·재개, 투척 후 조준 복귀, 사격 17회와 장전 전환을 확인했다. 투척 장면 렌더링과 기능 PDF 3쪽의 한글 표시·검색을 확인했다. 실행 기록은 `Logs/SoldierGrenadeMirror_20261213/`에 있다. |
 | 12-13 긴급 처치 자세 | `SampleScene`의 F 액션에 0.75초 상체 클립과 왼손 주사기 프리팹을 연결했다. 0.25초 선딜 끝에 바늘이 오른쪽 아래팔에 닿고, 0.5초 후딜 동안 주사기를 빼고 소총을 다시 잡는다. 처치 중 오른손 소총 고정과 하체 이동을 유지한다. 격리 복사본에서 Unity 6000.3.25f1로 `PlayerAnimationValidation`을 실행해 이동 중 바늘과 오른팔 메시 접촉, 시전 취소, 일시정지·재개, 조준 복귀, 사격 17회와 수류탄·장전 회귀를 확인했다. `PlayerActionRestrictionValidation` 66개와 `PlayerAnimationInheritanceValidation` 20개가 통과했다. 주사 장면 렌더링과 액션 PDF 3쪽의 한글 표시·텍스트 검색을 확인했다. 실행 기록은 `Logs/FirstAid_20261213/`에 있다. |
 | 12-13 긴급 처치 타이밍 | 주사기를 꺼내 팔에 꽂는 선딜을 0.55초, 꽂은 자세를 유지한 뒤 주사기를 빼고 소총을 다시 잡는 후딜을 0.85초로 조정했다. 1.4초 클립을 실제 액션 수락 시각과 두 단계의 진행률에 맞춰 재생한다. Unity 6000.3.25f1의 격리 복사본에서 바늘이 오른팔 메시 표면에 닿은 프레임에 회복이 시작되고, 주사기 회수와 조준 복귀가 끝날 때 액션 잠금이 풀리는 것을 확인했다. `PlayerAnimationValidation`, `PlayerActionRestrictionValidation` 66개, `StageProgressionValidation` 134개가 통과했다. 액션 PDF 2·3쪽의 한글 표시와 텍스트 검색을 확인했다. 실행 기록은 `Logs/FirstAidTiming_20261213/`에 있다. |
+| 12-13 오버클럭 자세 | `SampleScene`의 Q 액션에 0.90초 상체 클립과 왼쪽 귀 통신기를 연결했다. 선딜 0.42초 끝에 왼손 검지가 통신기에 닿으면 버프와 표시등이 켜지고, 후딜 0.48초 끝에 왼손이 소총 그립으로 복귀한다. 표시등은 버프가 유지되는 동안 켜진다. Unity 6000.3.25f1의 격리 복사본에서 접촉 프레임의 효과 실행과 게이지 소모, 시전 취소와 조준 복귀, 런 중단 후 표시등 소등을 확인했다. `PlayerAnimationValidation`, `PlayerActionRestrictionValidation` 66개, `PlayerBuffValidation` 73개, `PlayerRestartValidation` 62개, `StageProgressionValidation` 134개가 통과했다. 발동 장면과 액션 PDF 2·3쪽의 렌더링 및 한글 검색을 확인했다. 실행 기록은 `Logs/OverclockAnimation_20261213/`에 있다. |
 
 ## 과거 검증 기록
 
@@ -56,7 +57,7 @@ Unity **6000.3.25f1**에서 남긴 기록이다. `Logs/`는 로컬 아카이브 
 ## 남은 작업
 
 1. **적 전투와 한 판 완성** — 근접 적의 공격 예고와 모션, Gunner 거리 유지·회피 가능한 투사체, 10웨이브 편성과 U-NET Guardian의 단계별 패턴, 전용 승리 결과 화면.
-2. **Soldier 연출** — Dash·Ultimate 전용 애니메이션, 수류탄 손 투척점과 시각 동기화, 최종 무기 모델과 손가락 정렬.
+2. **Soldier 연출** — Dash 전용 애니메이션, 수류탄 손 투척점과 시각 동기화, 최종 무기 모델과 손가락 정렬.
 3. **전투와 UI 조율** — 최종 피해·탄창·장전과 스태미나 밸런스, 대시 무적 여부, 수류탄 엄폐·넉백 정책, 스킬 아이콘과 쿨타임, 사운드·파티클, 실제 플레이와 성능 검증.
 4. **이후 확장** — 적 풀, 강화 개체·Charger, Assassin·Tank, 영구 성장 정책. 초기 전투·보상·보스의 완성도에 맞춰 진행한다.
 

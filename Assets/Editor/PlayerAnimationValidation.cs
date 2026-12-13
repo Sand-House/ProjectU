@@ -39,7 +39,7 @@ namespace ProjectU.Editor
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.Root) &&
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg) &&
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightLeg), "Upper-body mask excludes root/legs.");
-                Check(controller.animationClips.Distinct().Count() == 12, "The eleven imported clips and First Aid are used.");
+                Check(controller.animationClips.Distinct().Count() == 13, "The eleven imported clips, First Aid and Overclock are used.");
                 AnimationClip toss = controller.animationClips.Single(clip => clip.name == "Toss Grenade");
                 Check(toss.humanMotion && !toss.isLooping && toss.events.Length == 0,
                     "Grenade clip is a one-shot Humanoid animation without launch events.");
@@ -47,14 +47,10 @@ namespace ProjectU.Editor
                     .Single(child => child.state.name == toss.name).state;
                 Check(tossState.motion == toss && tossState.mirror && !tossState.mirrorParameterActive,
                     "The upper-body toss mirrors the throw to the left hand.");
-                AnimatorState firstAid = controller.layers[1].stateMachine.states
-                    .Single(child => child.state.name == "First Aid").state;
-                SoilderSkill2Action action = UnityEngine.Object.FindFirstObjectByType<SoilderSkill2Action>();
-                Check(firstAid.motion is AnimationClip firstAidClip && firstAidClip.humanMotion &&
-                    !firstAidClip.isLooping && firstAidClip.events.Length == 0 &&
-                    action != null && Mathf.Approximately(firstAidClip.length, action.WindupTime + action.RecoveryTime) &&
-                    firstAid.timeParameterActive && firstAid.timeParameter == "FirstAidProgress",
-                    "First Aid is an upper-body Humanoid clip sampled by action phase without gameplay events.");
+                CheckCastClip(controller.layers[1].stateMachine, "First Aid", "FirstAidProgress",
+                    UnityEngine.Object.FindFirstObjectByType<SoilderSkill2Action>());
+                CheckCastClip(controller.layers[1].stateMachine, "Overclock", "OverclockProgress",
+                    UnityEngine.Object.FindFirstObjectByType<SoilderUltimateAction>());
                 foreach (Transform transform in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
                     Check(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject) == 0,
                         "Missing script: " + transform.name);
@@ -66,6 +62,15 @@ namespace ProjectU.Editor
                 Debug.LogException(exception);
                 Finish(1);
             }
+        }
+
+        private static void CheckCastClip(AnimatorStateMachine upperBody, string name, string progress, PlayerActionBase action)
+        {
+            AnimatorState state = upperBody.states.Single(child => child.state.name == name).state;
+            Check(state.motion is AnimationClip clip && clip.humanMotion && !clip.isLooping && clip.events.Length == 0 &&
+                action != null && Mathf.Approximately(clip.length, action.WindupTime + action.RecoveryTime) &&
+                state.timeParameterActive && state.timeParameter == progress,
+                name + " is an upper-body Humanoid clip sampled by action phase without gameplay events.");
         }
 
         public static void Check(bool condition, string message)
@@ -125,6 +130,12 @@ namespace ProjectU.Editor
             public float needleSurfaceOffset;
             public float firstAidWindup;
             public float firstAidRecovery;
+            public int overclockExecutions;
+            public float overclockPressDistance;
+            public float overclockWindup;
+            public float overclockRecovery;
+            public bool overclockCancelled;
+            public bool overclockReturnedToAim;
             public List<string> screenshots = new List<string>();
         }
 
@@ -169,6 +180,14 @@ namespace ProjectU.Editor
         private double firstAidExecutedAt;
         private double firstAidCompletedAt;
         private int firstAidExecutionFrame;
+        private PlayerActionBase overclock;
+        private PlayerUltimateGauge gauge;
+        private GameObject overclockIndicator;
+        private Transform commsTarget;
+        private Transform indexTip;
+        private double overclockAcceptedAt, overclockExecutedAt, overclockCompletedAt;
+        private int overclockExecutionFrame;
+        private bool overclockCancelRequested;
 
         private void Start()
         {
@@ -184,14 +203,24 @@ namespace ProjectU.Editor
                 pool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
                 animator = input.GetComponentInChildren<Animator>();
                 firstAid = launcher.GetAction(PlayerActionSlot.Skill2);
-                syringe = (GameObject)new SerializedObject(animationController)
-                    .FindProperty("firstAidSyringe").objectReferenceValue;
+                var animationSettings = new SerializedObject(animationController);
+                syringe = (GameObject)animationSettings.FindProperty("firstAidSyringe").objectReferenceValue;
                 Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
                 Check(firstAid is SoilderSkill2Action && syringe != null && !syringe.activeSelf &&
                     syringe.transform.parent == leftHand && syringe.GetComponentsInChildren<Collider>(true).Length == 0,
                     "The saved F action has a hidden, visual-only syringe on the left hand.");
                 needleTip = syringe.transform.Find("Needle Tip");
                 Check(needleTip != null, "The prop defines its needle tip.");
+                overclock = launcher.GetAction(PlayerActionSlot.Ultimate);
+                gauge = input.GetComponent<PlayerUltimateGauge>();
+                overclockIndicator = (GameObject)animationSettings.FindProperty("overclockIndicator").objectReferenceValue;
+                Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
+                Check(overclock is SoilderUltimateAction && gauge != null && overclockIndicator != null &&
+                    !overclockIndicator.activeSelf && overclockIndicator.transform.parent.parent == head,
+                    "The saved Q action has a head-mounted earpiece with an inactive indicator.");
+                commsTarget = overclockIndicator.transform.parent.Find("Press Target");
+                indexTip = animator.GetBoneTransform(HumanBodyBones.LeftIndexDistal).GetChild(0);
+                Check(commsTarget != null, "The earpiece defines the finger contact point.");
                 leftGrip = input.transform.Find("Soldier Visual/Prototype Rifle/Left Grip");
                 weapon = leftGrip.parent;
                 Check(animationController != null && aim != null && animationController.enabled && aim.enabled && aim.Muzzle != null,
@@ -228,6 +257,14 @@ namespace ProjectU.Editor
                     firstAidExecutionFrame = Time.frameCount;
                 };
                 firstAid.OnCompleted += () => firstAidCompletedAt = Time.timeAsDouble;
+                overclock.OnStarted += () => overclockAcceptedAt = Time.timeAsDouble;
+                overclock.OnExecuted += () =>
+                {
+                    report.overclockExecutions++;
+                    overclockExecutedAt = Time.timeAsDouble;
+                    overclockExecutionFrame = Time.frameCount;
+                };
+                overclock.OnCompleted += () => overclockCompletedAt = Time.timeAsDouble;
                 report.unityVersion = Application.unityVersion;
                 phaseStarted = Time.time;
                 wallStarted = EditorApplication.timeSinceStartup;
@@ -259,6 +296,7 @@ namespace ProjectU.Editor
                 SetInput("SecondaryFire", default(ButtonInputState));
                 SetInput("Skill1", default(ButtonInputState));
                 SetInput("Skill2", default(ButtonInputState));
+                SetInput("Ultimate", default(ButtonInputState));
                 float elapsed = Time.time - phaseStarted;
                 float yaw = 0f;
                 float pitch = 0f;
@@ -438,6 +476,22 @@ namespace ProjectU.Editor
                         pauseFrames = 1;
                     }
                 }
+                if (phase == 31 || phase == 32)
+                {
+                    if (!shotRequested)
+                    {
+                        SetPrivate(gauge, "current", gauge.Max);
+                        Check(overclock.CanStart, "A full gauge allows Q in the saved combat stage.");
+                        SetInput("Ultimate", Pressed());
+                        shotRequested = true;
+                    }
+                    if (phase == 31 && !overclockCancelRequested && overclock.Phase == ActionPhase.Windup &&
+                        animator.GetFloat("OverclockProgress") > .18f)
+                    {
+                        Check(overclock.Cancel(), "Overclock can be cancelled partway through the reach.");
+                        overclockCancelRequested = true;
+                    }
+                }
                 SetPrivate(cameraController, "<Yaw>k__BackingField", yaw);
                 SetPrivate(cameraController, "pitch", pitch);
             }
@@ -599,6 +653,7 @@ namespace ProjectU.Editor
             }
             if (phase == 29 || phase == 30)
                 CheckFirstAid(baseState, upperState);
+            if (phase >= 31) CheckOverclock(upperState);
         }
 
         private void CheckFirstAid(string baseState, string upperState)
@@ -674,7 +729,62 @@ namespace ProjectU.Editor
                     report.firstAidRecovery <= firstAid.RecoveryTime + Time.deltaTime + .001f,
                     "Completing recovery restores the rifle grip and clears the action lock.");
                 report.firstAidReturnedToAim = true;
+                NextPhase();
+            }
+        }
+
+        private void CheckOverclock(string upperState)
+        {
+            Check(Time.time - phaseStarted < 2f, $"Overclock phase {phase} timed out.");
+            if (phase == 31 && overclockCancelRequested)
+            {
+                Check(gauge.IsFull && !overclockIndicator.activeSelf && motor.CanMove &&
+                    animationController.CanApplyAimPose && report.overclockExecutions == 0,
+                    "Cancelling the reach restores aim and movement without consuming the gauge or lighting the indicator.");
+                report.overclockCancelled = true;
+                NextPhase();
+                return;
+            }
+            if (phase == 33)
+            {
+                Check(!overclockIndicator.activeSelf, "Stopping the run turns off the Overclock indicator.");
                 Complete();
+                return;
+            }
+            if (phase != 32) return;
+
+            if (upperState == "Overclock" && overclock.IsActive)
+            {
+                Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+                Check(!animationController.CanApplyAimPose && !motor.CanMove &&
+                    Vector3.Distance(rightHand.position, weapon.position) < .001f,
+                    "The right hand carries the rifle throughout the locked Overclock cast.");
+            }
+            if (Time.frameCount == overclockExecutionFrame)
+            {
+                float contact = overclock.WindupTime / (overclock.WindupTime + overclock.RecoveryTime);
+                report.overclockWindup = (float)(overclockExecutedAt - overclockAcceptedAt);
+                report.overclockPressDistance = Vector3.Distance(indexTip.position, commsTarget.position);
+                if (observer != null) Capture("overclock-press");
+                Check(upperState == "Overclock" && overclock.Phase == ActionPhase.Recovery &&
+                    Mathf.Approximately(animator.GetFloat("OverclockProgress"), contact) &&
+                    report.overclockWindup >= overclock.WindupTime - .001f &&
+                    report.overclockWindup <= overclock.WindupTime + Time.deltaTime + .001f &&
+                    report.overclockPressDistance < .022f &&
+                    gauge.Current == 0 && overclockIndicator.activeSelf,
+                    $"The left index finger hits the earpiece when Overclock fires (offset {report.overclockPressDistance:F3} m).");
+            }
+            if (report.overclockExecutions == 1 && overclock.Phase == ActionPhase.Ready && upperState == "Rifle Aim")
+            {
+                report.overclockRecovery = (float)(overclockCompletedAt - overclockExecutedAt);
+                Check(animationController.CanApplyAimPose && motor.CanMove && overclockIndicator.activeSelf &&
+                    Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.LeftHand).position, leftGrip.position) < .03f &&
+                    report.overclockRecovery >= overclock.RecoveryTime - .001f &&
+                    report.overclockRecovery <= overclock.RecoveryTime + Time.deltaTime + .001f,
+                    "Overclock recovery restores the rifle grip while the indicator follows the active buff.");
+                report.overclockReturnedToAim = true;
+                FindFirstObjectByType<GameManager>().StopGame();
+                NextPhase();
             }
         }
 
@@ -789,17 +899,18 @@ namespace ProjectU.Editor
         {
             AnimatorStateInfo state = animator.IsInTransition(layer)
                 ? animator.GetNextAnimatorStateInfo(layer) : animator.GetCurrentAnimatorStateInfo(layer);
-            foreach (string name in new[] { "Locomotion", "Jump Up", "Jump Loop", "Jump Down", "Rifle Aim", "Firing Rifle", "Reloading", "Toss Grenade", "First Aid" })
+            foreach (string name in new[] { "Locomotion", "Jump Up", "Jump Loop", "Jump Down", "Rifle Aim", "Firing Rifle", "Reloading", "Toss Grenade", "First Aid", "Overclock" })
                 if (state.shortNameHash == Animator.StringToHash(name)) return name;
             return "Unknown";
         }
 
         private void Capture(string name)
         {
-            Vector3 offset = phase == 30 ? new Vector3(1.65f, 1.25f, 1.5f) :
+            Vector3 offset = phase == 32 ? new Vector3(-2.05f, .65f, 1.1f) :
+                phase == 30 ? new Vector3(1.65f, 1.25f, 1.5f) :
                 phase == 23 ? new Vector3(-3f, 1f, -4f) : new Vector3(3f, 1f, 4f);
             observer.transform.position = input.transform.position + input.transform.rotation * offset;
-            observer.transform.LookAt(input.transform.position + Vector3.up * (phase == 30 ? .30f : .05f));
+            observer.transform.LookAt(input.transform.position + Vector3.up * (phase == 32 ? .42f : phase == 30 ? .30f : .05f));
             Render(observer, "Logs/PlayerAnimationScreenshots/" + name + "-observer.png");
             Render(cameraController.GetComponent<Camera>(), "Logs/PlayerAnimationScreenshots/" + name + "-game.png");
         }
@@ -842,6 +953,8 @@ namespace ProjectU.Editor
             Check(report.firstAidExecutions == 1 && report.firstAidCancelled && report.firstAidPauseResumed &&
                 report.firstAidStowedDuringRecovery &&
                 report.firstAidReturnedToAim, "First Aid visual connection passed.");
+            Check(report.overclockExecutions == 1 && report.overclockCancelled && report.overclockReturnedToAim,
+                "Overclock visual connection passed.");
             File.WriteAllText("Logs/PlayerAnimationValidationReport.json", JsonUtility.ToJson(report, true));
             finished = true;
             Debug.Log("PLAYER ANIMATION VALIDATION PASSED: " + JsonUtility.ToJson(report));

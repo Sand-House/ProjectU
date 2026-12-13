@@ -115,8 +115,8 @@ namespace ProjectU.Editor
 
             Check(skill.RequiresGrounded && skill.CanMove && skill.WindupTime == 0.55f && skill.RecoveryTime == 0.85f,
                 "saved Skill2 is ground-only and movable with 0.55/0.85 second delays");
-            Check(!ultimate.RequiresGrounded && !ultimate.CanMove && ultimate.WindupTime == 0.25f && ultimate.RecoveryTime == 0.25f,
-                "saved Ultimate locks movement and supports airborne use with 0.25/0.25 second delays");
+            Check(!ultimate.RequiresGrounded && !ultimate.CanMove && ultimate.WindupTime == 0.42f && ultimate.RecoveryTime == 0.48f,
+                "saved Ultimate locks movement and supports airborne use with 0.42/0.48 second delays");
             Check(skill.Cooldown == 15f && ultimate.Cooldown == 0f, "First Aid has a 15-second cooldown and Overclock has none");
             Check(!skill.CanBuffer && !ultimate.CanBuffer, "buff skills cannot be started or buffered before combat");
             Check(gauge.Max == 3000 && gauge.Current == 0 && ultimateNumber.text == "0%",
@@ -262,7 +262,7 @@ namespace ProjectU.Editor
             Check(!motor.CanMove && ultimateExecutions == 0 && gauge.IsFull && Near(primary.SpeedMultiplier, 1.4f),
                 "pause preserves Overclock windup and its movement lock before applying the buff");
             Time.timeScale = 1f;
-            yield return new WaitForSeconds(0.17f);
+            yield return new WaitForSeconds(ultimate.WindupTime - 0.08f);
             Check(ultimateExecutions == 1 && ultimate.Phase == ActionPhase.Recovery &&
                 gauge.Current == 0 && ultimateNumber.text == "0%" &&
                 !motor.CanMove && !motor.CanJump && HorizontalDistance(position) < 0.001f,
@@ -275,7 +275,7 @@ namespace ProjectU.Editor
             var chargeTarget = new GameObject("Ultimate recharge target").AddComponent<Combatant>();
             var chargeHit = new DamageContext(primary.Owner, combat.GetBinding(PlayerActionSlot.PrimaryFire).Attack.Data,
                 damageMultiplier: 0f, flatDamage: 1f);
-            yield return new WaitForSeconds(0.35f);
+            yield return new WaitForSeconds(ultimate.RecoveryTime + 0.1f);
             Check(motor.CanMove && motor.CanJump && HorizontalDistance(position) > 0.1f,
                 "movement and jump resume after recovery without a stale lock");
             Check(chargeHit.UltimateChargeOnHit > 0 && gauge.Current == 0 &&
@@ -325,7 +325,7 @@ namespace ProjectU.Editor
             Set(gauge, "current", gauge.Max);
             Check(ultimate.TryStart(), "full gauge starts an execution-time requirement probe");
             stat.MaxUltimateGauge += 100;
-            yield return new WaitForSeconds(0.3f);
+            yield return new WaitForSeconds(ultimate.WindupTime + 0.05f);
             Check(ultimateExecutions == 1 && gauge.Current == 3000 && !gauge.IsFull,
                 "a capacity increase during windup rejects execution without spending charge");
             stat.MaxUltimateGauge = 3000;
