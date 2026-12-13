@@ -16,7 +16,7 @@ namespace ProjectU
 
         [Header("Dash")]
         [SerializeField, Min(0.01f), Tooltip("Game seconds used to travel the dash distance.")]
-        private float dashDuration = 0.2f;
+        private float dashDuration = 0.6f;
 
         private CharacterController controller;
         private PlayerStat playerStat;
@@ -27,7 +27,9 @@ namespace ProjectU
         private bool hasMoveCommand;
         private bool jumpRequested;
         private Vector3 dashDirection;
+        private Quaternion dashFacing;
         private float dashSpeed;
+        private float dashTravelTime;
         private float dashRemaining;
         private PlayerActionBase movementAction;
         private PlayerCombat combat;
@@ -61,6 +63,8 @@ namespace ProjectU
             (combatant != null ? combatant.MovementSpeedMultiplier : 1f);
         public Vector3 HorizontalVelocity { get; private set; }
         public bool IsDashing => dashRemaining > 0f;
+        internal Vector3 DashLocalDirection => Quaternion.Inverse(dashFacing) * dashDirection;
+        internal float DashMovementProgress => 1f - dashRemaining / dashTravelTime;
         public bool IsDashPostDelay => DashAction != null && DashAction.Phase == ActionPhase.Recovery;
         // Keep every consumer blocked on the last frame containing dash/recovery time.
         public bool IsDashActionLocked => DashAction != null && DashAction.Blocks(PlayerActionSlot.PrimaryFire);
@@ -116,8 +120,10 @@ namespace ProjectU
                 return false;
 
             dashDirection = worldDirection.normalized;
+            // The Controller's heading for this frame may not have been applied yet.
+            dashFacing = hasMoveCommand ? Quaternion.Euler(0f, facingYaw, 0f) : transform.rotation;
             dashSpeed = playerStat.DashDistance / dashDuration;
-            dashRemaining = dashDuration;
+            dashRemaining = dashTravelTime = dashDuration;
             movementAction = action;
             jumpRequested = false;
             return true;
@@ -139,7 +145,9 @@ namespace ProjectU
                 return;
             }
 
-            if (shouldRotate)
+            if (IsDashing)
+                transform.rotation = dashFacing;
+            else if (shouldRotate)
                 transform.rotation = Quaternion.Euler(0f, facingYaw, 0f);
 
             bool wasDashing = IsDashing;

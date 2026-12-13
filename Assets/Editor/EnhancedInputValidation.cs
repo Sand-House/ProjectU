@@ -203,7 +203,8 @@ namespace ProjectU.Editor
                 "buffered dash starts before the next held primary shot");
             Check(stamina.Current == stamina.Max - 25f && controller.BufferedAction == PlayerActionSlot.None,
                 "dash consumes stamina once and clears the only reservation");
-            yield return new WaitForSeconds(0.7f);
+            while (!motor.CanPerformActions) yield return null;
+            yield return new WaitForSeconds(0.16f);
             Check(shots[0] > primaryBefore + 1, "held primary resumes after dash recovery");
             yield return ResetCase();
 
@@ -253,7 +254,8 @@ namespace ProjectU.Editor
 
             skillBefore = shots[2];
             pressed = Dash;
-            yield return new WaitForSeconds(0.25f);
+            yield return null;
+            while (motor.IsDashing) yield return null;
             Check(motor.IsDashPostDelay, "dash movement has entered recovery");
             pressed = Skill1;
             yield return new WaitForSeconds(0.05f);
@@ -270,7 +272,8 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.05f);
             Check(controller.BufferedAction == PlayerActionSlot.PrimaryFire && motor.IsDashing,
                 "dash movement also retains a tap until its recovery finishes");
-            yield return new WaitForSeconds(0.65f);
+            while (!motor.CanPerformActions) yield return null;
+            yield return new WaitForSeconds(0.16f);
             Check(shots[0] == primaryBefore + 1, "dash movement tap executes once after the complete lock");
             yield return ResetCase();
 

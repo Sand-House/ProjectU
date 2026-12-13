@@ -39,7 +39,8 @@ namespace ProjectU.Editor
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.Root) &&
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg) &&
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightLeg), "Upper-body mask excludes root/legs.");
-                Check(controller.animationClips.Distinct().Count() == 13, "The eleven imported clips, First Aid and Overclock are used.");
+                Check(controller.animationClips.Distinct().Count() == 16,
+                    "The eleven imported clips, First Aid, Overclock and three dash rolls are used.");
                 AnimationClip toss = controller.animationClips.Single(clip => clip.name == "Toss Grenade");
                 Check(toss.humanMotion && !toss.isLooping && toss.events.Length == 0,
                     "Grenade clip is a one-shot Humanoid animation without launch events.");

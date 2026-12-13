@@ -4896,7 +4896,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.PlayerMotor
   jumpHeight: 1.5
   gravity: 25
-  dashDuration: 0.2
+  dashDuration: 0.25
 --- !u!114 &1295477693
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5340,7 +5340,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderDashAction
   windupTime: 0
-  recoveryTime: 0.3
+  recoveryTime: 0.12
   cooldown: 0
   requiresGrounded: 1
   canMove: 1

@@ -12,6 +12,11 @@ namespace ProjectU
         private static readonly int Skill1 = Animator.StringToHash("Skill1");
         private static readonly int TossGrenade = Animator.StringToHash("Toss Grenade");
         private static readonly int RifleAim = Animator.StringToHash("Upper Body.Rifle Aim");
+        private static readonly int DashRoll = Animator.StringToHash("Base Layer.Dash Roll");
+        private static readonly int Locomotion = Animator.StringToHash("Base Layer.Locomotion");
+        private static readonly int DashX = Animator.StringToHash("DashX");
+        private static readonly int DashZ = Animator.StringToHash("DashZ");
+        private static readonly int DashProgress = Animator.StringToHash("DashProgress");
         private static readonly int firstAidState = Animator.StringToHash("Upper Body.First Aid");
         private static readonly int firstAidProgress = Animator.StringToHash("FirstAidProgress");
         private static readonly int overclockState = Animator.StringToHash("Upper Body.Overclock");
@@ -24,6 +29,7 @@ namespace ProjectU
         private const float SyringeStowProgress = 0.89f / FirstAidClipDuration;
         // The fingers meet the left side of the head at this key in the Overclock clip.
         private const float EarPressProgress = 0.30f / 0.70f;
+        private const float DashBlendOutTime = 0.075f;
 
         [SerializeField] private GameObject firstAidSyringe;
 
@@ -32,6 +38,11 @@ namespace ProjectU
         private bool reloadVisualActive;
         private bool hasFirstAidState;
         private bool hasOverclockState;
+        private bool hasDashState;
+        private bool dashVisualPending;
+        private bool dashVisualActive;
+        private float dashBlendOutRemaining;
+        private float upperBodyWeight;
         private int activeCastState;
 
         public bool IsReloading => Combat != null && Combat.IsReloading;
@@ -39,7 +50,8 @@ namespace ProjectU
             (AnimatorComponent.GetCurrentAnimatorStateInfo(UpperBodyLayer).shortNameHash == TossGrenade ||
              (AnimatorComponent.IsInTransition(UpperBodyLayer) &&
               AnimatorComponent.GetNextAnimatorStateInfo(UpperBodyLayer).shortNameHash == TossGrenade));
-        public override bool CanApplyAimPose => !IsReloading && !IsThrowingGrenade && activeCastState == 0;
+        public override bool CanApplyAimPose => !dashVisualActive && dashBlendOutRemaining <= 0f &&
+            !IsReloading && !IsThrowingGrenade && activeCastState == 0;
 
         protected override bool InitializeCharacterAnimation()
         {
@@ -49,6 +61,8 @@ namespace ProjectU
             {
                 hasFirstAidState = AnimatorComponent.HasState(UpperBodyLayer, firstAidState);
                 hasOverclockState = AnimatorComponent.HasState(UpperBodyLayer, overclockState);
+                hasDashState = AnimatorComponent.HasState(0, DashRoll);
+                upperBodyWeight = AnimatorComponent.GetLayerWeight(UpperBodyLayer);
                 return true;
             }
             Debug.LogError("SoilderAnimation requires PlayerStat and a Humanoid Animator with an upper-body layer.", this);
@@ -72,6 +86,7 @@ namespace ProjectU
             Combat.OnReloadCompleted -= OnReloadCompleted;
             Motor.OnDashExecuted -= OnDashExecuted;
             if (mortal != null) mortal.OnDead -= OnDeath;
+            ResetDashVisual();
             reloadVisualActive = false;
             if (activeCastState != 0) ReturnToRifleAim();
         }
@@ -79,9 +94,58 @@ namespace ProjectU
         protected override void UpdateCharacterAnimation()
         {
             AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier));
+            UpdateDashVisual();
             // Cancellation has no completion event and must never refill the magazine.
             if (reloadVisualActive && !IsReloading) ReturnToRifleAim();
             UpdateCastVisual();
+        }
+
+        private void UpdateDashVisual()
+        {
+            if (dashVisualPending)
+            {
+                dashVisualPending = false;
+                ReturnToRifleAim();
+            }
+
+            if (hasDashState && Motor.IsDashing)
+            {
+                if (!dashVisualActive)
+                {
+                    Vector3 direction = Motor.DashLocalDirection;
+                    AnimatorComponent.SetFloat(DashX, direction.x);
+                    AnimatorComponent.SetFloat(DashZ, direction.z);
+                    AnimatorComponent.SetLayerWeight(UpperBodyLayer, 0f);
+                    AnimatorComponent.CrossFadeInFixedTime(DashRoll, 0.035f, 0);
+                    dashVisualActive = true;
+                    dashBlendOutRemaining = 0f;
+                }
+                AnimatorComponent.SetFloat(DashProgress, Motor.DashMovementProgress);
+                return;
+            }
+
+            if (dashVisualActive)
+            {
+                dashVisualActive = false;
+                dashBlendOutRemaining = DashBlendOutTime;
+                AnimatorComponent.CrossFadeInFixedTime(Locomotion, DashBlendOutTime, 0);
+            }
+            if (dashBlendOutRemaining > 0f)
+            {
+                dashBlendOutRemaining = Mathf.Max(0f, dashBlendOutRemaining - Time.deltaTime);
+                AnimatorComponent.SetLayerWeight(UpperBodyLayer,
+                    upperBodyWeight * (1f - dashBlendOutRemaining / DashBlendOutTime));
+            }
+        }
+
+        private void ResetDashVisual()
+        {
+            dashVisualPending = false;
+            if (!dashVisualActive && dashBlendOutRemaining <= 0f) return;
+            dashVisualActive = false;
+            dashBlendOutRemaining = 0f;
+            AnimatorComponent.Play(Locomotion, 0, 0f);
+            AnimatorComponent.SetLayerWeight(UpperBodyLayer, upperBodyWeight);
         }
 
         private void UpdateCastVisual()
@@ -145,7 +209,11 @@ namespace ProjectU
             AnimatorComponent.SetTrigger(Fire);
         }
 
-        protected override void ResetCharacterAnimation() => ReturnToRifleAim();
+        protected override void ResetCharacterAnimation()
+        {
+            ResetDashVisual();
+            ReturnToRifleAim();
+        }
 
         private void OnReloadStarted()
         {
@@ -158,10 +226,11 @@ namespace ProjectU
         }
 
         private void OnReloadCompleted() => ReturnToRifleAim();
-        private void OnDashExecuted() => ReturnToRifleAim();
+        private void OnDashExecuted() => dashVisualPending = true;
 
         private void OnDeath(GameObject attacker)
         {
+            ResetDashVisual();
             if (activeCastState != 0) ReturnToRifleAim();
         }
 

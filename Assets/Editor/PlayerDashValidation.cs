@@ -104,10 +104,17 @@ namespace ProjectU.Editor
             attacks = input.GetComponent<PlayerCombat>();
             PlayerActionValidationUtility.UseSecondaryAttackFixture(attacks);
             cameraController = UnityEngine.Object.FindFirstObjectByType<PlayerCamera>();
+            Animator animator = input.GetComponentInChildren<Animator>();
+            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             var settings = new SerializedObject(motor);
             Check(input.GetComponent<PlayerStat>().DashDistance == 5f &&
-                settings.FindProperty("dashDuration").floatValue == 0.2f &&
-                input.GetComponent<SoilderDashAction>().RecoveryTime == 0.3f, "saved Inspector dash settings");
+                settings.FindProperty("dashDuration").floatValue == 0.6f &&
+                input.GetComponent<SoilderDashAction>().RecoveryTime == 0.12f, "saved Inspector dash settings");
+            AnimationClip[] rolls = animator.runtimeAnimatorController.animationClips
+                .Where(clip => clip.name.StartsWith("Dash Roll ", StringComparison.Ordinal)).Distinct().ToArray();
+            Check(rolls.Length == 3 && rolls.All(clip => clip.humanMotion && !clip.isLooping &&
+                Mathf.Approximately(clip.length, settings.FindProperty("dashDuration").floatValue)),
+                "three nonlooping Humanoid clips match the saved travel duration");
             // Retain the immediate-lock probes; buffered follow-ups have their own suite.
             SetField(input.GetComponent<PlayerController>(), "maxInputBufferTime", 0f);
             stamina.RecoveryRate = 0f;
@@ -160,7 +167,7 @@ namespace ProjectU.Editor
 
             // Verify idle/forward/left/back/right/diagonal with rotated camera headings.
             Vector2[] directions = { Vector2.zero, Vector2.up, Vector2.left, Vector2.down, Vector2.right,
-                new Vector2(-1f, -1f).normalized };
+                new Vector2(-1f, -1f).normalized, new Vector2(1f, 1f).normalized };
             foreach (Vector2 direction in directions)
             {
                 ResetPosition();
@@ -181,6 +188,23 @@ namespace ProjectU.Editor
                 // Stop normal movement, then turn the camera mid-dash to prove direction is captured.
                 movement = Vector2.zero;
                 typeof(PlayerCamera).GetProperty("Yaw").SetValue(cameraController, yaw + 80f);
+                yield return new WaitForSeconds(0.1f);
+                Check(Vector3.Dot(hips.up, expected) > 0.1f,
+                    "roll leans toward actual travel, including the mirrored side: " + direction);
+                yield return new WaitForSeconds(0.17f);
+                Vector2 localDirection = direction == Vector2.zero ? Vector2.up : direction;
+                Check(IsRolling(animator) && animator.GetLayerWeight(1) == 0f && !animationController.CanApplyAimPose &&
+                    Mathf.Abs(animator.GetFloat("DashX") - localDirection.x) < 0.01f &&
+                    Mathf.Abs(animator.GetFloat("DashZ") - localDirection.y) < 0.01f &&
+                    Mathf.Abs(Mathf.DeltaAngle(input.transform.eulerAngles.y, yaw)) < 0.1f,
+                    "roll uses the committed heading and suppresses upper body aim: " + direction);
+                AnimatorClipInfo[] playing = animator.GetCurrentAnimatorClipInfo(0);
+                string[] activeClips = playing.Where(info => info.weight > 0.05f).Select(info => info.clip.name).ToArray();
+                Check(activeClips.Contains(localDirection.y < 0f ? "Dash Roll Backward" : "Dash Roll Forward") ==
+                        (Mathf.Abs(localDirection.y) > 0.01f) &&
+                    activeClips.Contains("Dash Roll Side") == (Mathf.Abs(localDirection.x) > 0.01f),
+                    "cardinal or adjacent diagonal roll clips: " + direction);
+                Check(hips.up.y < -0.75f, "full-body roll passes through an inverted pose: " + direction);
                 while (motor.IsDashing) yield return null;
                 Vector3 displacement = input.transform.position - before;
                 displacement.y = 0f;
@@ -189,6 +213,8 @@ namespace ProjectU.Editor
                 Check(motor.IsDashPostDelay && !motor.CanPerformActions && motor.CanJump,
                     "post-delay permits jump while blocking other actions");
                 while (!motor.CanPerformActions) yield return null;
+                Check(animationController.CanApplyAimPose && animator.GetLayerWeight(1) == 1f && !IsRolling(animator),
+                    "full upper body and aim return by the end of recovery: " + direction);
                 yield return new WaitForSeconds(0.1f);
                 Check(stamina.Current == 75f && dashExecutions == dashBaseline + 1,
                     "held Shift never repeats or emits another dash event after recovery");
@@ -220,7 +246,6 @@ namespace ProjectU.Editor
             Check(motor.VerticalSpeed <= 0f && stamina.Current == 75f && executed == baseline,
                 "dash wins over simultaneous jump, fire, grenade, reload and repeated Shift");
             while (motor.IsDashing) yield return null;
-            Animator animator = input.GetComponentInChildren<Animator>();
             Check(animator.GetCurrentAnimatorStateInfo(1).IsName("Upper Body.Rifle Aim"),
                 "dash event transitions the upper-body animation to rifle aim");
             float aimTime = animator.GetCurrentAnimatorStateInfo(1).normalizedTime;
@@ -234,8 +259,8 @@ namespace ProjectU.Editor
                 stamina.Current == 75f && !animationController.IsReloading,
                 "jump executes during dash post-delay without unlocking attacks reload or another dash");
             while (!motor.CanPerformActions) yield return null;
-            Check(Time.time - recoveryStarted >= 0.28f &&
-                Vector3.ProjectOnPlane(input.transform.position - recoveryStart, Vector3.up).magnitude > 1f &&
+            Check(Time.time - recoveryStarted >= 0.1f &&
+                Vector3.ProjectOnPlane(input.transform.position - recoveryStart, Vector3.up).magnitude > 0.5f &&
                 executed == baseline && stamina.Current == 75f && !animationController.IsReloading,
                 "post-delay permits WASD and jump while rejecting other actions without spending stamina");
             Check(dashExecutions == eventBaseline + 1 &&
@@ -348,12 +373,14 @@ namespace ProjectU.Editor
             yield return null;
             Vector3 pausePosition = input.transform.position;
             float remaining = GetField<float>(motor, "dashRemaining");
+            float progressBeforePause = animator.GetFloat("DashProgress");
             Time.timeScale = 0f;
             eventBaseline = dashExecutions;
             Check(!motor.TryDash(Vector3.forward) && dashExecutions == eventBaseline,
                 "paused dash request emits no event");
             for (int i = 0; i < 4; i++) yield return null;
             Check(input.transform.position == pausePosition && GetField<float>(motor, "dashRemaining") == remaining &&
+                animator.GetFloat("DashProgress") == progressBeforePause &&
                 !motor.CanPerformActions, "pause freezes dash position and duration");
             Time.timeScale = 1f;
             while (motor.IsDashing) yield return null;
@@ -377,7 +404,8 @@ namespace ProjectU.Editor
                 "disabled animation controller does not receive dash events");
             animationController.enabled = true;
             yield return new WaitForSeconds(0.08f);
-            Check(animator.GetCurrentAnimatorStateInfo(1).IsName("Upper Body.Rifle Aim"),
+            Check(IsRolling(animator) && animator.GetCurrentAnimatorStateInfo(1).IsName("Upper Body.Rifle Aim") &&
+                Mathf.Abs(animator.GetFloat("DashProgress") - (1f - GetField<float>(motor, "dashRemaining") / 0.4f)) < 0.01f,
                 "reenabled animation controller synchronizes an ongoing dash");
             while (!motor.CanPerformActions) yield return null;
 
@@ -392,7 +420,7 @@ namespace ProjectU.Editor
             dashPress = true;
             Time.timeScale = 1f;
             yield return new WaitForSeconds(0.08f);
-            Check(!animationController.IsReloading && animator.enabled &&
+            Check(!animationController.IsReloading && animator.enabled && IsRolling(animator) &&
                 animator.GetCurrentAnimatorStateInfo(1).IsName("Upper Body.Rifle Aim"),
                 "dash event on the resume frame cancels reload and restores rifle aim");
             while (!motor.CanPerformActions) yield return null;
@@ -405,6 +433,9 @@ namespace ProjectU.Editor
             eventBaseline = dashExecutions;
             Check(!motor.TryDash(Vector3.forward) && dashExecutions == eventBaseline,
                 "disabled motor rejects dash without an event");
+            yield return new WaitForSeconds(0.09f);
+            Check(!IsRolling(animator) && animator.GetLayerWeight(1) == 1f && animationController.CanApplyAimPose,
+                "cancelling movement returns the Animator and aim to normal");
             Time.captureDeltaTime = 0f;
         }
 
@@ -451,6 +482,8 @@ namespace ProjectU.Editor
             if (!condition) throw new InvalidOperationException(message);
             checks.Add(message);
         }
+
+        private static bool IsRolling(Animator animator) => animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Dash Roll");
 
         private void SetInput(string name, object value) => typeof(PlayerInputReader).GetProperty(name).SetValue(input, value);
 
