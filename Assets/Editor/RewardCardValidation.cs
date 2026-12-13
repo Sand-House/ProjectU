@@ -610,6 +610,18 @@ namespace ProjectU.Editor
                 !draw().Contains(rifling) && !tryApply(rifling),
                 "rifling reduces the spread offset twice and stops at minus two degrees");
 
+            var primary = (SoilderPrimaryFireAction)combat.GetAction(PlayerActionSlot.PrimaryFire);
+            var rifle = (HitscanAttack)primary.Attack;
+            var rifleData = (HitscanAttackData)rifle.Data;
+            yield return new WaitForSeconds(rifleData.SpreadResetDelay);
+            for (int shot = 0; shot < rifleData.SpreadStartShot; shot++)
+            {
+                RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "the rifle accepts a shot with the rifling card");
+                yield return new WaitForSeconds(primary.RecoveryTime / primary.SpeedMultiplier + 2f * Time.deltaTime);
+            }
+            RewardCardValidation.Check(Mathf.Approximately(rifle.LastSpreadAngle, 1f) && rifleData.SpreadAngle == 3f,
+                "two rifling cards reduce actual rifle spread to one degree and preserve the asset's three degrees");
+
             skill.enabled = false;
             AugmentationBase[] offered = draw();
             RewardCardValidation.Check(new[] { wide, focused, fuse }.All(card => !offered.Contains(card) && !tryApply(card)),
@@ -620,7 +632,7 @@ namespace ProjectU.Editor
 
             var attackData = (ProjectileAttackData)attack.Data;
             float baseDamage = attackData.Damage, baseRadiusMultiplier = attackData.ExplosionRadiusMultiplier;
-            foreach (var (selected, excluded, radius, damage) in new[] { (wide, focused, 6f, 75), (focused, wide, 3f, 130) })
+            foreach (var (selected, excluded, radius, flatDamage) in new[] { (wide, focused, 6f, -25f), (focused, wide, 3f, 30f) })
             {
                 offered = draw();
                 RewardCardValidation.Check(offered.Contains(selected) && offered.Contains(excluded) && tryApply(selected),
@@ -631,6 +643,7 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(offered.Contains(fuse) && tryApply(fuse) && !tryApply(fuse) && !draw().Contains(fuse),
                     "short fuse can be picked once with this variant: " + selected.Id);
                 yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+                int damage = (int)Math.Round(baseDamage * stats.AttackMultiplier + flatDamage, MidpointRounding.AwayFromZero);
                 IEnumerator blast = VerifyGrenadeBlast(combat, attack, radius, damage);
                 while (blast.MoveNext()) yield return blast.Current;
                 RewardCardValidation.Check(attackData.Damage == baseDamage && attackData.ExplosionRadiusMultiplier == baseRadiusMultiplier,
@@ -661,7 +674,8 @@ namespace ProjectU.Editor
             var grenade = (ProjectileGrenade)attack.LastProjectile;
             RewardCardValidation.Check(grenade != null && grenade.IsActive && Mathf.Approximately(grenade.ExplosionRadius, radius) &&
                 grenade.AttackInfo.Damage.Damage == damage && Mathf.Approximately(grenade.EffectiveLifeTime, 1.5f) &&
-                grenade.MaxLifeTime == 2.5f, $"the shot has radius {radius} m, damage {damage}, and a 1.5 second fuse");
+                grenade.MaxLifeTime == 2.5f && grenade.AttackInfo.Damage.UltimateChargeOnHit == attack.Data.UltimateChargeOnHit,
+                $"the shot has radius {radius} m, damage {damage}, a 1.5 second fuse and the saved hit charge");
 
             var body = grenade.GetComponent<Rigidbody>();
             body.linearVelocity = Vector3.zero;

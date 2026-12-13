@@ -123,10 +123,15 @@ namespace ProjectU.Editor
                 !PlayerActionValidationUtility.For(grenadeAttack).RepeatWhileHeld &&
                 launcher.GetBinding(PlayerActionSlot.Skill2).Attack == null && launcher.GetBinding(PlayerActionSlot.Ultimate).Attack == null,
                 "attack fixtures retain repeat policies and demo skills have no attack executors");
-            Check(primaryAttack.Data.name == "TempPrimaryFire" && primaryAttack.Data.Damage == 30f &&
-                secondaryAttack.Data.name == "TempSecondaryFire" && secondaryAttack.Data.Damage == 50f &&
-                grenadeAttack.Data.name == "TempGrenade" && grenadeAttack.Data.Damage == 100f,
-                "requested asset names and base damage");
+            var rifleAsset = AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset");
+            var grenadeAsset = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
+            Check(primaryAttack.Data == rifleAsset && grenadeAttack.Data == grenadeAsset,
+                "saved Soilder PrimaryFire and Skill1 bind the dedicated rifle and grenade assets");
+            const int rifleDamage = 20, grenadeDamage = 60;
+            Check(rifleAsset.Damage == rifleDamage && rifleAsset.CanCritical && rifleAsset.CriticalMultiplier == 2f &&
+                grenadeAsset.Damage == grenadeDamage && !grenadeAsset.CanCritical &&
+                secondaryAttack.Data.name == "TempSecondaryFire" && secondaryAttack.Data.Damage == 50f,
+                "saved attacks use the dedicated damage and critical settings");
             var bulletData = (ProjectileAttackData)secondaryAttack.Data;
             var grenadeData = (ProjectileAttackData)grenadeAttack.Data;
             Check(bulletData.ProjectilePrefab is ProjectileBullet && grenadeData.ProjectilePrefab is ProjectileGrenade &&
@@ -174,7 +179,7 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.15f);
             Check(primaryShots == 1 && secondaryShots == 0 && grenades == 0 && weaponShots == 1,
                 "left click executes only primary and gun animation event");
-            Check(enemy.Mortal.HP == 170 && friendly.Mortal.HP == 200, "primary applies exactly 30 hostile hitscan damage");
+            Check(enemy.Mortal.HP == 200 - rifleDamage && friendly.Mortal.HP == 200, "primary applies exactly 20 hostile hitscan damage");
             Check(pool.ActiveCount == 0, "primary creates no physical bullet");
             Check(Vector3.Distance(primaryAttack.LastAttackPosition, muzzle) < 0.001f,
                 "primary receives actual muzzle position from launcher");
@@ -192,7 +197,7 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.2f + 4f / bulletData.ProjectilePrefab.Speed);
             Check(primaryShots == 1 && secondaryShots == 1 && grenades == 0 && weaponShots == 2,
                 "right click launches only secondary bullet and gun animation event");
-            Check(enemy.Mortal.HP == 120 && friendly.Mortal.HP == 200,
+            Check(enemy.Mortal.HP == 200 - rifleDamage - 50 && friendly.Mortal.HP == 200,
                 "secondary applies exactly 50 damage and passes friendly");
             Check(!animationController.IsReloading, "secondary works after reload cancellation");
             Check(!secondaryAttack.LastProjectile.IsActive, "secondary bullet returns after enemy impact");
@@ -203,7 +208,7 @@ namespace ProjectU.Editor
             int blastNotifications = 0;
             blastTarget.Mortal.OnDamaged += (amount, attacker) =>
             {
-                Check(amount == 100 && attacker == input.gameObject, "explosion damage and attacker attribution");
+                Check(amount == grenadeDamage && attacker == input.gameObject, "explosion damage and attacker attribution");
                 blastNotifications++;
             };
             Physics.SyncTransforms();
@@ -217,8 +222,8 @@ namespace ProjectU.Editor
             Check(Vector3.Distance(grenadeAttack.LastAttackPosition, muzzle) < 0.001f,
                 "grenade receives caller-supplied muzzle position");
             yield return new WaitForSeconds(2.6f);
-            Check(blastTarget.Mortal.HP == 100 && blastNotifications == 1 && friendly.Mortal.HP == 200,
-                "grenade explodes for exactly 100 damage once and excludes allies");
+            Check(blastTarget.Mortal.HP == 200 - grenadeDamage && blastNotifications == 1 && friendly.Mortal.HP == 200,
+                "grenade explodes for exactly 60 damage once and excludes allies");
             Check(!grenadeAttack.LastProjectile.IsActive && pool.ActiveCount == 0, "grenade effect completes and returns");
             Check(grenades == 1, "holding E does not repeat grenade throws");
             heldMask = 0;
@@ -237,7 +242,7 @@ namespace ProjectU.Editor
             Physics.SyncTransforms();
             pressMask = 1;
             yield return new WaitForSeconds(0.1f);
-            Check(scaledTarget.Mortal.HP == 140 && primaryShots == 2, "player stat multiplier applies to connected attack");
+            Check(scaledTarget.Mortal.HP == 200 - 2 * rifleDamage && primaryShots == 2, "player stat multiplier applies to connected attack");
             stat.AttackMultiplier = savedAttackMultiplier;
 
             // Runtime-only data copies exercise held fire with nonzero timings; never save them.

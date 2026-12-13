@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TempSecondaryFire
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileAttackData
   damage: 50
+  ultimateChargeOnHit: 90
   canCritical: 0
   criticalMultiplier: 2
   targetRule: 0

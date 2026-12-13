@@ -58,6 +58,16 @@ namespace ProjectU
         internal bool CanApply(PlayerBuffId id) => catalog != null && catalog.TryGetDefinition(id, out var definition) &&
             CanApply(definition.DurationSeconds, definition.StatChanges, definition.ExtraHealth, definition.HealingOverTime);
 
+        internal bool IsActive(PlayerBuffId id)
+        {
+            if (!IsInCombat) return false;
+
+            double now = Time.timeAsDouble;
+            foreach (ActiveEffect effect in activeEffects)
+                if (effect.Id == id && effect.ExpiresAt > now) return true;
+            return false;
+        }
+
         public bool TryApply(PlayerBuffId id) => catalog != null && catalog.TryGetDefinition(id, out var definition) &&
             TryApply(id, definition.DurationSeconds, definition.StatChanges, definition.ExtraHealth, definition.HealingOverTime,
                 definition.CanStack);

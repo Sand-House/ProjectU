@@ -5,6 +5,8 @@ namespace ProjectU
     public abstract class AttackDataBase : ScriptableObject
     {
         [SerializeField, Min(0f)] private float damage = 20f;
+        [SerializeField, Min(0), Tooltip("Ultimate charge points per enemy that takes damage from this player attack.")]
+        private int ultimateChargeOnHit;
         [SerializeField] private bool canCritical;
         [SerializeField, Min(1f)] private float criticalMultiplier = 2f;
         [SerializeField] private AttackTargetRule targetRule = AttackTargetRule.Hostile;
@@ -12,6 +14,7 @@ namespace ProjectU
         private LayerMask hitMask = ~0;
 
         public float Damage => FiniteAtLeast(damage, 0f);
+        public int UltimateChargeOnHit => Mathf.Max(0, ultimateChargeOnHit);
         public bool CanCritical => canCritical;
         public float CriticalMultiplier => FiniteAtLeast(criticalMultiplier, 1f);
         public AttackTargetRule TargetRule => targetRule;
@@ -20,6 +23,7 @@ namespace ProjectU
         protected virtual void OnValidate()
         {
             damage = Damage;
+            ultimateChargeOnHit = UltimateChargeOnHit;
             criticalMultiplier = CriticalMultiplier;
         }
 

@@ -100,6 +100,9 @@ namespace ProjectU.Editor
             var health = input.GetComponent<PlayerMortal>();
             var stat = input.GetComponent<PlayerStat>();
             var buffs = input.GetComponent<PlayerBuff>();
+            var gauge = input.GetComponent<PlayerUltimateGauge>();
+            var ultimateNumber = GameObject.Find("Ultimate Percentage").GetComponent<UnityEngine.UI.Text>();
+            var ultimateFill = GameObject.Find("Ultimate Fill").GetComponent<UnityEngine.UI.Image>();
             double healedAt = 0d, overclockedAt = 0d;
             combat.ActionExecuted += slot =>
             {
@@ -116,8 +119,22 @@ namespace ProjectU.Editor
                 "saved Ultimate locks movement and supports airborne use with 0.25/0.25 second delays");
             Check(skill.Cooldown == 15f && ultimate.Cooldown == 0f, "First Aid has a 15-second cooldown and Overclock has none");
             Check(!skill.CanBuffer && !ultimate.CanBuffer, "buff skills cannot be started or buffered before combat");
+            Check(gauge.Max == 3000 && gauge.Current == 0 && ultimateNumber.text == "0%",
+                "saved integer gauge starts empty and displays a percentage before combat");
             Check(game.TryStartStage(), "buff skills are exercised in the saved combat stage");
             foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
+            Check(!ultimate.CanStart && !ultimate.TryStart(), "Q cannot start without a full gauge");
+            int passiveRate = new SerializedObject(gauge).FindProperty("passiveChargePerSecond").intValue;
+            yield return new WaitForSeconds(0.5f);
+            int passiveCharge = gauge.Current;
+            Check(Mathf.Abs(passiveCharge - passiveRate * 0.5f) <= 1f,
+                "the saved passive rate accumulates whole points across frames in combat");
+            Time.timeScale = 0f;
+            for (int index = 0; index < 5; index++) yield return null;
+            Check(gauge.Current == passiveCharge, "pause freezes passive charge");
+            Time.timeScale = 1f;
+            Set(gauge, "passiveChargePerSecond", 0);
+            yield return null;
             Check(dash.RequiresGrounded && dash.CanMove && !primary.RequiresGrounded && primary.CanMove,
                 "saved dash stays grounded and existing attacks keep movement and airborne use");
             var probe = input.gameObject.AddComponent<PlayerActionMovementProbe>();
@@ -220,11 +237,19 @@ namespace ProjectU.Editor
             Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "attack starts Ultimate reservation scenario");
             yield return null;
             yield return null;
+            Set(gauge, "current", gauge.Max - 1);
+            pressed = 2;
+            yield return null;
+            yield return null;
+            Check(controller.BufferedAction == PlayerActionSlot.None && ultimateNumber.text == "99%" &&
+                ultimateFill.rectTransform.anchorMax.x < 1f, "an almost full gauge displays 99 percent and rejects Q buffering");
+            Set(gauge, "current", gauge.Max);
             movement = Vector2.right;
             pressed = 2;
             yield return null;
             yield return null;
-            Check(controller.BufferedAction == PlayerActionSlot.Ultimate && motor.CanMove, "queued Ultimate does not lock movement");
+            Check(controller.BufferedAction == PlayerActionSlot.Ultimate && motor.CanMove && ultimateNumber.text == "[Q] 100%" &&
+                ultimateFill.rectTransform.anchorMax.x == 1f, "full gauge displays its Q prompt and allows buffering without locking movement");
             while (ultimate.Phase == ActionPhase.Ready) yield return null;
             position = input.transform.position;
             Check(!motor.CanMove && !motor.CanJump && ultimate.BlocksMovement, "accepted Ultimate locks movement and jump during windup");
@@ -234,20 +259,28 @@ namespace ProjectU.Editor
                 "WASD and jump commands cannot move the grounded casting player");
             Time.timeScale = 0f;
             for (int index = 0; index < 5; index++) yield return null;
-            Check(!motor.CanMove && ultimateExecutions == 0 && Near(primary.SpeedMultiplier, 1.4f),
+            Check(!motor.CanMove && ultimateExecutions == 0 && gauge.IsFull && Near(primary.SpeedMultiplier, 1.4f),
                 "pause preserves Overclock windup and its movement lock before applying the buff");
             Time.timeScale = 1f;
             yield return new WaitForSeconds(0.17f);
             Check(ultimateExecutions == 1 && ultimate.Phase == ActionPhase.Recovery &&
+                gauge.Current == 0 && ultimateNumber.text == "0%" &&
                 !motor.CanMove && !motor.CanJump && HorizontalDistance(position) < 0.001f,
                 "Overclock executes once after windup and keeps movement locked through recovery");
             Check(Near(primary.SpeedMultiplier, 1.75f) && Near(motor.MoveSpeed, 10f) &&
                 Near(stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier), 2f),
                 "Overclock adds 25 percent of each augmented speed");
             double firstOverclockAt = overclockedAt;
+            Set(gauge, "passiveChargePerSecond", 100);
+            var chargeTarget = new GameObject("Ultimate recharge target").AddComponent<Combatant>();
+            var chargeHit = new DamageContext(primary.Owner, combat.GetBinding(PlayerActionSlot.PrimaryFire).Attack.Data,
+                damageMultiplier: 0f, flatDamage: 1f);
             yield return new WaitForSeconds(0.35f);
             Check(motor.CanMove && motor.CanJump && HorizontalDistance(position) > 0.1f,
                 "movement and jump resume after recovery without a stale lock");
+            Check(chargeHit.UltimateChargeOnHit > 0 && gauge.Current == 0 &&
+                DamageResolver.Apply(chargeHit, chargeTarget) == 1 && gauge.Current == 0,
+                "Overclock blocks passive and successful hit charge after action recovery");
 
             movement = Vector2.zero;
             while (Time.timeAsDouble < healedAt + 3.05d) yield return null;
@@ -255,26 +288,53 @@ namespace ProjectU.Editor
                 "First Aid delivers exactly 30 HP by the end of three game seconds");
             stat.MoveSpeed = 10f;
             Check(Near(motor.MoveSpeed, 12.5f), "active Overclock follows a change to the augmented speed");
+            Check(!ultimate.CanStart && !ultimate.TryStart(), "Overclock cannot repeat after spending its charge");
+            Set(gauge, "current", gauge.Max);
             pressed = 2;
             yield return new WaitForSeconds(0.6f);
-            Check(ultimateExecutions == 2 && ultimate.CooldownRemaining == 0f && Near(primary.SpeedMultiplier, 1.75f) &&
-                Near(motor.MoveSpeed, 12.5f) && Near(stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier), 2f),
-                "recasting Overclock refreshes the duration without stacking or starting cooldown");
+            Check(ultimateExecutions == 1 && gauge.IsFull && ultimateNumber.text == "100%" && !ultimate.CanBuffer,
+                "an active Overclock blocks Q even with a full gauge");
+            Set(gauge, "current", 0);
+            double refreshedAt = Time.timeAsDouble;
+            Check(buffs.TryApply(PlayerBuffId.Overclock) && Near(primary.SpeedMultiplier, 1.75f),
+                "a separate grant refreshes Overclock without stacking its speed bonuses");
             while (Time.timeAsDouble < firstOverclockAt + 7.05d) yield return null;
-            Check(Near(motor.MoveSpeed, 12.5f), "refreshed Overclock outlasts its first expiry");
-            while (Time.timeAsDouble < overclockedAt + 6.95d) yield return null;
-            Check(Near(motor.MoveSpeed, 12.5f), "Overclock lasts nearly seven seconds from its latest execution");
-            while (Time.timeAsDouble < overclockedAt + 7.05d) yield return null;
+            Check(Near(motor.MoveSpeed, 12.5f) && DamageResolver.Apply(chargeHit, chargeTarget) == 1 && gauge.Current == 0,
+                "both charge sources remain blocked beyond the original expiration after a refresh");
+            while (Time.timeAsDouble < refreshedAt + 6.95d) yield return null;
+            Check(Near(motor.MoveSpeed, 12.5f) && gauge.Current == 0, "the refreshed duration lasts until its new expiration");
+            while (Time.timeAsDouble < refreshedAt + 7.05d) yield return null;
             Check(Near(primary.SpeedMultiplier, 1.4f) && Near(motor.MoveSpeed, 10f) &&
                 Near(stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier), 1.6f),
                 "Overclock expiry restores all three augmented speeds");
+            int passiveAfterExpiry = gauge.Current;
+            Check(passiveAfterExpiry > 0 && passiveAfterExpiry < 15 &&
+                DamageResolver.Apply(chargeHit, chargeTarget) == 1 && gauge.Current == passiveAfterExpiry + chargeHit.UltimateChargeOnHit,
+                "passive and hit charge resume after expiry without banking points from the blocked interval");
+            Set(gauge, "passiveChargePerSecond", 0);
 
+            Set(gauge, "current", gauge.Max);
+            typeof(PlayerUltimateGauge).GetMethod("ConsumeCharge", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(gauge, new object[] { Type.Missing });
+            Check(gauge.Current == 0 && DamageResolver.Apply(chargeHit, chargeTarget) == 1 &&
+                gauge.Current == chargeHit.UltimateChargeOnHit,
+                "an instant ultimate spends the gauge and the next hit can charge immediately");
+            Destroy(chargeTarget.gameObject);
+
+            Position(10f);
+            Set(gauge, "current", gauge.Max);
+            Check(ultimate.TryStart(), "full gauge starts an execution-time requirement probe");
+            stat.MaxUltimateGauge += 100;
+            yield return new WaitForSeconds(0.3f);
+            Check(ultimateExecutions == 1 && gauge.Current == 3000 && !gauge.IsFull,
+                "a capacity increase during windup rejects execution without spending charge");
+            stat.MaxUltimateGauge = 3000;
             Position(10f);
             Check(ultimate.CanBuffer && ultimate.CanStart && ultimate.TryStart(), "Ultimate without a ground requirement accepts airborne use");
             float height = input.transform.position.y;
             yield return new WaitForSeconds(0.15f);
             Check(!motor.CanMove && input.transform.position.y < height - 0.05f, "immobile airborne skill preserves gravity");
-            Check(ultimate.Cancel() && motor.CanMove, "cancelling windup immediately releases its movement lock");
+            Check(ultimate.Cancel() && motor.CanMove && gauge.IsFull, "cancelling windup releases the movement lock without spending charge");
             yield return null;
 
             Position(1.05f);
@@ -311,7 +371,7 @@ namespace ProjectU.Editor
                 "healing missed at full HP is not banked for later damage");
             Check(ultimate.TryStart() && !motor.CanMove, "Ultimate can start again after cancellation");
             health.Dead();
-            Check(motor.CanMove, "death releases action-owned movement restriction");
+            Check(motor.CanMove && gauge.IsFull, "death releases action-owned movement restriction without spending an interrupted cast");
         }
 
         private void Position(float height)

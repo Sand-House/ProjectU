@@ -76,6 +76,8 @@ namespace ProjectU.Editor
             PlayerMotor motor = mortal.GetComponent<PlayerMotor>();
             var primary = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire);
             var hitscan = (HitscanAttack)primary.Attack;
+            var gauge = mortal.GetComponent<PlayerUltimateGauge>();
+            PlayerActionValidationUtility.Set(gauge, "passiveChargePerSecond", 0);
             EnemyValidationIsolation.DisableDemoEnemies();
 
             Check(buffs != null && !buffs.TryApply(1f, extraHealth: 1), "saved buff component rejects grants before combat");
@@ -85,6 +87,9 @@ namespace ProjectU.Editor
             foreach (EnemyAI enemy in enemies) enemy.enabled = false;
             var enemyCombatant = enemies[0].GetComponent<Combatant>();
             var playerCombatant = mortal.GetComponent<Combatant>();
+            IEnumerator gaugeAttacks = ValidateGaugeAttacks(combat, primary, hitscan, playerCombatant, gauge);
+            while (gaugeAttacks.MoveNext()) yield return gaugeAttacks.Current;
+            ValidateGaugeCapacity(stat, gauge);
             Check(!buffs.TryApply(float.NaN, extraHealth: 10) && !buffs.TryApply(1f, extraHealth: -1) &&
                 !buffs.TryApply(1f, new[] { new BuffStatChange(PlayerStatType.MaxHealth, 10f) }, 10) &&
                 !buffs.TryApply(1f, extraHealth: 10, healingOverTime: -1) &&
@@ -103,12 +108,14 @@ namespace ProjectU.Editor
             int reportedDamage = -1;
             mortal.OnDamaged += (amount, attacker) => reportedDamage = amount;
             var absorbedHit = new DamageContext(enemyCombatant, hitscan.Data, damageMultiplier: 0f, flatDamage: 12f);
+            int chargeBeforeIncomingHit = gauge.Current;
             mortal.IsInvincible = true;
             Check(DamageResolver.Apply(absorbedHit, playerCombatant) == 0 && buffs.ExtraHealth == 40 && reportedDamage == -1,
                 "invincibility protects extra health");
             mortal.IsInvincible = false;
             Check(DamageResolver.Apply(absorbedHit, playerCombatant) == 12 && reportedDamage == 12 &&
-                buffs.ExtraHealth == 28 && mortal.HP == stat.MaxHealth, "an absorbed hit counts as actual damage");
+                buffs.ExtraHealth == 28 && mortal.HP == stat.MaxHealth && gauge.Current == chargeBeforeIncomingHit,
+                "an absorbed enemy hit counts as actual damage and cannot charge the player's ultimate");
 
             Time.timeScale = 0f;
             for (int i = 0; i < 8; i++) yield return null;
@@ -149,6 +156,7 @@ namespace ProjectU.Editor
             };
             Check(buffs.TryApply(0.1f, new[] { new BuffStatChange(PlayerStatType.AttackSpeed, 1f) }), "short attack speed grant succeeds");
             double requestedAt = Time.timeAsDouble;
+            int chargeBeforeShot = gauge.Current;
             Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "buffed primary fire enters windup");
             yield return new WaitForSeconds(0.11f);
             Check(primary.Phase == ActionPhase.Windup && Near(primary.SpeedMultiplier, 1f), "windup keeps its accepted duration after the speed buff expires");
@@ -157,7 +165,8 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.10f);
             Check(firedAt - requestedAt >= 0.17d && firedAt - requestedAt <= 0.21d &&
                 Near(recovery, 0.3f) && Near(cooldown, 0.4f), "windup uses acceptance speed and recovery and cooldown use execution speed");
-            Check(targetHealth.HP == 46 && Near(hitscan.LastSpreadAngle, 7f), "execution-time buffs affect real hit damage and primary spread");
+            Check(targetHealth.HP == 64 && Near(hitscan.LastSpreadAngle, 7f), "execution-time buffs affect real hit damage and primary spread");
+            Check(gauge.Current == chargeBeforeShot + shotData.UltimateChargeOnHit, "actual primary fire grants its fixed charge despite amplified damage");
             Destroy(target);
 
             yield return new WaitForSeconds(0.42f);
@@ -176,20 +185,31 @@ namespace ProjectU.Editor
             mortal.TakeDamage(10, null);
             Check(buffs.TryApply(30f, extraHealth: 20), "extra health is active before clearance");
             bool clearedBeforeReward = false;
+            int expectedChargeOnClear = gauge.Current;
+            var finishingHit = new DamageContext(playerCombatant, shotData, flatDamage: 100000f);
             game.OnRewardRequested += _ => clearedBeforeReward = buffs.ExtraHealth == 0 &&
                 buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f && primary.SpeedMultiplier == stat.AttackSpeed &&
-                mortal.HP == stat.MaxHealth && combat.CurrentAmmo == combat.MaxAmmo;
+                mortal.HP == stat.MaxHealth && combat.CurrentAmmo == combat.MaxAmmo && gauge.Current == expectedChargeOnClear;
             for (int i = 0; i < 30 && game.State == StageState.OnStage; i++)
             {
-                foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.GetComponent<Mortal>().Dead();
+                foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None))
+                    if (DamageResolver.Apply(finishingHit, enemy.GetComponent<Combatant>()) > 0)
+                        expectedChargeOnClear = Math.Min(gauge.Max, expectedChargeOnClear + finishingHit.UltimateChargeOnHit);
                 yield return null;
             }
             Check(game.State == StageState.AfterStage && clearedBeforeReward && !buffs.TryApply(1f, extraHealth: 1),
-                "clearance removes all effects and recovers regular resources before the reward request");
+                "clearance awards the finishing hits, removes effects and recovers regular resources before the reward request");
+            Check(game.IsChoosingReward && game.TrySelectReward(game.PendingRewardId, game.RewardChoices[0]), "clearance offers a saved reward");
+            for (int i = 0; i < 5 && game.State == StageState.AfterStage; i++) yield return null;
+            Check(game.State == StageState.BeforeStage && expectedChargeOnClear > 0 && gauge.Current == expectedChargeOnClear,
+                "the gauge retains charge through reward selection and preparation");
+            Check(game.TryStartStage() && gauge.Current == expectedChargeOnClear && buffs.ExtraHealth == 0,
+                "the next stage retains the ultimate gauge and starts with no prior buff");
 
+            stat.MaxUltimateGauge = 3500;
             game.StopGame();
-            Check(game.TryStartStage() && buffs.ExtraHealth == 0 && buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f,
-                "clearance does not carry effects into the next battle");
+            Check(game.TryStartStage() && gauge.Current == 0 && gauge.Max == 3000,
+                "a stopped run restarts with an empty gauge and its base capacity");
             Check(buffs.TryApply(30f, extraHealth: 5, healingOverTime: 300), "new battle accepts extra HP and healing");
             game.StopGame();
             Check(game.TryStartStage() && buffs.ExtraHealth == 0, "stop and restart discard active effects");
@@ -200,12 +220,179 @@ namespace ProjectU.Editor
             Check(mortal.HP == injuredHealth, "healing installments do not carry into the next run");
             IEnumerator reapplication = ValidateNamedReapplication(buffs, mortal, stat.MaxHealth);
             while (reapplication.MoveNext()) yield return reapplication.Current;
+            IEnumerator stageRecharge = ValidateUltimateStageRecharge(game, combat, buffs, gauge, hitscan.Data);
+            while (stageRecharge.MoveNext()) yield return stageRecharge.Current;
             Check(buffs.TryApply(30f, extraHealth: 5), "another battle accepts new effects");
             buffs.enabled = false;
             buffs.enabled = true;
             Check(buffs.ExtraHealth == 0 && buffs.TryApply(30f, extraHealth: 5), "disabling clears active effects and re-enabling restores grants");
             mortal.Dead();
             Check(buffs.ExtraHealth == 0 && !buffs.TryApply(1f, extraHealth: 1), "death clears effects immediately and rejects new grants");
+        }
+
+        private IEnumerator ValidateUltimateStageRecharge(GameManager game, PlayerCombat combat, PlayerBuff buffs,
+            PlayerUltimateGauge gauge, AttackDataBase attack)
+        {
+            var catalog = new SerializedObject(buffs).FindProperty("catalog").objectReferenceValue;
+            var definitions = new SerializedObject(catalog).FindProperty("definitions");
+            float duration = 0f;
+            for (int i = 0; i < definitions.arraySize; i++)
+            {
+                var definition = definitions.GetArrayElementAtIndex(i);
+                if (definition.FindPropertyRelative("id").intValue == (int)PlayerBuffId.Overclock)
+                    duration = definition.FindPropertyRelative("durationSeconds").floatValue;
+            }
+            Check(duration > 0f, "the saved Overclock has a positive duration for the early-exit probes");
+
+            game.StopGame();
+            Check(game.TryStartStage(), "the Overclock clearance probe starts a fresh first stage");
+            foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
+            PlayerActionValidationUtility.Set(gauge, "passiveChargePerSecond", 100);
+            var ultimate = combat.GetAction(PlayerActionSlot.Ultimate);
+            double effectStartedAt = 0d;
+            void RecordActivation() => effectStartedAt = Time.timeAsDouble;
+            ultimate.OnExecuted += RecordActivation;
+            PlayerActionValidationUtility.Set(gauge, "current", gauge.Max);
+            Check(combat.TryStartAction(PlayerActionSlot.Ultimate), "the clearance probe casts the saved ultimate");
+            yield return new WaitForSeconds(ultimate.WindupTime + 0.1f);
+            Check(effectStartedAt > 0d && gauge.Current == 0 && buffs.GetStatModifier(PlayerStatType.MoveSpeed) > 0f,
+                "Overclock is active and the gauge is spent before the stage clear");
+            double naturalExpiry = effectStartedAt + duration;
+
+            Combatant player = combat.GetComponent<Combatant>();
+            var finishingHit = new DamageContext(player, attack, flatDamage: 100000f);
+            int finishingHits = 0;
+            for (int frame = 0; frame < 30 && game.State == StageState.OnStage; frame++)
+            {
+                foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None))
+                    if (DamageResolver.Apply(finishingHit, enemy.GetComponent<Combatant>()) > 0) finishingHits++;
+                yield return null;
+            }
+            Check(finishingHits > 0 && game.State == StageState.AfterStage && game.IsChoosingReward &&
+                Time.timeAsDouble < naturalExpiry && gauge.Current == 0 && buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f,
+                "finishing hits earn no charge during Overclock and clearance removes the effect before natural expiry");
+
+            var probe = new GameObject("Stage ultimate charge target").AddComponent<Combatant>();
+            var probeHit = new DamageContext(player, attack, damageMultiplier: 0f, flatDamage: 1f);
+            yield return new WaitForSeconds(0.15f);
+            Check(DamageResolver.Apply(probeHit, probe) == 1 && gauge.Current == 0,
+                "neither passive time nor a damage result charges the gauge during rewards");
+            Check(game.TrySelectReward(game.PendingRewardId, game.RewardChoices[0]), "the clearance probe selects a real reward");
+            for (int frame = 0; frame < 5 && game.State == StageState.AfterStage; frame++) yield return null;
+            yield return new WaitForSeconds(0.15f);
+            Check(game.State == StageState.BeforeStage && DamageResolver.Apply(probeHit, probe) == 1 && gauge.Current == 0,
+                "neither passive time nor a damage result charges the gauge during preparation");
+
+            Check(game.TryStartStage() && game.CurrentStageIndex == 1 && Time.timeAsDouble < naturalExpiry &&
+                buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f && gauge.Current == 0,
+                "the next stage starts before the old duration would have expired with no lingering effect");
+            foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
+            Check(DamageResolver.Apply(probeHit, probe) == 1 && gauge.Current == probeHit.UltimateChargeOnHit,
+                "the first hit in the next stage immediately earns its full charge");
+            yield return new WaitForSeconds(0.15f);
+            Check(Time.timeAsDouble < naturalExpiry && gauge.Current > probeHit.UltimateChargeOnHit,
+                "passive charge also resumes before the original expiration");
+
+            PlayerActionValidationUtility.Set(gauge, "current", gauge.Max);
+            Check(combat.TryStartAction(PlayerActionSlot.Ultimate), "the stop probe casts Overclock again in the next stage");
+            yield return new WaitForSeconds(ultimate.WindupTime + 0.1f);
+            Check(gauge.Current == 0 && buffs.GetStatModifier(PlayerStatType.MoveSpeed) > 0f,
+                "a renewed Overclock is active when the run is stopped");
+            naturalExpiry = effectStartedAt + duration;
+            ultimate.OnExecuted -= RecordActivation;
+            game.StopGame();
+            yield return new WaitForSeconds(0.15f);
+            Check(game.Result == GameResult.Stopped && game.State == StageState.BeforeStage && gauge.Current == 0 &&
+                buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f, "stopping an active Overclock clears the effect and halts charge");
+            Check(game.TryStartStage() && game.CurrentStageIndex == 0 && gauge.Current == 0 &&
+                Time.timeAsDouble < naturalExpiry && DamageResolver.Apply(probeHit, probe) == 1 &&
+                gauge.Current == probeHit.UltimateChargeOnHit, "a fresh run can charge immediately after aborting an active Overclock");
+            PlayerActionValidationUtility.Set(gauge, "passiveChargePerSecond", 0);
+            Destroy(probe.gameObject);
+        }
+
+        private IEnumerator ValidateGaugeAttacks(PlayerCombat combat, PlayerAttackActionBase primary, HitscanAttack hitscan,
+            Combatant player, PlayerUltimateGauge gauge)
+        {
+            Vector3 origin = hitscan.Origin.position;
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.position = origin + (combat.GetAimPoint() - origin).normalized * 3f;
+            Physics.SyncTransforms();
+            Check(primary.TryStart(), "primary fire starts against solid geometry");
+            yield return new WaitForSeconds(primary.WindupTime + primary.RecoveryTime + 0.05f);
+            Check(Vector3.Distance(hitscan.LastShotEndPoint, wall.transform.position) < 1.5f && gauge.Current == 0,
+                "a shot stopped by a wall earns zero charge");
+            Destroy(wall);
+
+            var skill = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.Skill1);
+            var launcher = (ProjectileAttack)skill.Attack;
+            var data = Instantiate(launcher.Data);
+            PlayerActionValidationUtility.Set(launcher, "data", data);
+            int charge = data.UltimateChargeOnHit;
+            Check(charge > 0 && skill.TryStart(), "saved E starts a grenade with its own positive charge award");
+            yield return new WaitForSeconds(skill.WindupTime + 0.1f);
+            var grenade = (ProjectileGrenade)launcher.LastProjectile;
+            Check(grenade != null && grenade.IsActive && gauge.Current == 0, "projectile launch alone earns zero charge");
+            var blast = new Vector3(180f, 20f, 0f);
+            var body = grenade.GetComponent<Rigidbody>();
+            body.linearVelocity = Vector3.zero;
+            body.isKinematic = true;
+            body.position = blast;
+            grenade.transform.position = blast;
+            grenade.GetComponent<SphereCollider>().enabled = false;
+            Combatant first = CreateGaugeTarget(blast + Vector3.right);
+            first.gameObject.AddComponent<BoxCollider>();
+            Combatant second = CreateGaugeTarget(blast + Vector3.left);
+            Combatant immune = CreateGaugeTarget(blast + Vector3.forward);
+            immune.Mortal.IsInvincible = true;
+            Physics.SyncTransforms();
+            PlayerActionValidationUtility.Set(data, "ultimateChargeOnHit", charge + 100);
+            PlayerActionValidationUtility.Set(grenade, "maxLifeTime", 0.2f);
+            yield return new WaitForSeconds(skill.RecoveryTime + 0.3f);
+            Check(first.Mortal.HP == 40 && second.Mortal.HP == 40 && immune.Mortal.HP == 100 && gauge.Current == 2 * charge,
+                "the grenade awards its launch-time charge once per damaged enemy and skips immune targets");
+
+            var zeroDamage = new DamageContext(player, data, damageMultiplier: 0f);
+            immune.Mortal.IsInvincible = false;
+            Check(DamageResolver.Apply(zeroDamage, immune) == 0 && gauge.Current == 2 * charge,
+                "zero damage earns no charge even against a vulnerable enemy");
+            Destroy(first.gameObject);
+            Destroy(second.gameObject);
+            Destroy(immune.gameObject);
+        }
+
+        private static Combatant CreateGaugeTarget(Vector3 position)
+        {
+            var target = new GameObject("Ultimate charge target");
+            target.transform.position = position;
+            target.AddComponent<SphereCollider>();
+            return target.AddComponent<Combatant>();
+        }
+
+        private void ValidateGaugeCapacity(PlayerStat stat, PlayerUltimateGauge gauge)
+        {
+            var card = ScriptableObject.CreateInstance<StatAugmentation>();
+            var cardSettings = new SerializedObject(card);
+            var changes = cardSettings.FindProperty("changes");
+            changes.arraySize = 1;
+            var change = changes.GetArrayElementAtIndex(0);
+            change.FindPropertyRelative("stat").enumValueIndex = (int)PlayerStatType.MaxUltimateGauge;
+            var amount = change.FindPropertyRelative("amount");
+            int charge = gauge.Current;
+            const int reducedCapacity = 30;
+            int originalCapacity = gauge.Max;
+            amount.floatValue = reducedCapacity - originalCapacity;
+            cardSettings.ApplyModifiedPropertiesWithoutUndo();
+            card.Apply(stat.gameObject);
+            Check(charge > reducedCapacity && gauge.Max == reducedCapacity && gauge.Current == reducedCapacity && gauge.IsFull,
+                "a capacity card clamps saved charge to the lower integer maximum");
+            cardSettings.Update();
+            amount.floatValue = originalCapacity - reducedCapacity;
+            cardSettings.ApplyModifiedPropertiesWithoutUndo();
+            card.Apply(stat.gameObject);
+            Check(gauge.Max == originalCapacity && gauge.Current == reducedCapacity && !gauge.IsFull,
+                "a capacity increase preserves points without refilling or recovering excess charge");
+            Destroy(card);
         }
 
         private IEnumerator ValidateNamedReapplication(PlayerBuff buffs, PlayerMortal mortal, int maxHealth)

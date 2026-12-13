@@ -157,8 +157,10 @@ namespace ProjectU.Editor
             yield return probe.HoldInteract(probe.StartButton.HoldDuration);
             foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
             Check(game.CurrentStageIndex == 1 && game.State == StageState.OnStage, "death fixture is actually on the second stage");
-
+            var gauge = player.GetComponent<PlayerUltimateGauge>();
+            var buffs = player.GetComponent<PlayerBuff>();
             PlayerStat stats = player.GetComponent<PlayerStat>();
+            stats.MaxUltimateGauge = 4000;
             stats.MaxHealth = 250;
             stats.MaxMagazine = 12;
             stats.AttackMultiplier = 3f;
@@ -167,6 +169,10 @@ namespace ProjectU.Editor
             stamina.RecoveryRate = 0f;
             Check(stamina.TryConsume(75f), "fixture depletes stamina before restart");
             PlayerCombat combat = player.GetComponent<PlayerCombat>();
+            var ultimate = combat.GetAction(PlayerActionSlot.Ultimate);
+            PlayerActionValidationUtility.Set(gauge, "current", gauge.Max);
+            Check(combat.TryStartAction(PlayerActionSlot.Ultimate), "the death fixture casts the saved Overclock");
+            yield return new WaitForSeconds(ultimate.WindupTime + ultimate.RecoveryTime + 0.1f);
             Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "fixture fires real primary ammunition");
             for (int frame = 0; frame < 25; frame++) yield return null;
             Check(combat.CurrentAmmo < combat.MaxAmmo, "fixture has a depleted magazine");
@@ -179,6 +185,8 @@ namespace ProjectU.Editor
             ProjectilePool pool = FindFirstObjectByType<ProjectilePool>();
             ProjectileBase prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Grenade.prefab").GetComponent<ProjectileBase>();
             Check(pool.Spawn(prefab, player.gameObject, new Vector3(0f, 8f, 0f), Vector3.up) != null, "fixture has a live projectile before death");
+            Check(buffs.GetStatModifier(PlayerStatType.MoveSpeed) > 0f && gauge.Current == 0,
+                "the player is still under Overclock with charge blocked immediately before lethal damage");
             int deaths = 0;
             health.OnDead += attacker => deaths++;
             health.IsInvincible = false;
@@ -188,6 +196,8 @@ namespace ProjectU.Editor
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(deaths == 1 && health.isDead && health.HP == 0, "lethal damage publishes exactly one death");
             Check(game.Result == GameResult.Lost && Time.timeScale == 0f, "death suspends combat and records Lost");
+            Check(buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f && gauge.Current == 0,
+                "death ends the active Overclock and leaves charge stopped");
             Check(ui.IsDeathVisible && !ui.IsRewardVisible && ui.RestartButton.interactable, "death opens selectable restart UI and closes rewards");
             Check(EventSystem.current.currentSelectedGameObject == ui.RestartButton.gameObject, "restart button receives UI focus");
             Check(player.GetComponent<Combatant>().IsGameplayBlocked && Cursor.lockState == CursorLockMode.None, "death blocks gameplay but releases the UI cursor");
@@ -227,6 +237,10 @@ namespace ProjectU.Editor
             probe.PlaceNearStarter();
             yield return probe.HoldInteract(probe.StartButton.HoldDuration);
             Check(game.State == StageState.OnStage && game.StageRunner.RemainingEnemyCount == 4, "fresh central hold starts the first wave after restart");
+            var restartedGauge = player.GetComponent<PlayerUltimateGauge>();
+            int chargeAtStart = restartedGauge.Current;
+            yield return new WaitForSeconds(0.25f);
+            Check(restartedGauge.Current > chargeAtStart, "passive charge works in the first battle after dying with Overclock active");
             while (game.State == StageState.OnStage)
             {
                 KillEnemies();
@@ -235,6 +249,7 @@ namespace ProjectU.Editor
             Check(ui.IsRewardVisible && game.IsChoosingReward, "restarted run can clear and request rewards normally");
             invalidatedReward = game.PendingRewardId;
             invalidatedCard = game.RewardChoices[0];
+            PlayerActionValidationUtility.Set(restartedGauge, "current", 2800);
             health.Dead();
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(ui.IsDeathVisible && !ui.IsRewardVisible && !game.IsChoosingReward && !game.TrySelectReward(invalidatedReward, invalidatedCard),
@@ -260,6 +275,8 @@ namespace ProjectU.Editor
             Check(game.State == StageState.BeforeStage && game.Result == GameResult.None && game.CurrentStageIndex == 0 && !game.IsRestarting,
                 "new run returns to first-stage BeforeStage with no result or pending restart");
             Check(!health.isDead && health.HP == player.GetComponent<PlayerStat>().MaxHealth, "new player starts alive at saved maximum HP");
+            var gauge = player.GetComponent<PlayerUltimateGauge>();
+            Check(gauge.Current == 0 && gauge.Max == 3000, "scene reload restores the empty ultimate gauge and base capacity");
             Check(health.IsInvincible, "scene restart initializes first-stage protection through the stage subscription");
             Check(player.GetComponent<PlayerCombat>().CurrentAmmo == player.GetComponent<PlayerCombat>().MaxAmmo &&
                 Mathf.Approximately(player.GetComponent<PlayerStamina>().Current, startingStamina), "new run restores starting magazine and stamina");

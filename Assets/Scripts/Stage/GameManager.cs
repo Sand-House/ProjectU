@@ -234,7 +234,8 @@ namespace ProjectU
                 if (!retrySpawn && Result == GameResult.Stopped)
                 {
                     CurrentStageIndex = 0;
-                    player.GetComponent<PlayerAugmentation>()?.ResetForNewRun();
+                    if (player.TryGetComponent(out PlayerAugmentation augmentation)) augmentation.ResetForNewRun();
+                    else player.GetComponent<PlayerStat>()?.ResetForNewRun();
                     SetResult(GameResult.None);
                     if (revision != sessionRevision || !isActiveAndEnabled) return false;
                 }

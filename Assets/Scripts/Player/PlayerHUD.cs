@@ -18,6 +18,8 @@ namespace ProjectU
         [SerializeField] private Text ammoNumber;
         [SerializeField] private Text prompt;
         [SerializeField] private Image healthFill;
+        [SerializeField] private Text ultimateNumber;
+        [SerializeField] private Image ultimateFill;
         [Header("Health State Colors")]
         [SerializeField] private Color healthColor = new Color(0.94f, 0.97f, 1f);
         [SerializeField] private Color lowHealthColor = new Color(1f, 0.28f, 0.24f);
@@ -39,6 +41,7 @@ namespace ProjectU
         private Mortal health;
         private PlayerStat stat;
         private PlayerCombat combat;
+        private PlayerUltimateGauge ultimateGauge;
         private PlayerInteraction interaction;
         private bool viewReady;
         private int displayedHealth = -1;
@@ -46,6 +49,8 @@ namespace ProjectU
         private int displayedAmmo = -1;
         private int displayedMaxAmmo = -1;
         private string displayedAmmoFormat;
+        private int displayedUltimatePercent = -1;
+        private bool displayedUltimateReady;
         private Rect displayedSafeArea;
         private Vector2Int displayedScreenSize;
 
@@ -56,6 +61,7 @@ namespace ProjectU
             health = GetComponent<Mortal>();
             stat = GetComponent<PlayerStat>();
             combat = GetComponent<PlayerCombat>();
+            ultimateGauge = GetComponent<PlayerUltimateGauge>();
             interaction = GetComponent<PlayerInteraction>();
             viewReady = canvas != null && safeArea != null && healthWidget != null && ammoWidget != null &&
                 crosshair != null && healthNumber != null && ammoNumber != null && prompt != null && healthFill != null;
@@ -107,8 +113,28 @@ namespace ProjectU
                     ammoNumber.text = string.Format(ammoFormat, current, maximum);
                 }
             }
+            RefreshUltimate();
             crosshair.SetActive(hasHealth && !health.isDead && combat != null && combat.isActiveAndEnabled && !hasInteractionPrompt &&
                 (game == null || (game.isActiveAndEnabled && game.IsGameplayEnabled)));
+        }
+
+        private void RefreshUltimate()
+        {
+            if (ultimateGauge == null || ultimateNumber == null || ultimateFill == null) return;
+
+            int current = ultimateGauge.Current;
+            int maximum = ultimateGauge.Max;
+            float ratio = (float)current / maximum;
+            RectTransform fill = ultimateFill.rectTransform;
+            if (fill.anchorMax.x != ratio) fill.anchorMax = new Vector2(ratio, 1f);
+            int percent = (int)(100L * current / maximum);
+            bool ready = ultimateGauge.CanUse;
+            if (percent == displayedUltimatePercent && ready == displayedUltimateReady) return;
+
+            displayedUltimatePercent = percent;
+            displayedUltimateReady = ready;
+            ultimateNumber.text = ready ? $"[Q] {percent}%" : $"{percent}%";
+            ultimateNumber.color = ultimateFill.color = ready ? new Color(1f, 0.81f, 0.37f) : healthColor;
         }
 
         private void RefreshPrompt(bool hasInteractionPrompt)

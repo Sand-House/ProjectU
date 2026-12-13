@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: SoldierRifleAttack
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.HitscanAttackData
   damage: 20
+  ultimateChargeOnHit: 10
   canCritical: 1
   criticalMultiplier: 2
   targetRule: 0

@@ -11,6 +11,7 @@ namespace ProjectU
         public Faction SourceFaction { get; }
         public AttackTargetRule TargetRule { get; }
         public float Damage { get; }
+        public int UltimateChargeOnHit { get; }
         public bool CanCritical { get; }
         public float CriticalMultiplier { get; }
         public int HitMask { get; }
@@ -26,6 +27,7 @@ namespace ProjectU
             double additiveDamage = float.IsNaN(flatDamage) || float.IsInfinity(flatDamage) ? 0d : flatDamage;
             double damage = data != null ? (double)data.Damage * AttackDataBase.FiniteAtLeast(damageMultiplier, 0f) + additiveDamage : 0d;
             Damage = (float)System.Math.Clamp(damage, 0d, int.MaxValue);
+            UltimateChargeOnHit = data != null ? data.UltimateChargeOnHit : 0;
             CanCritical = data != null && data.CanCritical;
             float criticalOverride = AttackDataBase.FiniteAtLeast(criticalMultiplierOverride, 0f);
             CriticalMultiplier = data == null ? 1f : criticalOverride >= 1f ? criticalOverride : data.CriticalMultiplier;

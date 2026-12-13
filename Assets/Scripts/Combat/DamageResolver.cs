@@ -17,7 +17,13 @@ namespace ProjectU
         public static int Apply(in DamageContext context, Combatant target, bool critical = false)
         {
             if (!context.CanHit(target)) return 0;
-            return target.Mortal.TakeDamage(CalculateDamage(context, critical), context.Attacker);
+            bool earnsCharge = context.UltimateChargeOnHit > 0 &&
+                context.SourceFaction == Faction.Player && target.Faction == Faction.Enemy;
+            int appliedDamage = target.Mortal.TakeDamage(CalculateDamage(context, critical), context.Attacker);
+            if (appliedDamage > 0 && earnsCharge && context.Source != null &&
+                context.Source.TryGetComponent(out PlayerUltimateGauge gauge))
+                gauge.ChargeFromHit(context.UltimateChargeOnHit);
+            return appliedDamage;
         }
 
         // Area attacks select one hit per Combatant; any qualifying critical hitbox wins.

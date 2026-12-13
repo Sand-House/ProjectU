@@ -9,7 +9,7 @@ namespace ProjectU
     {
         MoveSpeed = 0, AttackMultiplier = 1, MaxHealth = 2, MaxStamina = 3, AttackSpeed = 4,
         MaxMagazine = 5, ReloadDuration = 6, ReloadSpeedMultiplier = 7, DashDistance = 8,
-        PrimaryFireSpreadOffset = 9
+        PrimaryFireSpreadOffset = 9, MaxUltimateGauge = 10
     }
 
     [DefaultExecutionOrder(-150), DisallowMultipleComponent]
@@ -49,6 +49,8 @@ namespace ProjectU
         private float dashDistance = 5f;
         [SerializeField, Tooltip("Degrees added to the primary fire spread angle before ADS scaling.")]
         private float primaryFireSpreadOffset;
+        [SerializeField, Min(1), Tooltip("Base number of charge points required to use an ultimate.")]
+        private int maxUltimateGauge = 3000;
         [SerializeField, Tooltip("Minimum stat values enforced when a card decreases a stat.")]
         private AugmentationLimit[] augmentationMinimums =
         {
@@ -127,6 +129,17 @@ namespace ProjectU
             get => Values.PrimaryFireSpreadOffset;
             set => Runtime.PrimaryFireSpreadOffset = LimitFloat(PlayerStatType.PrimaryFireSpreadOffset, value);
         }
+        public int MaxUltimateGauge
+        {
+            get => Values.MaxUltimateGauge;
+            set
+            {
+                int maximum = LimitInteger(value);
+                if (MaxUltimateGauge == maximum) return;
+                Runtime.MaxUltimateGauge = maximum;
+                if (TryGetComponent(out PlayerUltimateGauge gauge)) gauge.ClampToMaximum(maximum);
+            }
+        }
 
         public bool TryGetAugmentationMinimum(PlayerStatType stat, out double minimum) =>
             TryGetLimit(augmentationMinimums, stat, out minimum);
@@ -166,6 +179,7 @@ namespace ProjectU
                 PlayerStatType.ReloadSpeedMultiplier => values.ReloadSpeedMultiplier,
                 PlayerStatType.DashDistance => values.DashDistance,
                 PlayerStatType.PrimaryFireSpreadOffset => values.PrimaryFireSpreadOffset,
+                PlayerStatType.MaxUltimateGauge => values.MaxUltimateGauge,
                 _ => double.NaN
             };
         }
@@ -231,10 +245,12 @@ namespace ProjectU
                 case PlayerStatType.ReloadSpeedMultiplier: values.ReloadSpeedMultiplier = (float)value; break;
                 case PlayerStatType.DashDistance: values.DashDistance = (float)value; break;
                 case PlayerStatType.PrimaryFireSpreadOffset: values.PrimaryFireSpreadOffset = (float)value; break;
+                case PlayerStatType.MaxUltimateGauge: MaxUltimateGauge = (int)value; break;
             }
         }
 
-        private static bool IsInteger(PlayerStatType stat) => stat is PlayerStatType.MaxHealth or PlayerStatType.MaxMagazine;
+        private static bool IsInteger(PlayerStatType stat) =>
+            stat is PlayerStatType.MaxHealth or PlayerStatType.MaxMagazine or PlayerStatType.MaxUltimateGauge;
 
         internal static int CompareValues(PlayerStatType stat, double value, double threshold)
         {
@@ -272,6 +288,7 @@ namespace ProjectU
 
         internal void ResetForNewRun()
         {
+            if (TryGetComponent(out PlayerUltimateGauge gauge)) gauge.ClearCharge();
             current = new StatValues(this);
             ClampHealthToMaximum();
         }
@@ -295,6 +312,7 @@ namespace ProjectU
             reloadSpeedMultiplier = settings.ReloadSpeedMultiplier;
             dashDistance = settings.DashDistance;
             primaryFireSpreadOffset = settings.PrimaryFireSpreadOffset;
+            maxUltimateGauge = settings.MaxUltimateGauge;
         }
 
         private sealed class StatValues
@@ -309,6 +327,7 @@ namespace ProjectU
             public float ReloadSpeedMultiplier;
             public float DashDistance;
             public float PrimaryFireSpreadOffset;
+            public int MaxUltimateGauge;
 
             public StatValues(PlayerStat settings)
             {
@@ -322,6 +341,7 @@ namespace ProjectU
                 ReloadSpeedMultiplier = LimitFloat(PlayerStatType.ReloadSpeedMultiplier, settings.reloadSpeedMultiplier);
                 DashDistance = LimitFloat(PlayerStatType.DashDistance, settings.dashDistance);
                 PrimaryFireSpreadOffset = LimitFloat(PlayerStatType.PrimaryFireSpreadOffset, settings.primaryFireSpreadOffset);
+                MaxUltimateGauge = LimitInteger(settings.maxUltimateGauge);
             }
         }
     }

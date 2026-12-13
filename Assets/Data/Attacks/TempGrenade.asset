@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TempGrenade
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileAttackData
   damage: 100
+  ultimateChargeOnHit: 240
   canCritical: 0
   criticalMultiplier: 2
   targetRule: 0
