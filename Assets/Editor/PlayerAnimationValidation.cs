@@ -43,6 +43,10 @@ namespace ProjectU.Editor
                 AnimationClip toss = controller.animationClips.Single(clip => clip.name == "Toss Grenade");
                 Check(toss.humanMotion && !toss.isLooping && toss.events.Length == 0,
                     "Grenade clip is a one-shot Humanoid animation without launch events.");
+                AnimatorState tossState = controller.layers[1].stateMachine.states
+                    .Single(child => child.state.name == toss.name).state;
+                Check(tossState.motion == toss && tossState.mirror && !tossState.mirrorParameterActive,
+                    "The upper-body toss mirrors the throw to the left hand.");
                 foreach (Transform transform in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
                     Check(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject) == 0,
                         "Missing script: " + transform.name);
@@ -394,6 +398,12 @@ namespace ProjectU.Editor
             report.firing |= upperState == "Firing Rifle";
             report.reload |= upperState == "Reloading";
             report.grenadeAnimation |= upperState == "Toss Grenade";
+            if (animationController.IsThrowingGrenade)
+            {
+                Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+                Check(Vector3.Distance(rightHand.position, weapon.position) < 0.001f,
+                    "The rifle follows the right hand throughout the grenade animation.");
+            }
             if (phase == 27 && elapsed > 0.15f && pauseFrames == 0)
             {
                 Check(report.grenades == 1 && animationController.IsThrowingGrenade && !animationController.IsReloading,
