@@ -68,6 +68,10 @@ namespace ProjectU
             if (IsFull) passiveRemainder = 0d;
         }
 
+#if UNITY_EDITOR
+        internal void DebugFill() => AddCharge(Max - current);
+#endif
+
         internal void ClampToMaximum(int maximum)
         {
             current = Math.Min(current, maximum);

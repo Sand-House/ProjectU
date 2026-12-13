@@ -681,6 +681,8 @@ namespace ProjectU.Editor
             inputSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             inputSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             debugKeyboard = InputSystem.AddDevice<Keyboard>();
+            Check(PlayerSettings.runInBackground && Application.runInBackground,
+                "the saved player settings enable simulation in the background");
             Check(game.GetComponents<MonoBehaviour>().Any(component => component.GetType().Name == "GameDebugPanel" &&
                 component.isActiveAndEnabled), "the game installs an active editor panel controller");
             Check(GameObject.Find("Game Debug Canvas") == null, "debug canvas starts closed");
@@ -697,8 +699,16 @@ namespace ProjectU.Editor
 
             var stage = canvas.transform.Find("Debug Panel/Advance Stage").GetComponent<Button>();
             var godMode = canvas.GetComponentInChildren<Toggle>();
+            var fillUltimate = canvas.transform.Find("Debug Panel/Fill Ultimate Gauge").GetComponent<Button>();
             var cards = canvas.GetComponentInChildren<Dropdown>();
             var apply = canvas.transform.Find("Debug Panel/Apply Augmentation").GetComponent<Button>();
+            var gauge = player.GetComponent<PlayerUltimateGauge>();
+            var ultimateNumber = player.GetComponent<PlayerHUD>().Canvas.GetComponentsInChildren<Text>()
+                .Single(text => text.name == "Ultimate Percentage");
+            Check(fillUltimate.interactable && gauge.Current == 0, "the debug control is available before combat");
+            ClickDebugControl(fillUltimate);
+            yield return null;
+            Check(gauge.IsFull && ultimateNumber.text == "100%", "the debug control fills the gauge without enabling Q before combat");
             Check(cards.options.Any(option => option.text == "common_move_speed") &&
                 cards.options.Any(option => option.text == "rare_primary_fire_damage"),
                 "card IDs include common and character catalog entries");
@@ -729,6 +739,12 @@ namespace ProjectU.Editor
             ClickDebugControl(stage);
             Check(game.State == StageState.OnStage && game.CurrentStageIndex == 0 && runner.RemainingEnemyCount > 0,
                 "advance in BeforeStage starts the prepared stage and spawns its first wave");
+            stats.MaxUltimateGauge += 500;
+            Check(gauge.Current < gauge.Max, "increasing capacity leaves the gauge partially charged");
+            ClickDebugControl(fillUltimate);
+            yield return null;
+            Check(gauge.Current == stats.MaxUltimateGauge && ultimateNumber.text == "[Q] 100%",
+                "the debug control uses the current capacity and makes Q ready in combat");
             health.TakeDamage(1, null);
             Check(health.HP == protectedHp && godMode.isOn, "debug invincibility protects against actual combat damage");
 

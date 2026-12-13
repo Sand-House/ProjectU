@@ -8,6 +8,8 @@
 2. 패키지 임포트가 끝나면 [SampleScene.unity](Assets/Scenes/SampleScene.unity)를 열고 Play를 누른다.
 3. 중앙 장치 반경 3m 안에서 G를 1초간 누르면 전투를 시작한다. 웨이브를 마치고 보상 카드를 고른 뒤 중앙 장치로 다음 스테이지를 시작한다. 사망 UI의 재시작 버튼은 씬을 다시 불러온다.
 
+다른 창으로 전환해도 Play 모드와 Windows 빌드에서 게임이 계속 진행된다. 게임 창이 포커스를 잃으면 플레이어 조작 입력을 해제한다.
+
 주요 기술은 C#, URP 17.3.0, Input System 1.20.0, AI Navigation 2.0.14, UGUI 2.0.0, Ayellowpaper Serialized Dictionary다. [패키지 목록](Packages/manifest.json)
 
 ## 조작
@@ -21,7 +23,7 @@
 | E / F / Q | 전술 수류탄 / 긴급 처치 / 오버클럭 |
 | G | 중앙 시작 장치 상호작용. 정산 중 보상 재열기, 허용 상태에서 스폰 재시도 |
 | Esc / 커서 해제 후 좌클릭 | 커서 해제 / 조작 재개 |
-| F8 | 에디터 Play 모드 디버그 패널 |
+| F8 | 에디터 Play 모드 디버그 패널. `궁극기 게이지 100%` 버튼으로 즉시 충전 |
 
 ## 구현 범위
 

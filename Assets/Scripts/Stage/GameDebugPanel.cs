@@ -19,22 +19,28 @@ namespace ProjectU
         private GameManager game;
         private PlayerMortal player;
         private PlayerAugmentation augmentation;
+        private PlayerUltimateGauge ultimateGauge;
         private GameObject canvas;
         private GameObject previousSelection;
         private Font font;
         private Button stageButton;
         private Text stageLabel;
         private Toggle invincibility;
+        private Button fillUltimateButton;
         private Dropdown cardDropdown;
         private Button applyButton;
         private Text feedback;
         private AugmentationBase[] cards = Array.Empty<AugmentationBase>();
+
+        private bool HasActivePlayer => player != null && player.isActiveAndEnabled && player.IsAlive;
+        private bool CanFillUltimate => HasActivePlayer && ultimateGauge != null && ultimateGauge.isActiveAndEnabled;
 
         internal void Initialize(GameManager manager, PlayerMortal target)
         {
             game = manager;
             player = target;
             augmentation = player != null ? player.GetComponent<PlayerAugmentation>() : null;
+            ultimateGauge = player != null ? player.GetComponent<PlayerUltimateGauge>() : null;
         }
 
         private void Update()
@@ -87,8 +93,9 @@ namespace ProjectU
         {
             stageButton.interactable = game.CanDebugAdvanceStage;
             stageLabel.text = game.State == StageState.BeforeStage ? "다음 스테이지 시작" : "현재 스테이지 클리어";
-            invincibility.interactable = player != null && player.isActiveAndEnabled && player.IsAlive;
+            invincibility.interactable = HasActivePlayer;
             invincibility.SetIsOnWithoutNotify(player != null && player.DebugInvincibility);
+            fillUltimateButton.interactable = CanFillUltimate;
             cardDropdown.interactable = invincibility.interactable && cards.Length > 0;
             applyButton.interactable = cardDropdown.interactable;
         }
@@ -104,6 +111,13 @@ namespace ProjectU
         private void SetInvincibility(bool enabled)
         {
             if (player != null && player.IsAlive) player.DebugInvincibility = enabled;
+        }
+
+        private void FillUltimate()
+        {
+            if (!CanFillUltimate) return;
+            ultimateGauge.DebugFill();
+            feedback.text = "궁극기 게이지를 100% 채웠습니다.";
         }
 
         private void ApplyCard()
@@ -152,7 +166,7 @@ namespace ProjectU
 
             GameObject godMode = DefaultControls.CreateToggle(sprites);
             godMode.name = "Invincibility";
-            Place(godMode, panel.transform, topLeft, new Vector2(16, -95), new Vector2(190, 20));
+            Place(godMode, panel.transform, topLeft, new Vector2(16, -95), new Vector2(132, 20));
             invincibility = godMode.GetComponent<Toggle>();
             Text toggleLabel = godMode.GetComponentInChildren<Text>();
             toggleLabel.text = "무적";
@@ -162,6 +176,10 @@ namespace ProjectU
             toggleLabel.alignment = TextAnchor.MiddleLeft;
             toggleLabel.verticalOverflow = VerticalWrapMode.Overflow;
             invincibility.onValueChanged.AddListener(SetInvincibility);
+
+            fillUltimateButton = AddButton("Fill Ultimate Gauge", new Vector2(156, -89), new Vector2(192, 32),
+                FillUltimate, out Text fillUltimateLabel);
+            fillUltimateLabel.text = "궁극기 게이지 100%";
 
             AddLabel(panel.transform, "강화 카드 ID", 16, -124, 332, 20, 14);
             GameObject choices = DefaultControls.CreateDropdown(sprites);
