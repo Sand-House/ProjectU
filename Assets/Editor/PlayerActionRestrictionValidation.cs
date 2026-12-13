@@ -113,10 +113,10 @@ namespace ProjectU.Editor
             skill.OnFailed += () => failures++;
             yield return new WaitForSeconds(0.15f);
 
-            Check(skill.RequiresGrounded && skill.CanMove && skill.WindupTime == 0.55f && skill.RecoveryTime == 0.85f,
-                "saved Skill2 is ground-only and movable with 0.55/0.85 second delays");
-            Check(!ultimate.RequiresGrounded && !ultimate.CanMove && ultimate.WindupTime == 0.42f && ultimate.RecoveryTime == 0.48f,
-                "saved Ultimate locks movement and supports airborne use with 0.42/0.48 second delays");
+            Check(skill.RequiresGrounded && skill.CanMove && skill.WindupTime == 0.48f && skill.RecoveryTime == 0.62f,
+                "saved Skill2 is ground-only and movable with 0.48/0.62 second delays");
+            Check(!ultimate.RequiresGrounded && !ultimate.CanMove && ultimate.WindupTime == 0.3f && ultimate.RecoveryTime == 0.4f,
+                "saved Ultimate locks movement and supports airborne use with 0.30/0.40 second delays");
             Check(skill.Cooldown == 15f && ultimate.Cooldown == 0f, "First Aid has a 15-second cooldown and Overclock has none");
             Check(!skill.CanBuffer && !ultimate.CanBuffer, "buff skills cannot be started or buffered before combat");
             Check(gauge.Max == 3000 && gauge.Current == 0 && ultimateNumber.text == "0%",

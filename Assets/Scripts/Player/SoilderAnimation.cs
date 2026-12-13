@@ -17,20 +17,18 @@ namespace ProjectU
         private static readonly int overclockState = Animator.StringToHash("Upper Body.Overclock");
         private static readonly int overclockProgress = Animator.StringToHash("OverclockProgress");
 
-        private const float FirstAidClipDuration = 1.4f;
+        private const float FirstAidClipDuration = 1.1f;
         // The needle meets the arm at this key in the First Aid clip.
-        private const float InjectionProgress = 0.55f / FirstAidClipDuration;
-        private const float SyringeDrawProgress = 0.17f / FirstAidClipDuration;
-        private const float SyringeStowProgress = 1.15f / FirstAidClipDuration;
-        // The left fingers press the earpiece at 0.42 seconds in the 0.9-second clip.
-        private const float CommsPressProgress = 0.42f / 0.9f;
+        private const float InjectionProgress = 0.48f / FirstAidClipDuration;
+        private const float SyringeDrawProgress = 0.12f / FirstAidClipDuration;
+        private const float SyringeStowProgress = 0.89f / FirstAidClipDuration;
+        // The fingers meet the left side of the head at this key in the Overclock clip.
+        private const float EarPressProgress = 0.30f / 0.70f;
 
         [SerializeField] private GameObject firstAidSyringe;
-        [SerializeField] private GameObject overclockIndicator;
 
         private PlayerStat stat;
         private PlayerMortal mortal;
-        private PlayerBuff buffs;
         private bool reloadVisualActive;
         private bool hasFirstAidState;
         private bool hasOverclockState;
@@ -47,7 +45,6 @@ namespace ProjectU
         {
             stat = GetComponent<PlayerStat>();
             mortal = GetComponent<PlayerMortal>();
-            buffs = GetComponent<PlayerBuff>();
             if (stat != null && AnimatorComponent.isHuman && AnimatorComponent.layerCount > UpperBodyLayer)
             {
                 hasFirstAidState = AnimatorComponent.HasState(UpperBodyLayer, firstAidState);
@@ -62,7 +59,6 @@ namespace ProjectU
         {
             Combat.OnReloadStarted += OnReloadStarted;
             Combat.OnReloadCompleted += OnReloadCompleted;
-            Combat.ActionExecuted += OnActionExecuted;
             if (Combat.IsReloading) OnReloadStarted();
             Motor.OnDashExecuted += OnDashExecuted;
             // Catch up if this visual component was disabled when the dash began.
@@ -74,12 +70,10 @@ namespace ProjectU
         {
             Combat.OnReloadStarted -= OnReloadStarted;
             Combat.OnReloadCompleted -= OnReloadCompleted;
-            Combat.ActionExecuted -= OnActionExecuted;
             Motor.OnDashExecuted -= OnDashExecuted;
             if (mortal != null) mortal.OnDead -= OnDeath;
             reloadVisualActive = false;
             if (activeCastState != 0) ReturnToRifleAim();
-            SetVisualActive(overclockIndicator, false);
         }
 
         protected override void UpdateCharacterAnimation()
@@ -88,7 +82,6 @@ namespace ProjectU
             // Cancellation has no completion event and must never refill the magazine.
             if (reloadVisualActive && !IsReloading) ReturnToRifleAim();
             UpdateCastVisual();
-            UpdateOverclockIndicator();
         }
 
         private void UpdateCastVisual()
@@ -96,13 +89,13 @@ namespace ProjectU
             if (hasFirstAidState && TryUpdateCast<SoilderSkill2Action>(PlayerActionSlot.Skill2,
                 firstAidState, firstAidProgress, InjectionProgress, out float progress))
             {
-                SetVisualActive(firstAidSyringe, progress >= SyringeDrawProgress && progress < SyringeStowProgress);
+                SetSyringeVisible(progress >= SyringeDrawProgress && progress < SyringeStowProgress);
                 return;
             }
 
-            SetVisualActive(firstAidSyringe, false);
+            SetSyringeVisible(false);
             if (hasOverclockState && TryUpdateCast<SoilderUltimateAction>(PlayerActionSlot.Ultimate,
-                overclockState, overclockProgress, CommsPressProgress, out _)) return;
+                overclockState, overclockProgress, EarPressProgress, out _)) return;
             if (activeCastState != 0) ReturnToRifleAim();
         }
 
@@ -129,20 +122,9 @@ namespace ProjectU
             return true;
         }
 
-        private void OnActionExecuted(PlayerActionSlot slot)
+        private void SetSyringeVisible(bool visible)
         {
-            if (slot == PlayerActionSlot.Ultimate) UpdateOverclockIndicator();
-        }
-
-        private void UpdateOverclockIndicator()
-        {
-            if (overclockIndicator != null)
-                SetVisualActive(overclockIndicator, buffs != null && buffs.IsActive(PlayerBuffId.Overclock));
-        }
-
-        private static void SetVisualActive(GameObject visual, bool visible)
-        {
-            if (visual != null && visual.activeSelf != visible) visual.SetActive(visible);
+            if (firstAidSyringe != null && firstAidSyringe.activeSelf != visible) firstAidSyringe.SetActive(visible);
         }
 
         protected override void HandleAttackExecuted(PlayerActionSlot slot)
@@ -163,11 +145,7 @@ namespace ProjectU
             AnimatorComponent.SetTrigger(Fire);
         }
 
-        protected override void ResetCharacterAnimation()
-        {
-            ReturnToRifleAim();
-            SetVisualActive(overclockIndicator, false);
-        }
+        protected override void ResetCharacterAnimation() => ReturnToRifleAim();
 
         private void OnReloadStarted()
         {
@@ -185,7 +163,6 @@ namespace ProjectU
         private void OnDeath(GameObject attacker)
         {
             if (activeCastState != 0) ReturnToRifleAim();
-            SetVisualActive(overclockIndicator, false);
         }
 
         private void ReturnToRifleAim()
@@ -201,7 +178,7 @@ namespace ProjectU
         private void ClearCastVisual()
         {
             activeCastState = 0;
-            SetVisualActive(firstAidSyringe, false);
+            SetSyringeVisible(false);
         }
     }
 }

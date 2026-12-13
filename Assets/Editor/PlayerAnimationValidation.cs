@@ -131,7 +131,7 @@ namespace ProjectU.Editor
             public float firstAidWindup;
             public float firstAidRecovery;
             public int overclockExecutions;
-            public float overclockPressDistance;
+            public Vector3 overclockPressPoint;
             public float overclockWindup;
             public float overclockRecovery;
             public bool overclockCancelled;
@@ -182,9 +182,10 @@ namespace ProjectU.Editor
         private int firstAidExecutionFrame;
         private PlayerActionBase overclock;
         private PlayerUltimateGauge gauge;
-        private GameObject overclockIndicator;
-        private Transform commsTarget;
+        private PlayerStat stat;
+        private Transform head;
         private Transform indexTip;
+        private float attackSpeedBeforeOverclock;
         private double overclockAcceptedAt, overclockExecutedAt, overclockCompletedAt;
         private int overclockExecutionFrame;
         private bool overclockCancelRequested;
@@ -213,14 +214,11 @@ namespace ProjectU.Editor
                 Check(needleTip != null, "The prop defines its needle tip.");
                 overclock = launcher.GetAction(PlayerActionSlot.Ultimate);
                 gauge = input.GetComponent<PlayerUltimateGauge>();
-                overclockIndicator = (GameObject)animationSettings.FindProperty("overclockIndicator").objectReferenceValue;
-                Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
-                Check(overclock is SoilderUltimateAction && gauge != null && overclockIndicator != null &&
-                    !overclockIndicator.activeSelf && overclockIndicator.transform.parent.parent == head,
-                    "The saved Q action has a head-mounted earpiece with an inactive indicator.");
-                commsTarget = overclockIndicator.transform.parent.Find("Press Target");
+                stat = input.GetComponent<PlayerStat>();
+                head = animator.GetBoneTransform(HumanBodyBones.Head);
+                Check(overclock is SoilderUltimateAction && gauge != null && stat != null && head != null &&
+                    head.Find("Overclock Earpiece") == null, "The saved Q cast uses the character rig for the ear gesture.");
                 indexTip = animator.GetBoneTransform(HumanBodyBones.LeftIndexDistal).GetChild(0);
-                Check(commsTarget != null, "The earpiece defines the finger contact point.");
                 leftGrip = input.transform.Find("Soldier Visual/Prototype Rifle/Left Grip");
                 weapon = leftGrip.parent;
                 Check(animationController != null && aim != null && animationController.enabled && aim.enabled && aim.Muzzle != null,
@@ -480,6 +478,7 @@ namespace ProjectU.Editor
                 {
                     if (!shotRequested)
                     {
+                        attackSpeedBeforeOverclock = stat.GetEffectiveValue(PlayerStatType.AttackSpeed);
                         SetPrivate(gauge, "current", gauge.Max);
                         Check(overclock.CanStart, "A full gauge allows Q in the saved combat stage.");
                         SetInput("Ultimate", Pressed());
@@ -736,18 +735,19 @@ namespace ProjectU.Editor
         private void CheckOverclock(string upperState)
         {
             Check(Time.time - phaseStarted < 2f, $"Overclock phase {phase} timed out.");
+            float attackSpeed = stat.GetEffectiveValue(PlayerStatType.AttackSpeed);
             if (phase == 31 && overclockCancelRequested)
             {
-                Check(gauge.IsFull && !overclockIndicator.activeSelf && motor.CanMove &&
+                Check(gauge.IsFull && Mathf.Approximately(attackSpeed, attackSpeedBeforeOverclock) && motor.CanMove &&
                     animationController.CanApplyAimPose && report.overclockExecutions == 0,
-                    "Cancelling the reach restores aim and movement without consuming the gauge or lighting the indicator.");
+                    "Cancelling the reach restores aim and movement without consuming the gauge or granting the buff.");
                 report.overclockCancelled = true;
                 NextPhase();
                 return;
             }
             if (phase == 33)
             {
-                Check(!overclockIndicator.activeSelf, "Stopping the run turns off the Overclock indicator.");
+                Check(Mathf.Approximately(attackSpeed, attackSpeedBeforeOverclock), "Stopping the run clears the Overclock buff.");
                 Complete();
                 return;
             }
@@ -764,24 +764,25 @@ namespace ProjectU.Editor
             {
                 float contact = overclock.WindupTime / (overclock.WindupTime + overclock.RecoveryTime);
                 report.overclockWindup = (float)(overclockExecutedAt - overclockAcceptedAt);
-                report.overclockPressDistance = Vector3.Distance(indexTip.position, commsTarget.position);
+                Vector3 press = report.overclockPressPoint = head.InverseTransformPoint(indexTip.position);
+                // The authored tap meets X Bot's left ear in head-local space.
+                Vector3 ear = new Vector3(-.0875f, .089f, -.015f);
                 if (observer != null) Capture("overclock-press");
                 Check(upperState == "Overclock" && overclock.Phase == ActionPhase.Recovery &&
                     Mathf.Approximately(animator.GetFloat("OverclockProgress"), contact) &&
                     report.overclockWindup >= overclock.WindupTime - .001f &&
                     report.overclockWindup <= overclock.WindupTime + Time.deltaTime + .001f &&
-                    report.overclockPressDistance < .022f &&
-                    gauge.Current == 0 && overclockIndicator.activeSelf,
-                    $"The left index finger hits the earpiece when Overclock fires (offset {report.overclockPressDistance:F3} m).");
+                    Vector3.Distance(press, ear) < .012f && gauge.Current == 0 && attackSpeed > attackSpeedBeforeOverclock,
+                    $"The left index finger reaches the left ear when Overclock fires (head space {press:F3}).");
             }
             if (report.overclockExecutions == 1 && overclock.Phase == ActionPhase.Ready && upperState == "Rifle Aim")
             {
                 report.overclockRecovery = (float)(overclockCompletedAt - overclockExecutedAt);
-                Check(animationController.CanApplyAimPose && motor.CanMove && overclockIndicator.activeSelf &&
+                Check(animationController.CanApplyAimPose && motor.CanMove && attackSpeed > attackSpeedBeforeOverclock &&
                     Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.LeftHand).position, leftGrip.position) < .03f &&
                     report.overclockRecovery >= overclock.RecoveryTime - .001f &&
                     report.overclockRecovery <= overclock.RecoveryTime + Time.deltaTime + .001f,
-                    "Overclock recovery restores the rifle grip while the indicator follows the active buff.");
+                    "Overclock recovery restores the rifle grip while the buff remains active.");
                 report.overclockReturnedToAim = true;
                 FindFirstObjectByType<GameManager>().StopGame();
                 NextPhase();
