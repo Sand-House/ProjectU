@@ -113,8 +113,8 @@ namespace ProjectU.Editor
             skill.OnFailed += () => failures++;
             yield return new WaitForSeconds(0.15f);
 
-            Check(skill.RequiresGrounded && skill.CanMove && skill.WindupTime == 0.25f && skill.RecoveryTime == 0.5f,
-                "saved Skill2 is ground-only and movable with 0.25/0.5 second delays");
+            Check(skill.RequiresGrounded && skill.CanMove && skill.WindupTime == 0.55f && skill.RecoveryTime == 0.85f,
+                "saved Skill2 is ground-only and movable with 0.55/0.85 second delays");
             Check(!ultimate.RequiresGrounded && !ultimate.CanMove && ultimate.WindupTime == 0.25f && ultimate.RecoveryTime == 0.25f,
                 "saved Ultimate locks movement and supports airborne use with 0.25/0.25 second delays");
             Check(skill.Cooldown == 15f && ultimate.Cooldown == 0f, "First Aid has a 15-second cooldown and Overclock has none");
@@ -162,7 +162,7 @@ namespace ProjectU.Editor
             Check(motor.IsGrounded && skill.CanBuffer && skill.CanStart, "ground contact enables Skill2");
             Check(skill.TryStart(), "grounded Skill2 enters windup");
             Position(10f);
-            yield return new WaitForSeconds(0.3f);
+            yield return new WaitForSeconds(skill.WindupTime + 0.05f);
             Check(failures == 1 && skillExecutions == 0 && skill.Phase == ActionPhase.Ready &&
                 skill.CooldownRemaining == 0f, "leaving ground during windup fails execution without recovery or cooldown");
 
@@ -210,7 +210,7 @@ namespace ProjectU.Editor
             for (int index = 0; index < 5; index++) yield return null;
             Check(skill.Phase == ActionPhase.Windup && skillExecutions == 0, "pause freezes First Aid windup");
             Time.timeScale = 1f;
-            yield return new WaitForSeconds(0.17f);
+            yield return new WaitForSeconds(skill.WindupTime - 0.08f);
             Check(skillExecutions == 1 && skill.Phase == ActionPhase.Recovery && attackExecutions == attacksBefore &&
                 health.HP < injuredHealth + 30, "First Aid starts gradual healing after windup and publishes one action event");
             Check(skill.CooldownRemaining > 14.8f && !skill.CanBuffer && !skill.TryStart(),

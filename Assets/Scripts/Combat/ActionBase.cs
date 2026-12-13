@@ -19,7 +19,7 @@ namespace ProjectU
         private Combatant owner;
         private bool pending, active, recoveryPending, completionPending;
         private bool executing;
-        private double executeAt, recoveryEndsAt, cooldownEndsAt;
+        private double windupStartedAt, executeAt, recoveryEndsAt, cooldownEndsAt;
         private float executionRecovery;
         private int lastBlockingFrame = -1, lastTickFrame = -1;
         private ActionContext context;
@@ -40,6 +40,9 @@ namespace ProjectU
             recoveryPending && (WaitForRecoveryTick || Time.timeAsDouble < recoveryEndsAt)
                 ? ActionPhase.Recovery : ActionPhase.Ready;
         public bool IsActive => Phase != ActionPhase.Ready;
+        internal float WindupProgress => pending && executeAt > windupStartedAt
+            ? Mathf.Clamp01((float)((Time.timeAsDouble - windupStartedAt) / (executeAt - windupStartedAt)))
+            : 1f;
         public float CooldownRemaining => (float)Math.Max(0d, cooldownEndsAt - Time.timeAsDouble);
         public float RecoveryRemaining => (float)Math.Max(0d, recoveryEndsAt - Time.timeAsDouble);
         public bool CanStart => CanStartWithContext(default);
@@ -79,7 +82,8 @@ namespace ProjectU
             context = request;
             pending = true;
             completionPending = true;
-            executeAt = Time.timeAsDouble + WindupTime / SpeedMultiplier;
+            windupStartedAt = Time.timeAsDouble;
+            executeAt = windupStartedAt + WindupTime / SpeedMultiplier;
             OnAccepted(request);
             OnStarted?.Invoke();
             // Dash must enter before Motor.Update; public reload requests start immediately.
@@ -199,7 +203,7 @@ namespace ProjectU
         public void ResetForStage()
         {
             CancelAndClear(ActionCancelReason.StageTransition);
-            executeAt = cooldownEndsAt = 0d;
+            windupStartedAt = executeAt = cooldownEndsAt = 0d;
             executionRecovery = 0f;
             context = default;
             lastTickFrame = -1;

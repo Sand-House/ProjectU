@@ -39,7 +39,7 @@ namespace ProjectU.Editor
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.Root) &&
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg) &&
                     !mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightLeg), "Upper-body mask excludes root/legs.");
-                Check(controller.animationClips.Distinct().Count() == 11, "All eleven imported clips are used.");
+                Check(controller.animationClips.Distinct().Count() == 12, "The eleven imported clips and First Aid are used.");
                 AnimationClip toss = controller.animationClips.Single(clip => clip.name == "Toss Grenade");
                 Check(toss.humanMotion && !toss.isLooping && toss.events.Length == 0,
                     "Grenade clip is a one-shot Humanoid animation without launch events.");
@@ -47,6 +47,14 @@ namespace ProjectU.Editor
                     .Single(child => child.state.name == toss.name).state;
                 Check(tossState.motion == toss && tossState.mirror && !tossState.mirrorParameterActive,
                     "The upper-body toss mirrors the throw to the left hand.");
+                AnimatorState firstAid = controller.layers[1].stateMachine.states
+                    .Single(child => child.state.name == "First Aid").state;
+                SoilderSkill2Action action = UnityEngine.Object.FindFirstObjectByType<SoilderSkill2Action>();
+                Check(firstAid.motion is AnimationClip firstAidClip && firstAidClip.humanMotion &&
+                    !firstAidClip.isLooping && firstAidClip.events.Length == 0 &&
+                    action != null && Mathf.Approximately(firstAidClip.length, action.WindupTime + action.RecoveryTime) &&
+                    firstAid.timeParameterActive && firstAid.timeParameter == "FirstAidProgress",
+                    "First Aid is an upper-body Humanoid clip sampled by action phase without gameplay events.");
                 foreach (Transform transform in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
                     Check(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject) == 0,
                         "Missing script: " + transform.name);
@@ -109,6 +117,14 @@ namespace ProjectU.Editor
             public bool grenadeMovement;
             public bool grenadePauseResumed;
             public bool grenadeReturnedToAim;
+            public int firstAidExecutions;
+            public bool firstAidCancelled;
+            public bool firstAidPauseResumed;
+            public bool firstAidStowedDuringRecovery;
+            public bool firstAidReturnedToAim;
+            public float needleSurfaceOffset;
+            public float firstAidWindup;
+            public float firstAidRecovery;
             public List<string> screenshots = new List<string>();
         }
 
@@ -143,6 +159,16 @@ namespace ProjectU.Editor
         private bool postReloadShotRequested;
         private int grenadeRequestFrame;
         private float pausedGrenadeTime;
+        private PlayerActionBase firstAid;
+        private GameObject syringe;
+        private Transform needleTip;
+        private Quaternion pausedLeftHand;
+        private float pausedFirstAidProgress;
+        private bool firstAidCancelRequested;
+        private double firstAidAcceptedAt;
+        private double firstAidExecutedAt;
+        private double firstAidCompletedAt;
+        private int firstAidExecutionFrame;
 
         private void Start()
         {
@@ -157,6 +183,15 @@ namespace ProjectU.Editor
                 launcher = input.GetComponent<PlayerCombat>();
                 pool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
                 animator = input.GetComponentInChildren<Animator>();
+                firstAid = launcher.GetAction(PlayerActionSlot.Skill2);
+                syringe = (GameObject)new SerializedObject(animationController)
+                    .FindProperty("firstAidSyringe").objectReferenceValue;
+                Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                Check(firstAid is SoilderSkill2Action && syringe != null && !syringe.activeSelf &&
+                    syringe.transform.parent == leftHand && syringe.GetComponentsInChildren<Collider>(true).Length == 0,
+                    "The saved F action has a hidden, visual-only syringe on the left hand.");
+                needleTip = syringe.transform.Find("Needle Tip");
+                Check(needleTip != null, "The prop defines its needle tip.");
                 leftGrip = input.transform.Find("Soldier Visual/Prototype Rifle/Left Grip");
                 weapon = leftGrip.parent;
                 Check(animationController != null && aim != null && animationController.enabled && aim.enabled && aim.Muzzle != null,
@@ -185,6 +220,14 @@ namespace ProjectU.Editor
                 controller.ApplyModifiedPropertiesWithoutUndo();
                 launcher.AttackExecuted += slot => { if (slot == PlayerActionSlot.PrimaryFire) ValidateShot(); };
                 launcher.AttackExecuted += slot => { if (slot == PlayerActionSlot.Skill1) ValidateGrenade(); };
+                launcher.ActionExecuted += slot => { if (slot == PlayerActionSlot.Skill2) report.firstAidExecutions++; };
+                firstAid.OnStarted += () => firstAidAcceptedAt = Time.timeAsDouble;
+                firstAid.OnExecuted += () =>
+                {
+                    firstAidExecutedAt = Time.timeAsDouble;
+                    firstAidExecutionFrame = Time.frameCount;
+                };
+                firstAid.OnCompleted += () => firstAidCompletedAt = Time.timeAsDouble;
                 report.unityVersion = Application.unityVersion;
                 phaseStarted = Time.time;
                 wallStarted = EditorApplication.timeSinceStartup;
@@ -215,6 +258,7 @@ namespace ProjectU.Editor
                 SetInput("PrimaryFire", default(ButtonInputState));
                 SetInput("SecondaryFire", default(ButtonInputState));
                 SetInput("Skill1", default(ButtonInputState));
+                SetInput("Skill2", default(ButtonInputState));
                 float elapsed = Time.time - phaseStarted;
                 float yaw = 0f;
                 float pitch = 0f;
@@ -374,6 +418,26 @@ namespace ProjectU.Editor
                 }
                 if (phase == 28)
                     SetInput("Skill1", Held());
+                if (phase == 29 || phase == 30)
+                {
+                    SetInput("Move", Vector2.up);
+                    if (!shotRequested && launcher.CanStart(PlayerActionSlot.Skill2))
+                    {
+                        SetInput("Skill2", Pressed());
+                        shotRequested = true;
+                    }
+                    if (phase == 29 && syringe.activeSelf && !firstAidCancelRequested)
+                    {
+                        Check(firstAid.Cancel(), "First Aid windup can be cancelled with the syringe visible.");
+                        firstAidCancelRequested = true;
+                    }
+                    if (phase == 30 && syringe.activeSelf && pauseFrames == 0)
+                    {
+                        Check(firstAid.Phase == ActionPhase.Windup, "The first-aid motion starts during windup.");
+                        Time.timeScale = 0f;
+                        pauseFrames = 1;
+                    }
+                }
                 SetPrivate(cameraController, "<Yaw>k__BackingField", yaw);
                 SetPrivate(cameraController, "pitch", pitch);
             }
@@ -464,7 +528,7 @@ namespace ProjectU.Editor
             if (phase == 20 && elapsed > 0.46f && elapsed < 0.54f)
                 Check(upperState == "Reloading", "Blocked fire preserves the reload animation.");
             // A late E success clears reload after Aim already used that frame's reload pose.
-            if (phase >= 7 && !animationController.IsReloading && !animationController.IsThrowingGrenade && phase != 21 &&
+            if (phase >= 7 && animationController.CanApplyAimPose && phase != 21 &&
                 !(phase == 27 && Time.frameCount == grenadeRequestFrame))
             {
                 float angle = Vector3.Angle(aim.Muzzle.forward, aim.AimPoint - aim.Muzzle.position);
@@ -526,7 +590,123 @@ namespace ProjectU.Editor
                 NextPhase();
             }
             if (phase == 28 && report.grenadeReturnedToAim)
+            {
+                GameManager game = FindFirstObjectByType<GameManager>();
+                game.enabled = true;
+                Check(game.TryStartStage(), "First Aid is tested in the saved combat stage.");
+                foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
+                NextPhase();
+            }
+            if (phase == 29 || phase == 30)
+                CheckFirstAid(baseState, upperState);
+        }
+
+        private void CheckFirstAid(string baseState, string upperState)
+        {
+            Check(Time.time - phaseStarted < 2f,
+                $"First Aid phase {phase} timed out (requested {shotRequested}, action {firstAid.Phase}, animator {upperState}).");
+            if (phase == 29 && firstAidCancelRequested)
+            {
+                Check(!syringe.activeSelf && animationController.CanApplyAimPose && report.firstAidExecutions == 0,
+                    "Cancelled windup hides the syringe and restores aim without executing the heal.");
+                report.firstAidCancelled = true;
+                NextPhase();
+                return;
+            }
+            if (phase != 30) return;
+
+            if (pauseFrames > 0 && pauseFrames < 6)
+            {
+                if (++pauseFrames == 2) return;
+                Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                float progress = animator.GetFloat("FirstAidProgress");
+                if (pauseFrames == 3)
+                {
+                    pausedFirstAidProgress = progress;
+                    pausedLeftHand = leftHand.localRotation;
+                }
+                Check(!animator.enabled && syringe.activeSelf && report.firstAidExecutions == 0 &&
+                    progress == pausedFirstAidProgress && Quaternion.Angle(leftHand.localRotation, pausedLeftHand) < .1f,
+                    "Pause freezes First Aid pose, prop and execution.");
+                if (pauseFrames == 6) Time.timeScale = 1f;
+                return;
+            }
+            if (upperState == "First Aid" && syringe.activeSelf)
+            {
+                Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+                Check(!animationController.CanApplyAimPose && Vector3.Distance(rightHand.position, weapon.position) < .001f,
+                    "The rifle follows the right hand while the left hand holds the syringe.");
+                if (Time.frameCount == firstAidExecutionFrame)
+                {
+                    float contact = firstAid.WindupTime / (firstAid.WindupTime + firstAid.RecoveryTime);
+                    report.firstAidWindup = (float)(firstAidExecutedAt - firstAidAcceptedAt);
+                    Check(firstAid.Phase == ActionPhase.Recovery &&
+                        Mathf.Approximately(animator.GetFloat("FirstAidProgress"), contact) &&
+                        report.firstAidWindup >= firstAid.WindupTime - .001f &&
+                        report.firstAidWindup <= firstAid.WindupTime + Time.deltaTime + .001f,
+                        "The injection pose and effect occur on the same frame at the end of windup.");
+                    Transform forearm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+                    Vector3 arm = rightHand.position - forearm.position;
+                    float along = Vector3.Dot(needleTip.position - forearm.position, arm) / arm.sqrMagnitude;
+                    float distance = Vector3.Distance(needleTip.position, forearm.position + arm * Mathf.Clamp01(along));
+                    report.needleSurfaceOffset = MeasureNeedleSurfaceOffset();
+                    if (observer != null) Capture("first-aid-contact");
+                    Check(along > .2f && along < .8f && distance < .075f && Mathf.Abs(report.needleSurfaceOffset) < .008f,
+                        $"The needle reaches the right forearm skin at execution (along {along:F3}, skin offset {report.needleSurfaceOffset:F3} m).");
+                    Check(baseState == "Locomotion" && motor.HorizontalVelocity.magnitude > 2f,
+                        "The upper-body injection preserves base locomotion.");
+                    report.firstAidPauseResumed = pauseFrames == 6 && animator.enabled && report.firstAidExecutions == 1;
+                }
+            }
+            if (firstAid.Phase == ActionPhase.Recovery && report.firstAidPauseResumed && !syringe.activeSelf)
+            {
+                Check(upperState == "First Aid" && !animationController.CanApplyAimPose &&
+                    firstAid.Blocks(PlayerActionSlot.PrimaryFire),
+                    "Stowing the syringe keeps the action in recovery until the rifle is ready.");
+                report.firstAidStowedDuringRecovery = true;
+            }
+            if (report.firstAidExecutions > 0 && firstAid.Phase == ActionPhase.Ready && upperState == "Rifle Aim")
+            {
+                report.firstAidRecovery = (float)(firstAidCompletedAt - firstAidExecutedAt);
+                Check(!syringe.activeSelf && animationController.CanApplyAimPose &&
+                    !firstAid.Blocks(PlayerActionSlot.PrimaryFire) &&
+                    report.firstAidRecovery >= firstAid.RecoveryTime - .001f &&
+                    report.firstAidRecovery <= firstAid.RecoveryTime + Time.deltaTime + .001f,
+                    "Completing recovery restores the rifle grip and clears the action lock.");
+                report.firstAidReturnedToAim = true;
                 Complete();
+            }
+        }
+
+        private float MeasureNeedleSurfaceOffset()
+        {
+            // Take a short ray down the needle axis against the current skinned pose.
+            const float behindTip = .02f;
+            var ray = new Ray(needleTip.position - syringe.transform.forward * behindTip, syringe.transform.forward);
+            var target = new GameObject("First Aid Surface Probe") { layer = 2 };
+            var collider = target.AddComponent<MeshCollider>();
+            var mesh = new Mesh();
+            float closest = float.PositiveInfinity;
+            try
+            {
+                foreach (SkinnedMeshRenderer skin in animator.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    target.transform.SetPositionAndRotation(skin.transform.position, skin.transform.rotation);
+                    target.transform.localScale = skin.transform.lossyScale;
+                    collider.sharedMesh = null;
+                    skin.BakeMesh(mesh);
+                    collider.sharedMesh = mesh;
+                    Physics.SyncTransforms();
+                    if (collider.Raycast(ray, out RaycastHit hit, behindTip + .01f))
+                        closest = Mathf.Min(closest, hit.distance);
+                }
+            }
+            finally
+            {
+                Destroy(target);
+                Destroy(mesh);
+            }
+            return closest - behindTip;
         }
 
         private void ValidateGrenade()
@@ -609,16 +789,17 @@ namespace ProjectU.Editor
         {
             AnimatorStateInfo state = animator.IsInTransition(layer)
                 ? animator.GetNextAnimatorStateInfo(layer) : animator.GetCurrentAnimatorStateInfo(layer);
-            foreach (string name in new[] { "Locomotion", "Jump Up", "Jump Loop", "Jump Down", "Rifle Aim", "Firing Rifle", "Reloading", "Toss Grenade" })
+            foreach (string name in new[] { "Locomotion", "Jump Up", "Jump Loop", "Jump Down", "Rifle Aim", "Firing Rifle", "Reloading", "Toss Grenade", "First Aid" })
                 if (state.shortNameHash == Animator.StringToHash(name)) return name;
             return "Unknown";
         }
 
         private void Capture(string name)
         {
-            Vector3 offset = phase == 23 ? new Vector3(-3f, 1f, -4f) : new Vector3(3f, 1f, 4f);
+            Vector3 offset = phase == 30 ? new Vector3(1.65f, 1.25f, 1.5f) :
+                phase == 23 ? new Vector3(-3f, 1f, -4f) : new Vector3(3f, 1f, 4f);
             observer.transform.position = input.transform.position + input.transform.rotation * offset;
-            observer.transform.LookAt(input.transform.position + Vector3.up * 0.05f);
+            observer.transform.LookAt(input.transform.position + Vector3.up * (phase == 30 ? .30f : .05f));
             Render(observer, "Logs/PlayerAnimationScreenshots/" + name + "-observer.png");
             Render(cameraController.GetComponent<Camera>(), "Logs/PlayerAnimationScreenshots/" + name + "-game.png");
         }
@@ -658,6 +839,9 @@ namespace ProjectU.Editor
                 "All runtime scenarios passed.");
             Check(report.grenades == 1 && report.grenadeAnimation && report.grenadeMovement &&
                 report.grenadePauseResumed && report.grenadeReturnedToAim, "Grenade visual-only connection passed.");
+            Check(report.firstAidExecutions == 1 && report.firstAidCancelled && report.firstAidPauseResumed &&
+                report.firstAidStowedDuringRecovery &&
+                report.firstAidReturnedToAim, "First Aid visual connection passed.");
             File.WriteAllText("Logs/PlayerAnimationValidationReport.json", JsonUtility.ToJson(report, true));
             finished = true;
             Debug.Log("PLAYER ANIMATION VALIDATION PASSED: " + JsonUtility.ToJson(report));

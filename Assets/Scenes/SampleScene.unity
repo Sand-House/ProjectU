@@ -1175,11 +1175,19 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 6908cd30deea3204fad8d5a9a517f217, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1991367555}
+    - targetCorrespondingSourceObject: {fileID: 6502182839619065283, guid: 6908cd30deea3204fad8d5a9a517f217, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1045543638}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6908cd30deea3204fad8d5a9a517f217, type: 3}
 --- !u!4 &220890193 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 6908cd30deea3204fad8d5a9a517f217, type: 3}
+  m_PrefabInstance: {fileID: 220890192}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &220890194 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6502182839619065283, guid: 6908cd30deea3204fad8d5a9a517f217, type: 3}
   m_PrefabInstance: {fileID: 220890192}
   m_PrefabAsset: {fileID: 0}
 --- !u!95 &220890195 stripped
@@ -3904,6 +3912,73 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.InputActionReference
   m_Asset: {fileID: -944628639613478452, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
   m_ActionId: c95b2375-e6d9-4b88-9c4c-c5e76515df4b
+--- !u!1001 &1045543637
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 220890194}
+    m_Modifications:
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.025
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8800880831369727925, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+      propertyPath: m_Name
+      value: First Aid Syringe
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+--- !u!4 &1045543638 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8140629523261167071, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+  m_PrefabInstance: {fileID: 1045543637}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1045543639 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8800880831369727925, guid: 343182d0690f58b48aa5df9746301f58, type: 3}
+  m_PrefabInstance: {fileID: 1045543637}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &1047302577
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5018,6 +5093,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderAnimation
   animator: {fileID: 220890195}
   movementDampTime: 0.08
+  firstAidSyringe: {fileID: 1045543639}
 --- !u!114 &1295477702
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5227,8 +5303,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 782fd1991a6840c4a97af7a2c5965999, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderSkill2Action
-  windupTime: 0.25
-  recoveryTime: 0.5
+  windupTime: 0.55
+  recoveryTime: 0.85
   cooldown: 15
   requiresGrounded: 1
   canMove: 1
