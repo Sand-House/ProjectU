@@ -186,6 +186,7 @@ namespace ProjectU.Editor
         private PlayerStat stat;
         private Transform head;
         private Transform indexTip;
+        private Transform earContact;
         private float attackSpeedBeforeOverclock;
         private double overclockAcceptedAt, overclockExecutedAt, overclockCompletedAt;
         private int overclockExecutionFrame;
@@ -217,8 +218,9 @@ namespace ProjectU.Editor
                 gauge = input.GetComponent<PlayerUltimateGauge>();
                 stat = input.GetComponent<PlayerStat>();
                 head = animator.GetBoneTransform(HumanBodyBones.Head);
+                earContact = head != null ? head.Find("Overclock Ear Contact") : null;
                 Check(overclock is SoilderUltimateAction && gauge != null && stat != null && head != null &&
-                    head.Find("Overclock Earpiece") == null, "The saved Q cast uses the character rig for the ear gesture.");
+                    earContact != null, "The saved Q cast has a contact marker on the character's head rig.");
                 indexTip = animator.GetBoneTransform(HumanBodyBones.LeftIndexDistal).GetChild(0);
                 leftGrip = input.transform.Find("Soldier Visual/Prototype Rifle/Left Grip");
                 weapon = leftGrip.parent;
@@ -226,7 +228,10 @@ namespace ProjectU.Editor
                     "Configured runtime components and muzzle.");
                 Check(animator.isHuman && !animator.applyRootMotion && animator.runtimeAnimatorController != null,
                     "Humanoid Animator with code-driven root motion.");
-                Check(input.GetComponentsInChildren<SkinnedMeshRenderer>().Length == 2, "Visible X Bot meshes.");
+                SkinnedMeshRenderer[] skins = animator.GetComponentsInChildren<SkinnedMeshRenderer>();
+                Check(skins.Length == 1 && skins[0].enabled &&
+                    AssetDatabase.GetAssetPath(skins[0].sharedMesh) == "Assets/Characters/Soldier/Models/Soldier Tripo.fbx",
+                    "The visible Soldier uses the Tripo skinned mesh.");
                 Check(!input.GetComponent<MeshRenderer>().enabled, "Prototype capsule hidden.");
                 Check(input.transform.Find("Soldier Visual").GetComponentsInChildren<Collider>().Length == 0,
                     "Visuals must not add self-colliders.");
@@ -766,15 +771,14 @@ namespace ProjectU.Editor
                 float contact = overclock.WindupTime / (overclock.WindupTime + overclock.RecoveryTime);
                 report.overclockWindup = (float)(overclockExecutedAt - overclockAcceptedAt);
                 Vector3 press = report.overclockPressPoint = head.InverseTransformPoint(indexTip.position);
-                // The authored tap meets X Bot's left ear in head-local space.
-                Vector3 ear = new Vector3(-.0875f, .089f, -.015f);
+                float earDistance = Vector3.Distance(indexTip.position, earContact.position);
                 if (observer != null) Capture("overclock-press");
                 Check(upperState == "Overclock" && overclock.Phase == ActionPhase.Recovery &&
                     Mathf.Approximately(animator.GetFloat("OverclockProgress"), contact) &&
                     report.overclockWindup >= overclock.WindupTime - .001f &&
                     report.overclockWindup <= overclock.WindupTime + Time.deltaTime + .001f &&
-                    Vector3.Distance(press, ear) < .012f && gauge.Current == 0 && attackSpeed > attackSpeedBeforeOverclock,
-                    $"The left index finger reaches the left ear when Overclock fires (head space {press:F3}).");
+                    earDistance < .012f && gauge.Current == 0 && attackSpeed > attackSpeedBeforeOverclock,
+                    $"The left index finger reaches the left ear when Overclock fires (distance {earDistance:F3} m, head space {press:F3}).");
             }
             if (report.overclockExecutions == 1 && overclock.Phase == ActionPhase.Ready && upperState == "Rifle Aim")
             {
