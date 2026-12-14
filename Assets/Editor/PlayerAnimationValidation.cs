@@ -151,7 +151,6 @@ namespace ProjectU.Editor
         private ProjectilePool pool;
         private Animator animator;
         private Transform leftGrip;
-        private Transform weapon;
         private int phase;
         private float phaseStarted;
         private bool shotRequested;
@@ -222,8 +221,7 @@ namespace ProjectU.Editor
                 Check(overclock is SoilderUltimateAction && gauge != null && stat != null && head != null &&
                     earContact != null, "The saved Q cast has a contact marker on the character's head rig.");
                 indexTip = animator.GetBoneTransform(HumanBodyBones.LeftIndexDistal).GetChild(0);
-                leftGrip = input.transform.Find("Soldier Visual/Prototype Rifle/Left Grip");
-                weapon = leftGrip.parent;
+                leftGrip = aim.LeftGrip;
                 Check(animationController != null && aim != null && animationController.enabled && aim.enabled && aim.Muzzle != null,
                     "Configured runtime components and muzzle.");
                 Check(animator.isHuman && !animator.applyRootMotion && animator.runtimeAnimatorController != null,
@@ -524,7 +522,7 @@ namespace ProjectU.Editor
             if (animationController.IsThrowingGrenade)
             {
                 Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-                Check(Vector3.Distance(rightHand.position, weapon.position) < 0.001f,
+                Check(Vector3.Distance(rightHand.position, aim.RightGripPosition) < 0.001f,
                     "The rifle follows the right hand throughout the grenade animation.");
             }
             if (phase == 27 && elapsed > 0.15f && pauseFrames == 0)
@@ -599,7 +597,7 @@ namespace ProjectU.Editor
                 if (gripDistance >= 0.03f && observer != null)
                     Capture("failed-grip-" + phase);
                 Check(gripDistance < 0.03f, "Left-hand grip at phase " + phase + ": " + gripDistance);
-                float rightDistance = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.RightHand).position, weapon.position);
+                float rightDistance = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.RightHand).position, aim.RightGripPosition);
                 report.maximumRightGripDistance = Mathf.Max(report.maximumRightGripDistance, rightDistance);
                 Check(rightDistance < 0.03f, "Right-hand grip at phase " + phase + ": " + rightDistance);
             }
@@ -694,7 +692,7 @@ namespace ProjectU.Editor
             if (upperState == "First Aid" && syringe.activeSelf)
             {
                 Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-                Check(!animationController.CanApplyAimPose && Vector3.Distance(rightHand.position, weapon.position) < .001f,
+                Check(!animationController.CanApplyAimPose && Vector3.Distance(rightHand.position, aim.RightGripPosition) < .001f,
                     "The rifle follows the right hand while the left hand holds the syringe.");
                 if (Time.frameCount == firstAidExecutionFrame)
                 {
@@ -763,7 +761,7 @@ namespace ProjectU.Editor
             {
                 Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
                 Check(!animationController.CanApplyAimPose && !motor.CanMove &&
-                    Vector3.Distance(rightHand.position, weapon.position) < .001f,
+                    Vector3.Distance(rightHand.position, aim.RightGripPosition) < .001f,
                     "The right hand carries the rifle throughout the locked Overclock cast.");
             }
             if (Time.frameCount == overclockExecutionFrame)

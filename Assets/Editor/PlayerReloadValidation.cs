@@ -2,6 +2,7 @@ using System.Linq;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -50,6 +51,10 @@ namespace ProjectU.Editor
         private PlayerStat stat;
         private PlayerMotor motor;
         private Animator animator;
+        private SoilderAnimation soldier;
+        private SoilderRifleMagazine magazine;
+        private Vector3 seatedPosition;
+        private Quaternion seatedRotation;
         private int pressMask;
         private int heldMask;
         private int primaryShots;
@@ -105,6 +110,8 @@ namespace ProjectU.Editor
                 "saved player starts with a full primary magazine");
             Check(stat.ReloadDuration == 3.3f && stat.ReloadSpeedMultiplier == 1f && stat.DashDistance == 5f,
                 "saved reload and migrated dash stats");
+            IEnumerator visual = ValidateRifleMagazine();
+            while (visual.MoveNext()) yield return visual.Current;
             attacks.OnReloadStarted += () =>
             {
                 starts++;
@@ -180,6 +187,8 @@ namespace ProjectU.Editor
             while (starts < 2) yield return null;
             Check(primaryShots == previousPrimary + 30 && attacks.CurrentAmmo == 0 && attacks.IsReloading,
                 "empty primary cannot overfire and retries after primary recovery without R");
+            while (attacks.IsReloading && soldier.ReloadVisualProgress < 0.42f) yield return null;
+            Check(attacks.IsReloading && !MagazineIsSeated(), "automatic reload also detaches the magazine");
             SetField(primaryData, "recoveryTime", 0f);
             int completedBeforeCancel = completions;
             pressMask = 16;
@@ -190,6 +199,7 @@ namespace ProjectU.Editor
             Check(!attacks.IsReloading && starts == 2, "dash post-delay keeps empty auto reload blocked");
             while (!attacks.IsReloading) yield return null;
             Check(starts == 3 && attacks.CurrentAmmo == 0, "empty reload retries continuously after dash lock ends");
+            while (attacks.IsReloading && soldier.ReloadVisualProgress < 0.42f) yield return null;
 
             // Nonzero skill windup/recovery prove the retry waits for the whole action, not cooldown/fuse.
             var grenadeData = Instantiate((ProjectileAttackData)grenade.Data);
@@ -201,6 +211,7 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.05f);
             Check(!attacks.IsReloading && PlayerActionValidationUtility.For(grenade).Phase == ActionPhase.Windup && attacks.CurrentAmmo == 0,
                 "accepted skill cancels reload immediately at windup start");
+            Check(MagazineIsSeated(), "accepted skill seats the detached magazine");
             yield return new WaitForSeconds(0.2f);
             Check(!attacks.IsReloading && skills == 1 && PlayerActionValidationUtility.For(grenade).Phase == ActionPhase.Recovery,
                 "skill recovery blocks empty auto reload");
@@ -307,11 +318,138 @@ namespace ProjectU.Editor
             pressMask = 8;
             yield return new WaitForSeconds(0.1f);
             Check(starts == startsBeforeDisable + 1, "reenable does not duplicate reload-start subscriptions");
+            while (attacks.IsReloading && soldier.ReloadVisualProgress < 0.42f) yield return null;
+            Check(!MagazineIsSeated(), "death fixture starts with the magazine detached");
             input.GetComponent<Mortal>().Dead();
             yield return new WaitForSeconds(0.1f);
             Check(!attacks.IsReloading && !attacks.TryReload() && attacks.CurrentAmmo == 5,
                 "death cancels reload and blocks new reload attempts");
+            Check(MagazineIsSeated(), "death restores the magazine seat");
             Check(validEvents, "start and completion events observe committed state");
+        }
+
+        private IEnumerator ValidateRifleMagazine()
+        {
+            soldier = input.GetComponent<SoilderAnimation>();
+            magazine = input.GetComponent<SoilderRifleMagazine>();
+            var aim = input.GetComponent<PlayerAim>();
+            Check(magazine != null && magazine.isActiveAndEnabled && magazine.Magazine != null && magazine.MagazineGrip != null &&
+                magazine.Magazine.parent == aim.Muzzle.parent &&
+                magazine.MagazineGrip.IsChildOf(magazine.Magazine) && attacks.GetBinding(PlayerActionSlot.PrimaryFire).Origin == aim.Muzzle,
+                "saved rifle links the moving magazine and its wrist target separately from the attack origin");
+            seatedPosition = magazine.Magazine.localPosition;
+            seatedRotation = magazine.Magazine.localRotation;
+            var body = aim.Muzzle.parent.GetComponentsInChildren<MeshRenderer>().Single(item => item.name == "Rifle Body");
+            var magazineMesh = magazine.Magazine.GetComponentInChildren<MeshRenderer>();
+            Transform hand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            Vector3 bodyPosition = aim.Muzzle.parent.InverseTransformPoint(body.transform.position);
+            Vector3 muzzlePosition = aim.Muzzle.localPosition;
+            Check(magazineMesh != null && body != magazineMesh && magazineMesh.sharedMaterials.Length == 2,
+                "scene renders the rifle body, separate magazine, and capped top");
+            yield return new WaitForSeconds(0.2f);
+            CaptureRifle(aim, "01-Seated");
+            pressMask = 1;
+            yield return new WaitForSeconds(0.45f);
+            pressMask = 8;
+            yield return new WaitForSeconds(0.15f);
+            Check(attacks.IsReloading && attacks.CurrentAmmo == 29 && MagazineIsSeated(),
+                "R starts the reach with the original magazine seated and a round missing");
+
+            while (attacks.IsReloading && soldier.ReloadVisualProgress < 0.42f) yield return null;
+            float wristError = Vector3.Distance(hand.position, magazine.MagazineGrip.position);
+            float rightError = Vector3.Distance(rightHand.position, aim.RightGripPosition);
+            var palm = animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
+            var filter = magazineMesh.GetComponent<MeshFilter>();
+            Vector3 closest = filter.sharedMesh.bounds.ClosestPoint(filter.transform.InverseTransformPoint(palm.position));
+            float palmDistance = Vector3.Distance(filter.transform.TransformPoint(closest), palm.position);
+            Debug.Log($"SOLDIER_RIFLE_RELOAD progress={soldier.ReloadVisualProgress:F4} wristError={wristError:F4} " +
+                $"rightError={rightError:F4} palmToMagazineBounds={palmDistance:F4} " +
+                $"offset={(magazine.Magazine.localPosition - seatedPosition).ToString("F4")}");
+            CaptureRifle(aim, "02-Extracted");
+            Check(attacks.IsReloading && attacks.CurrentAmmo == 29 &&
+                magazine.Magazine.localPosition.y < seatedPosition.y - .12f && wristError < .025f && rightError < .001f && palmDistance < .06f,
+                "left hand extracts the magazine while the right hand retains the rifle");
+            Check(Vector3.Distance(aim.Muzzle.parent.InverseTransformPoint(body.transform.position), bodyPosition) < .001f &&
+                aim.Muzzle.localPosition == muzzlePosition, "body and muzzle stay fixed relative to the right grip during extraction");
+
+            float progress = soldier.ReloadVisualProgress;
+            Vector3 detached = magazine.Magazine.localPosition;
+            Quaternion detachedRotation = magazine.Magazine.localRotation;
+            Time.timeScale = 0f;
+            for (int i = 0; i < 5; i++) yield return null;
+            Check(detached == magazine.Magazine.localPosition && detachedRotation == magazine.Magazine.localRotation &&
+                progress == soldier.ReloadVisualProgress, "pause freezes the detached magazine and clip progress");
+            Time.timeScale = 1f;
+            pressMask = 16;
+            yield return new WaitForSeconds(0.1f);
+            Check(!attacks.IsReloading && motor.IsDashing && attacks.CurrentAmmo == 29 && MagazineIsSeated(),
+                "dash cancellation seats the detached magazine without adding ammunition");
+            yield return new WaitForSeconds(0.55f);
+
+            stat.ReloadSpeedMultiplier = 2f;
+            pressMask = 8;
+            yield return new WaitForSeconds(0.1f);
+            while (attacks.IsReloading && soldier.ReloadVisualProgress < 0.7f) yield return null;
+            CaptureRifle(aim, "03-Reinserting");
+            float insertionError = Vector3.Distance(hand.position, magazine.MagazineGrip.position);
+            Debug.Log($"SOLDIER_RIFLE_INSERT progress={soldier.ReloadVisualProgress:F4} wristError={insertionError:F4}");
+            Check(attacks.IsReloading && !MagazineIsSeated() &&
+                insertionError < .025f,
+                "faster reload reinserts the magazine with left-hand contact");
+            while (attacks.IsReloading && soldier.ReloadVisualProgress < 0.86f) yield return null;
+            Check(attacks.IsReloading && MagazineIsSeated() && attacks.CurrentAmmo == 29,
+                "magazine seats before the reload refills ammunition");
+            while (attacks.IsReloading) yield return null;
+            yield return new WaitForSeconds(0.15f);
+            CaptureRifle(aim, "04-Reseated");
+            float supportError = Vector3.Distance(hand.position, aim.LeftGrip.position);
+            Debug.Log($"SOLDIER_RIFLE_SUPPORT wristError={supportError:F4}");
+            Check(MagazineIsSeated() && attacks.CurrentAmmo == 30 && supportError < .03f,
+                "left hand returns to the support grip after reload completion");
+            stat.ReloadSpeedMultiplier = 1f;
+        }
+
+        private bool MagazineIsSeated() => magazine.Magazine.localPosition == seatedPosition &&
+            magazine.Magazine.localRotation == seatedRotation;
+
+        private static void CaptureRifle(PlayerAim aim, string name)
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+            const string folder = "Logs/PlayerReloadValidation";
+            Directory.CreateDirectory(folder);
+            Transform weapon = aim.Muzzle.parent;
+            var observer = new GameObject("Rifle Reload Observer").AddComponent<Camera>();
+            observer.enabled = false;
+            observer.orthographic = true;
+            observer.orthographicSize = .42f;
+            observer.clearFlags = CameraClearFlags.SolidColor;
+            observer.backgroundColor = new Color(.12f, .15f, .2f);
+            observer.cullingMask = 1 << weapon.gameObject.layer;
+            Vector3 center = weapon.TransformPoint(0f, -.13f, .14f);
+            observer.transform.position = center - weapon.right * 2.9f + weapon.forward * .47f + weapon.up * .28f;
+            observer.transform.LookAt(center, weapon.up);
+
+            var target = new RenderTexture(1280, 720, 24);
+            var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            RenderTexture previous = RenderTexture.active;
+            try
+            {
+                observer.targetTexture = target;
+                observer.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                pixels.Apply();
+                File.WriteAllBytes(Path.Combine(folder, name + ".png"), pixels.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                observer.targetTexture = null;
+                Destroy(pixels);
+                Destroy(target);
+                Destroy(observer.gameObject);
+            }
         }
 
         private void Update()

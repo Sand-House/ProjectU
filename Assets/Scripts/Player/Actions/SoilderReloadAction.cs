@@ -5,6 +5,7 @@ namespace ProjectU
     public sealed class SoilderReloadAction : PlayerActionBase, IPlayerReloadAction
     {
         private PlayerStat stat;
+        private float totalWork;
         private float workRemaining;
         private PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
         private float ReloadSpeed => Stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier);
@@ -13,6 +14,7 @@ namespace ProjectU
         protected override bool UsesDelayLock => false;
         public bool IsReloading => Phase == ActionPhase.Active;
         public float ReloadRemaining => IsReloading ? workRemaining / ReloadSpeed : 0f;
+        public float Progress => IsReloading ? 1f - workRemaining / totalWork : 0f;
 
         protected override bool BlocksCore(PlayerActionSlot slot)
             => slot == PlayerActionSlot.PrimaryFire || slot == PlayerActionSlot.SecondaryFire || slot == PlayerActionSlot.Reload;
@@ -22,7 +24,8 @@ namespace ProjectU
 
         protected override ActionResult ExecuteCore(in ActionContext request)
         {
-            workRemaining = Stat.ReloadDuration;
+            totalWork = Stat.ReloadDuration;
+            workRemaining = totalWork;
             return ActionResult.Running;
         }
 

@@ -154,7 +154,7 @@ namespace ProjectU.Editor
             input.transform.SetPositionAndRotation(new Vector3(1000f, 1000f, 1000f), Quaternion.identity);
             Camera camera = UnityEngine.Object.FindFirstObjectByType<PlayerCamera>().GetComponent<Camera>();
             Vector3 muzzle = aim.Muzzle.position;
-            Check(aim.Muzzle.name == "Muzzle" && aim.Muzzle.parent.name == "Prototype Rifle",
+            Check(aim.Muzzle.name == "Muzzle" && aim.Muzzle.parent == aim.LeftGrip.parent,
                 "saved muzzle marker is attached to the rifle");
             camera.transform.SetPositionAndRotation(muzzle - Vector3.forward * 5f, Quaternion.identity);
             root = new GameObject("Player Attack Validation Targets");

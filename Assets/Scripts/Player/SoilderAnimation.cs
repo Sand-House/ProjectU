@@ -9,6 +9,8 @@ namespace ProjectU
         private static readonly int Fire = Animator.StringToHash("Fire");
         private static readonly int Reload = Animator.StringToHash("Reload");
         private static readonly int ReloadSpeedMultiplier = Animator.StringToHash("ReloadSpeedMultiplier");
+        private static readonly int ReloadProgress = Animator.StringToHash("ReloadProgress");
+        private static readonly int Reloading = Animator.StringToHash("Upper Body.Reloading");
         private static readonly int Skill1 = Animator.StringToHash("Skill1");
         private static readonly int TossGrenade = Animator.StringToHash("Toss Grenade");
         private static readonly int RifleAim = Animator.StringToHash("Upper Body.Rifle Aim");
@@ -46,6 +48,7 @@ namespace ProjectU
         private int activeCastState;
 
         public bool IsReloading => Combat != null && Combat.IsReloading;
+        public float ReloadVisualProgress { get; private set; }
         public bool IsThrowingGrenade => AnimatorComponent != null &&
             (AnimatorComponent.GetCurrentAnimatorStateInfo(UpperBodyLayer).shortNameHash == TossGrenade ||
              (AnimatorComponent.IsInTransition(UpperBodyLayer) &&
@@ -87,13 +90,21 @@ namespace ProjectU
             Motor.OnDashExecuted -= OnDashExecuted;
             if (mortal != null) mortal.OnDead -= OnDeath;
             ResetDashVisual();
-            reloadVisualActive = false;
-            if (activeCastState != 0) ReturnToRifleAim();
+            if (reloadVisualActive || activeCastState != 0) ReturnToRifleAim();
         }
 
         protected override void UpdateCharacterAnimation()
         {
             AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier));
+            if (Combat.GetAction(PlayerActionSlot.Reload) is SoilderReloadAction reload && reload.IsReloading)
+            {
+                ApplyReloadProgress(reload.Progress);
+            }
+            else if (IsReloading)
+            {
+                AnimatorStateInfo state = AnimatorComponent.GetCurrentAnimatorStateInfo(UpperBodyLayer);
+                ApplyReloadProgress(state.fullPathHash == Reloading ? Mathf.Clamp01(state.normalizedTime) : 0f);
+            }
             UpdateDashVisual();
             // Cancellation has no completion event and must never refill the magazine.
             if (reloadVisualActive && !IsReloading) ReturnToRifleAim();
@@ -219,6 +230,7 @@ namespace ProjectU
         {
             ClearCastVisual();
             reloadVisualActive = true;
+            ApplyReloadProgress(Combat.GetAction(PlayerActionSlot.Reload) is SoilderReloadAction reload ? reload.Progress : 0f);
             AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier));
             AnimatorComponent.ResetTrigger(Fire);
             AnimatorComponent.ResetTrigger(Skill1);
@@ -231,7 +243,7 @@ namespace ProjectU
         private void OnDeath(GameObject attacker)
         {
             ResetDashVisual();
-            if (activeCastState != 0) ReturnToRifleAim();
+            if (reloadVisualActive || activeCastState != 0) ReturnToRifleAim();
         }
 
         private void ReturnToRifleAim()
@@ -242,6 +254,12 @@ namespace ProjectU
             AnimatorComponent.ResetTrigger(Reload);
             AnimatorComponent.ResetTrigger(Skill1);
             AnimatorComponent.CrossFadeInFixedTime(RifleAim, 0.05f, UpperBodyLayer);
+        }
+
+        private void ApplyReloadProgress(float progress)
+        {
+            ReloadVisualProgress = progress;
+            AnimatorComponent.SetFloat(ReloadProgress, progress);
         }
 
         private void ClearCastVisual()
