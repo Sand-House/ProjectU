@@ -96,6 +96,18 @@ namespace ProjectU.Editor
     [DefaultExecutionOrder(-150)]
     public sealed class PlayerAnimationValidationDriver : MonoBehaviour
     {
+        private const int BackpedalCycleSampleCount = 13;
+        private const int ForwardCycleSampleCount = 25;
+        private static readonly Vector3[] IdleStockSamples = { Vector3.zero };
+        private static readonly Vector3[] MovingStockSamples = { Vector3.zero, Vector3.up * 0.06f, Vector3.down * 0.06f };
+        // Sample the raised rim and the sides of the butt plate as well as the center.
+        private static readonly Vector3[] StockRimSamples =
+        {
+            Vector3.zero, new Vector3(0f, -0.058f, 0.014f),
+            new Vector3(-0.019f, 0.091f, 0.006f), new Vector3(0.019f, 0.091f, 0.006f),
+            new Vector3(-0.033f, 0.111f, 0.042f), new Vector3(0.033f, 0.111f, 0.042f)
+        };
+
         [Serializable]
         private sealed class Report
         {
@@ -107,6 +119,12 @@ namespace ProjectU.Editor
             public float maximumMuzzleOriginDistance;
             public float maximumLeftGripDistance;
             public float maximumRightGripDistance;
+            public bool idleStockSeated;
+            public int strafePoseChecks;
+            public int strafeStockOcclusionChecks;
+            public int backpedalPoseChecks;
+            public int backpedalCycleSamples;
+            public int forwardCycleSamples;
             public bool jumpUp;
             public bool jumpLoop;
             public bool jumpDown;
@@ -151,6 +169,15 @@ namespace ProjectU.Editor
         private ProjectilePool pool;
         private Animator animator;
         private Transform leftGrip;
+        private Transform stockPad;
+        private Quaternion leftWristOffset;
+        private Quaternion rightWristOffset;
+        private Vector3 leftStrafePosition;
+        private Vector3 leftFiringPosition;
+        private bool checkedMovingAim;
+        private bool checkedMovingFire;
+        private float locomotionCycleStart;
+        private float backpedalFiredAt;
         private int phase;
         private float phaseStarted;
         private bool shotRequested;
@@ -222,8 +249,13 @@ namespace ProjectU.Editor
                     earContact != null, "The saved Q cast has a contact marker on the character's head rig.");
                 indexTip = animator.GetBoneTransform(HumanBodyBones.LeftIndexDistal).GetChild(0);
                 leftGrip = aim.LeftGrip;
+                var aimSettings = new SerializedObject(aim);
+                stockPad = (Transform)aimSettings.FindProperty("stockPad").objectReferenceValue;
+                leftWristOffset = aimSettings.FindProperty("leftHandRotationOffset").quaternionValue;
+                rightWristOffset = aimSettings.FindProperty("rightHandRotationOffset").quaternionValue;
                 Check(animationController != null && aim != null && animationController.enabled && aim.enabled && aim.Muzzle != null,
                     "Configured runtime components and muzzle.");
+                Check(stockPad != null && stockPad.IsChildOf(aim.Muzzle.parent), "The saved rifle has a stock pad marker.");
                 Check(animator.isHuman && !animator.applyRootMotion && animator.runtimeAnimatorController != null,
                     "Humanoid Animator with code-driven root motion.");
                 SkinnedMeshRenderer[] skins = animator.GetComponentsInChildren<SkinnedMeshRenderer>();
@@ -308,6 +340,14 @@ namespace ProjectU.Editor
                         new Vector2(1f, 1f).normalized, new Vector2(-1f, 1f).normalized };
                     SetInput("Move", moves[phase - 1]);
                     if (phase == 6) yaw = 135f;
+                }
+                bool backpedalCycleComplete = phase == 2 && report.backpedalCycleSamples == BackpedalCycleSampleCount;
+                bool strafeReady = (phase == 3 || phase == 4) && elapsed > 0.28f;
+                if ((backpedalCycleComplete || strafeReady) && !shotRequested)
+                {
+                    SetInput("PrimaryFire", Pressed());
+                    shotRequested = true;
+                    if (phase == 2) backpedalFiredAt = elapsed;
                 }
                 if (phase >= 7 && phase <= 18)
                 {
@@ -519,6 +559,20 @@ namespace ProjectU.Editor
             report.firing |= upperState == "Firing Rifle";
             report.reload |= upperState == "Reloading";
             report.grenadeAnimation |= upperState == "Toss Grenade";
+            if (phase == 0 && elapsed > 0.17f && !report.idleStockSeated)
+            {
+                CheckStockOcclusion("idle", IdleStockSamples);
+                report.idleStockSeated = true;
+            }
+            if (phase >= 2 && phase <= 4 && elapsed > 0.16f)
+                CheckMovingRifle(upperState);
+            if (baseState == "Locomotion" && upperState == "Rifle Aim" && elapsed > 0.24f && !shotRequested)
+            {
+                if (phase == 1)
+                    CheckLocomotionCycle("forward", ref report.forwardCycleSamples, ForwardCycleSampleCount, 0.02f);
+                if (phase == 2)
+                    CheckLocomotionCycle("backward", ref report.backpedalCycleSamples, BackpedalCycleSampleCount, 0.035f);
+            }
             if (animationController.IsThrowingGrenade)
             {
                 Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
@@ -642,6 +696,9 @@ namespace ProjectU.Editor
                 captured = true;
             }
             float duration = phase == 0 ? 0.20f : phase <= 6 ? 0.40f : phase == 19 ? 1.1f : phase == 20 ? 0.75f : 0.30f;
+            if (phase == 1) duration = report.forwardCycleSamples == ForwardCycleSampleCount ? 0f : 2f;
+            if (phase == 2) duration = shotRequested ? backpedalFiredAt + 0.4f : 2f;
+            if (phase == 3 || phase == 4) duration = 0.68f;
             if (elapsed >= duration && phase < 27)
             {
                 NextPhase();
@@ -657,6 +714,91 @@ namespace ProjectU.Editor
             if (phase == 29 || phase == 30)
                 CheckFirstAid(baseState, upperState);
             if (phase >= 31) CheckOverclock(upperState);
+        }
+
+        private void CheckStockOcclusion(string pose, Vector3[] samples, float minimumClearance = 0.01f)
+        {
+            SkinnedMeshRenderer skin = animator.GetComponentInChildren<SkinnedMeshRenderer>();
+            var baked = new Mesh();
+            var probe = new GameObject("Stock Occlusion Probe") { layer = stockPad.gameObject.layer };
+            probe.transform.SetParent(skin.transform, false);
+            try
+            {
+                skin.BakeMesh(baked);
+                var surface = probe.AddComponent<MeshCollider>();
+                surface.sharedMesh = baked;
+                Physics.SyncTransforms();
+                Vector3 forward = input.transform.forward;
+                for (int sample = 0; sample < samples.Length; sample++)
+                {
+                    Vector3 point = stockPad.TransformPoint(samples[sample]);
+                    var rearViewRay = new Ray(point - forward * 0.5f, forward);
+                    Check(surface.Raycast(rearViewRay, out _, 0.5f - minimumClearance),
+                        $"The upper body hides stock sample {sample} with enough clearance during {pose}.");
+                }
+            }
+            finally
+            {
+                DestroyImmediate(probe);
+                Destroy(baked);
+            }
+        }
+
+        private void CheckLocomotionCycle(string direction, ref int samples, int sampleCount, float minimumClearance)
+        {
+            float current = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+            if (samples == 0) locomotionCycleStart = current;
+            if (samples >= sampleCount || current - locomotionCycleStart < (float)samples / (sampleCount - 1)) return;
+
+            CheckStockOcclusion($"{direction} locomotion cycle sample {samples + 1}", StockRimSamples, minimumClearance);
+            samples++;
+        }
+
+        private void CheckMovingRifle(string upperState)
+        {
+            AnimatorStateInfo upperPose = animator.IsInTransition(1)
+                ? animator.GetNextAnimatorStateInfo(1) : animator.GetCurrentAnimatorStateInfo(1);
+            bool firing = shotRequested && upperState == "Firing Rifle" && upperPose.normalizedTime >= 0.35f && !checkedMovingFire;
+            bool aiming = !shotRequested && upperState == "Rifle Aim" && !checkedMovingAim;
+            if (!aiming && !firing) return;
+
+            Transform weapon = aim.Muzzle.parent;
+            Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            Check(Vector3.Angle(aim.Muzzle.forward, aim.AimPoint - aim.Muzzle.position) < 0.1f,
+                "The moving rifle keeps the muzzle aligned to the aim point.");
+            Check(Vector3.Distance(leftHand.position, leftGrip.position) < 0.03f &&
+                Vector3.Distance(rightHand.position, aim.RightGripPosition) < 0.03f &&
+                Quaternion.Angle(leftHand.rotation, leftGrip.rotation * leftWristOffset) < 0.1f &&
+                Quaternion.Angle(rightHand.rotation, weapon.rotation * rightWristOffset) < 0.1f,
+                "Both arm IK targets keep their grip position and rotation while moving.");
+            string direction = phase == 2 ? "backward" : phase == 3 ? "left" : "right";
+            CheckStockOcclusion($"{direction} movement {(firing ? "fire" : "aim")}", MovingStockSamples);
+            checkedMovingAim |= aiming;
+            checkedMovingFire |= firing;
+            if (phase == 2)
+            {
+                report.backpedalPoseChecks++;
+                return;
+            }
+
+            Vector3 upright = Vector3.ProjectOnPlane(input.transform.up, weapon.forward);
+            float cant = Vector3.SignedAngle(upright, weapon.up, weapon.forward);
+            Check((phase == 3 ? cant : -cant) > 3f, "The rifle tilts into both strafe directions: " + cant);
+            Vector3 localPosition = input.transform.InverseTransformPoint(weapon.position);
+            if (phase == 3)
+            {
+                if (firing) leftFiringPosition = localPosition;
+                else leftStrafePosition = localPosition;
+            }
+            else
+            {
+                Vector3 oppositePosition = firing ? leftFiringPosition : leftStrafePosition;
+                Check(Vector3.Distance(localPosition, oppositePosition) > 0.025f,
+                    "The rifle has distinct left and right strafe positions.");
+            }
+            report.strafeStockOcclusionChecks++;
+            report.strafePoseChecks++;
         }
 
         private void CheckFirstAid(string baseState, string upperState)
@@ -895,6 +1037,7 @@ namespace ProjectU.Editor
             phase++;
             phaseStarted = Time.time;
             shotRequested = jumpRequested = reloadRequested = captured = false;
+            checkedMovingAim = checkedMovingFire = false;
             pauseFrames = 0;
             pool.ReturnAll();
         }
@@ -947,7 +1090,14 @@ namespace ProjectU.Editor
 
         private void Complete()
         {
-            Check(report.shots == 17, "Expected 12 angle shots, jump, reload interrupt, obstruction, near wall and camera flick shots.");
+            Check(report.shots == 20, "Expected three movement shots and the existing aim and action shots.");
+            Check(report.idleStockSeated && report.strafePoseChecks == 4 && report.strafeStockOcclusionChecks == 4,
+                "Idle stock occlusion and both strafe directions with and without firing passed.");
+            Check(report.backpedalPoseChecks == 2, "Backward movement with and without firing keeps the stock seated.");
+            Check(report.backpedalCycleSamples == BackpedalCycleSampleCount,
+                "The stock stays covered through a full non-firing backpedal cycle.");
+            Check(report.forwardCycleSamples == ForwardCycleSampleCount,
+                "The stock stays covered through a full non-firing forward locomotion cycle.");
             Check(report.jumpUp && report.jumpLoop && report.jumpDown && report.firing && report.reload &&
                 report.reloadInterrupted && report.obstructedOrigin && report.pauseStable && report.nearWall && report.cameraFlick &&
                 report.reloadPauseResumed,

@@ -4201,6 +4201,14 @@ MonoBehaviour:
   leftHandRotationOffset: {x: -0.82502973, y: -0.091646776, z: 0.1803592, w: -0.5276361}
   spineWeight: 0.35
   maximumBodyAngle: 80
+  stockPad: {fileID: 2000020042}
+  minimumStockDepth: -0.11
+  stockSeatingShift: {x: -0.03, y: 0.11}
+  strafeShift: 0.035
+  strafeRoll: 7
+  strafeStockOffset: {x: -0.087, y: -0.053, z: -0.08}
+  backpedalStockOffset: {x: -0.012, y: -0.006, z: 0.035}
+  forwardStockOffset: {x: -0.012, y: -0.006, z: 0.035}
   aimWeaponPosition: {x: 0, y: -0.104, z: 0.44}
 --- !u!114 &1295477701
 MonoBehaviour:
@@ -6552,6 +6560,7 @@ Transform:
   - {fileID: 132303006}
   - {fileID: 4751032900073048433}
   - {fileID: 900040420}
+  - {fileID: 2000020042}
   m_Father: {fileID: 2122823992}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2000000100
@@ -9292,6 +9301,37 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &2000020041
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2000020042}
+  m_Layer: 2
+  m_Name: Stock Pad
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2000020042
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000020041}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.06, z: -0.355}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1991367555}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
