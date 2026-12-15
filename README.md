@@ -39,17 +39,19 @@
 
 ## 기능별 PDF
 
+각 문서에서 기능의 실행 흐름, 관련 클래스, 주요 프로퍼티와 메서드를 확인할 수 있다.
+
 | 문서 | 범위 |
 | --- | --- |
 | [조작과 입력](Docs/01-input-and-control.pdf) | 입력 스냅샷, 선입력, 이동, 카메라, ADS, 버튼 트리거 |
-| [플레이어 액션과 애니메이션](Docs/02-player-actions.pdf) | 액션 단계와 충돌 규칙, Soldier 슬롯, 시각 실행 |
+| [플레이어 액션과 애니메이션](Docs/02-player-actions.pdf) | 액션 단계와 슬롯, Soldier 동작과 애니메이션 동기화 |
 | [공격과 피해](Docs/03-attacks-and-damage.pdf) | 공격 데이터, 원점, 명중, 피해, 투사체와 풀 |
 | [능력치와 전투 자원](Docs/04-stats-and-resources.pdf) | 스탯, HP, 스태미나, 탄창, 버프, 궁극기 게이지 |
-| [적 AI와 스폰](Docs/05-enemies-and-spawning.pdf) | 상태 전이, 감지, NavMesh, 생성 데이터와 예약 알고리즘 |
-| [스테이지와 UI](Docs/06-stage-and-ui.pdf) | 웨이브, 생존 추적, 보상·재시작, HUD·디버그 패널 |
-| [강화 카드 구현](Docs/07-augmentations.pdf) | 후보 추첨, 획득 조건, 효과·슬롯 교체, 카드 제작 |
-| [씬 연결과 검증](Docs/08-scene-and-validation.pdf) | 필수 참조, 확장 경계, 기능별 검증기와 실행법 |
+| [적 AI와 스폰](Docs/05-enemies-and-spawning.pdf) | 적의 상태 전이, 감지와 추적, 웨이브 데이터와 배치 |
+| [스테이지와 UI](Docs/06-stage-and-ui.pdf) | 런 진행, 웨이브, 보상·재시작, HUD |
+| [강화 카드 구현](Docs/07-augmentations.pdf) | 후보 추첨과 획득 조건, 스탯·액션 효과, 슬롯 교체 |
+| [기능 간 클래스 관계](Docs/08-class-relationships.pdf) | 입력·공격·스테이지·보상이 클래스 사이에서 이어지는 흐름 |
 
-에이전트 개발 수칙은 [AGENT.md](AGENT.md)에서 확인한다. 카드명과 수치에는 별도 [강화 카드 기획서](강화%20카드%20기획.md)를 사용한다. 기획서에 있는 이전 구현 가이드 참조는 위의 **강화 카드 구현** PDF에 해당한다.
+에이전트 개발 수칙은 [AGENT.md](AGENT.md)에서 확인한다. 카드명과 수치에는 별도 [강화 카드 기획서](강화%20카드%20기획.md)를 사용한다.
 
 신뢰된 프로젝트의 Codex는 [프로젝트 설정](.codex/config.toml)에 등록된 `AGENT.md`를 읽는다.
