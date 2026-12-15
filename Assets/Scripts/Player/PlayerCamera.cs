@@ -19,6 +19,8 @@ namespace ProjectU
         [SerializeField] private float targetHeight = 0.65f;
         [SerializeField, Min(0.5f)] private float distance = 4.5f;
         [SerializeField] private float shoulderOffset = 0.65f;
+        [SerializeField, Tooltip("Vertical offset from the follow pivot in view space at hip fire.")]
+        private float hipHeightOffset;
         [SerializeField, Min(0.1f)] private float collisionRadius = 0.25f;
         [SerializeField] private LayerMask obstructionMask = 1;
         [Header("Aim Down Sights")]
@@ -72,7 +74,8 @@ namespace ProjectU
             Quaternion rotation = Quaternion.Euler(pitch, Yaw, 0f);
             Vector3 pivot = target.position + Vector3.up * targetHeight;
             AimCameraPosition = ResolvePosition(pivot, rotation * aimOffset);
-            Vector3 localOffset = Vector3.Lerp(new Vector3(shoulderOffset, 0f, -distance), aimOffset, AimBlend);
+            Vector3 hipOffset = new Vector3(shoulderOffset, hipHeightOffset, -distance);
+            Vector3 localOffset = Vector3.Lerp(hipOffset, aimOffset, AimBlend);
             transform.SetPositionAndRotation(ResolvePosition(pivot, rotation * localOffset), rotation);
         }
 
