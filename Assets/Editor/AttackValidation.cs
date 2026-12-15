@@ -144,10 +144,8 @@ namespace ProjectU.Editor
             Physics.SyncTransforms();
 
             Combatant enemyShooter = Unit("Enemy Shooter", Vector3.right * 10f, Faction.Enemy);
-            Combatant playerTarget = Unit("Player Head", new Vector3(10f, 0f, 3f), Faction.Player);
+            Combatant playerTarget = Unit("Player Body", new Vector3(10f, 0f, 3f), Faction.Player);
             playerTarget.gameObject.layer = 2; // Existing player uses Ignore Raycast.
-            playerTarget.GetComponent<BoxCollider>().enabled = false;
-            AddHitbox(playerTarget, Vector3.zero, true);
             HitscanAttackData critical = Data<HitscanAttackData>(12f);
             Set(critical, "spreadAngle", 0f);
             Set(critical, "canCritical", true);
@@ -156,12 +154,12 @@ namespace ProjectU.Editor
             Physics.SyncTransforms();
             Check(PlayerActionValidationUtility.For(enemyAttack).TryStart(playerTarget.transform.position), "enemy uses same attack component");
             yield return null;
-            Check(playerTarget.Mortal.HP == 64, "trigger headshot, damage multiplier and Ignore Raycast target");
-            Check(Vector3.Distance(enemyAttack.LastShotEndPoint, playerTarget.transform.position - Vector3.forward * 0.2f) < 0.001f,
-                "debug line stops at target trigger hitbox surface");
+            Check(playerTarget.Mortal.HP == 82, "a critical-capable attack deals normal damage to a player without a weak point");
+            Check(Vector3.Distance(enemyAttack.LastShotEndPoint, playerTarget.transform.position - Vector3.forward * 0.25f) < 0.001f,
+                "debug line stops at the player's Ignore Raycast body collider");
             var immune = new DamageContext(enemyShooter, critical);
             playerTarget.Mortal.IsInvincible = true;
-            Check(DamageResolver.Apply(immune, playerTarget, true) == 0 && playerTarget.Mortal.HP == 64, "Mortal immunity preserved");
+            Check(DamageResolver.Apply(immune, playerTarget) == 0 && playerTarget.Mortal.HP == 82, "Mortal immunity preserved");
             Check(!enemyShooter.CanTarget(enemyShooter) && !enemyShooter.CanTarget(near) &&
                 enemyShooter.CanTarget(near, AttackTargetRule.Friendly), "self exclusion and friendly target rule");
             Set(critical, "damage", float.MaxValue);
@@ -462,6 +460,56 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.1f);
             Check(blockedTarget.Mortal.HP == 100 && blockedSpawn.z < muzzleWall.GetComponent<Collider>().bounds.min.z &&
                 !blockedBullet.LastProjectile.IsActive, "projectile also spawns before wall and returns on impact");
+
+            GameObject tempEnemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath);
+            var tempEnemyFixture = new GameObject("TempEnemy Hitbox Fixture");
+            tempEnemyFixture.transform.SetParent(root.transform, false);
+            tempEnemyFixture.transform.localPosition = new Vector3(190f, 0f, 4f);
+            tempEnemyFixture.SetActive(false);
+            GameObject tempEnemy = Instantiate(tempEnemyPrefab, tempEnemyFixture.transform);
+            tempEnemy.GetComponent<UnityEngine.AI.NavMeshAgent>().enabled = false;
+            tempEnemyFixture.SetActive(true);
+            Combatant tempTarget = tempEnemy.GetComponent<Combatant>();
+            var bodyHitbox = tempEnemy.transform.Find("Body Hitbox").GetComponent<CapsuleCollider>();
+            var headHitbox = tempEnemy.transform.Find("Head").GetComponent<SphereCollider>();
+            Check(bodyHitbox.isTrigger && Hitbox.TryResolve(bodyHitbox, out Combatant bodyTarget, out bool bodyCritical) &&
+                bodyTarget == tempTarget && !bodyCritical, "saved body trigger resolves to the enemy as a normal hit");
+            Check(headHitbox.isTrigger && Hitbox.TryResolve(headHitbox, out Combatant headTarget, out bool headCritical) &&
+                headTarget == tempTarget && headCritical && headHitbox.GetComponent<MeshFilter>().sharedMesh.name == "Sphere",
+                "saved sphere mesh and trigger share the enemy's weak point");
+
+            Combatant tempSource = Unit("TempEnemy Test Shooter", Vector3.right * 190f, Faction.Player);
+            Transform bodyMuzzle = Origin(tempSource, Vector3.up * 1.4f);
+            Vector3 bodyCenter = bodyHitbox.transform.TransformPoint(bodyHitbox.center);
+            Vector3 headCenter = headHitbox.transform.TransformPoint(headHitbox.center);
+            HitscanAttackData tempRifle = Instantiate(AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset"));
+            assets.Add(tempRifle);
+            Set(tempRifle, "enemyPenetrationCount", 1);
+            Set(tempRifle, "spreadAngle", 0f);
+            HitscanAttack tempAttack = Attack<HitscanAttack>(tempSource, tempRifle);
+            PlayerAttackActionBase tempAction = PlayerActionValidationUtility.For(tempAttack);
+            Physics.SyncTransforms();
+            Check(tempAction.TryStart(bodyMuzzle, bodyCenter), "body shot request");
+            yield return null;
+            Check(tempTarget.Mortal.HP == 80, "penetrating rifle deals 20 damage once through overlapping body colliders");
+            Check(tempAction.TryStart(bodyMuzzle, headCenter), "head shot request");
+            yield return null;
+            Check(tempTarget.Mortal.HP == 40, "rifle deals 40 damage through the visible head trigger");
+            Set(tempRifle, "canCritical", false);
+            Check(tempAction.TryStart(bodyMuzzle, headCenter), "normal damage head shot request");
+            yield return null;
+            Check(tempTarget.Mortal.HP == 20, "a critical-disabled attack deals normal damage to the head");
+
+            ProjectileAttackData headBulletData = Data<ProjectileAttackData>(6f);
+            Set(headBulletData, "projectilePrefab", bulletPrefab);
+            Set(headBulletData, "sizeMultiplier", 0.25f);
+            Set(headBulletData, "canCritical", true);
+            ProjectileAttack headBullet = Attack<ProjectileAttack>(tempSource, headBulletData);
+            headBullet.Pool = pool;
+            Check(PlayerActionValidationUtility.For(headBullet).TryStart(bodyMuzzle, headCenter), "small projectile head shot request");
+            yield return new WaitForSeconds(0.55f);
+            Check(tempTarget.Mortal.HP == 8 && !headBullet.LastProjectile.IsActive,
+                "small projectile deals critical damage through the head trigger and returns to the pool");
 
             Combatant lineSource = Unit("Runtime Line", Vector3.right * 200f, Faction.Player);
             lineSource.gameObject.layer = 31;

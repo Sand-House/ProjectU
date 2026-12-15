@@ -85,6 +85,10 @@ namespace ProjectU.Editor
             EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
             Check(savedManager != null && savedManager.Entries.Count == 1 && savedManager.Entries[0].Type == EnemyType.TempEnemy &&
                 savedManager.Entries[0].Prefab == prefab && savedManager.Spawners.Count == 4, "one saved manager owns prefab mappings and four spawners");
+            Combatant player = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
+            Check(!player.GetComponentsInChildren<Hitbox>(true).Any(hitbox => hitbox.IsCritical) &&
+                Hitbox.TryResolve(player.GetComponent<Collider>(), out Combatant playerTarget, out bool playerCritical) &&
+                playerTarget == player && !playerCritical, "saved player body resolves to a normal hit and has no weak point");
             foreach (EnemySpawner spawner in spawners)
             {
                 Check(NewManager(new[] { spawner }, prefab).TrySpawn(EnemyType.TempEnemy, 5, out EnemyAI[] spawned) && spawned.Length == 5, "five units from " + spawner.name);
@@ -133,7 +137,7 @@ namespace ProjectU.Editor
             Check(tiny.TrySpawn(EnemyType.TempEnemy, 1, out EnemyAI[] one), "one unit fits tiny area"); Track(one);
             Check(!tiny.TrySpawn(EnemyType.TempEnemy, 1, out _), "existing unit blocks tiny area");
 
-            EnemySpawnManager playerArea = NewSpawner(Vector3.zero, prefab);
+            EnemySpawnManager playerArea = NewSpawner(Vector3.ProjectOnPlane(player.transform.position, Vector3.up), prefab);
             SetFloat(playerArea, "halfExtent", 0.6f);
             Check(!playerArea.TrySpawn(EnemyType.TempEnemy, 1, out _), "Ignore Raycast player collider blocks spawn");
             EnemySpawnManager boundary = NewSpawner(new Vector3(24.5f, 0f, 10f), prefab);

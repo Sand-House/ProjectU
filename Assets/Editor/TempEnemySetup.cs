@@ -49,6 +49,27 @@ namespace ProjectU.Editor
             visual.transform.localScale = new Vector3(0.9f, 1f, 0.9f);
             UnityEngine.Object.DestroyImmediate(visual.GetComponent<Collider>());
             visual.GetComponent<Renderer>().sharedMaterial = material;
+
+            var body = new GameObject("Body Hitbox");
+            body.transform.SetParent(root.transform, false);
+            var bodyCollider = body.AddComponent<CapsuleCollider>();
+            bodyCollider.center = capsule.center;
+            bodyCollider.height = capsule.height;
+            bodyCollider.radius = capsule.radius;
+            bodyCollider.isTrigger = true;
+            body.AddComponent<Hitbox>();
+
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "Head";
+            head.transform.SetParent(root.transform, false);
+            head.transform.localPosition = new Vector3(0f, 2.2f, 0f);
+            head.transform.localScale = Vector3.one * 0.5f;
+            head.GetComponent<SphereCollider>().isTrigger = true;
+            head.GetComponent<Renderer>().sharedMaterial = material;
+            var headHitbox = new SerializedObject(head.AddComponent<Hitbox>());
+            headHitbox.FindProperty("isCritical").boolValue = true;
+            headHitbox.ApplyModifiedPropertiesWithoutUndo();
+
             Mortal mortal = root.AddComponent<Mortal>();
             Combatant owner = root.AddComponent<Combatant>();
             owner.Faction = Faction.Enemy;
