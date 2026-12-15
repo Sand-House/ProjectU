@@ -9,7 +9,7 @@ namespace ProjectU
         public static int CalculateDamage(in DamageContext context, bool critical)
         {
             if (!context.IsValid) return 0;
-            double value = context.Damage * (critical && context.CanCritical ? (double)context.CriticalMultiplier : 1d);
+            double value = context.Damage * (IsCriticalHit(context, critical) ? (double)context.CriticalMultiplier : 1d);
             return (int)Math.Min(int.MaxValue, Math.Round(value, MidpointRounding.AwayFromZero));
         }
 
@@ -17,14 +17,19 @@ namespace ProjectU
         public static int Apply(in DamageContext context, Combatant target, bool critical = false)
         {
             if (!context.CanHit(target)) return 0;
+            bool hostileTarget = context.SourceFaction != target.Faction;
             bool earnsCharge = context.UltimateChargeOnHit > 0 &&
                 context.SourceFaction == Faction.Player && target.Faction == Faction.Enemy;
             int appliedDamage = target.Mortal.TakeDamage(CalculateDamage(context, critical), context.Attacker);
-            if (appliedDamage > 0 && earnsCharge && context.Source != null &&
-                context.Source.TryGetComponent(out PlayerUltimateGauge gauge))
+            if (appliedDamage <= 0 || context.Source == null) return appliedDamage;
+            if (earnsCharge && context.Source.TryGetComponent(out PlayerUltimateGauge gauge))
                 gauge.ChargeFromHit(context.UltimateChargeOnHit);
+            if (hostileTarget && context.Source != null)
+                context.Source.ConfirmHit(IsCriticalHit(context, critical));
             return appliedDamage;
         }
+
+        private static bool IsCriticalHit(in DamageContext context, bool critical) => critical && context.CanCritical;
 
         // Area attacks select one hit per Combatant; any qualifying critical hitbox wins.
         public static int ApplyArea(in DamageContext context, Collider[] colliders, Predicate<Collider> filter = null)

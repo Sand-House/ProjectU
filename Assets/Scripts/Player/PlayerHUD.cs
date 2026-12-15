@@ -14,6 +14,7 @@ namespace ProjectU
         [SerializeField] private GameObject healthWidget;
         [SerializeField] private GameObject ammoWidget;
         [SerializeField] private GameObject crosshair;
+        [SerializeField] private RectTransform hitMarker;
         [SerializeField] private Text healthNumber;
         [SerializeField] private Text ammoNumber;
         [SerializeField] private Text prompt;
@@ -23,6 +24,12 @@ namespace ProjectU
         [Header("Health State Colors")]
         [SerializeField] private Color healthColor = new Color(0.94f, 0.97f, 1f);
         [SerializeField] private Color lowHealthColor = new Color(1f, 0.28f, 0.24f);
+
+        [Header("Hit Marker")]
+        [SerializeField] private Color hitMarkerColor = Color.white;
+        [SerializeField] private Color criticalHitMarkerColor = new Color(1f, 0.22f, 0.22f);
+        [SerializeField, Min(1f)] private float criticalHitMarkerScale = 1.25f;
+        [SerializeField, Min(0.01f)] private float hitMarkerDuration = 0.16f;
 
         [Header("HUD Text")]
         [Tooltip("{0}: current magazine ammo, {1}: maximum magazine ammo. Supports rich text.")]
@@ -39,6 +46,7 @@ namespace ProjectU
         private const string MissingSceneUIMessage = "PlayerHUD requires its scene Canvas and UI references.";
 
         private Mortal health;
+        private Combatant owner;
         private PlayerStat stat;
         private PlayerCombat combat;
         private PlayerUltimateGauge ultimateGauge;
@@ -53,12 +61,17 @@ namespace ProjectU
         private bool displayedUltimateReady;
         private Rect displayedSafeArea;
         private Vector2Int displayedScreenSize;
+        private Image[] hitMarkerArms;
+        private bool displayedCriticalHit;
+        private double hitMarkerUntil;
+        private double criticalHitMarkerUntil;
 
         public Canvas Canvas => canvas;
 
         private void Awake()
         {
             health = GetComponent<Mortal>();
+            owner = GetComponent<Combatant>();
             stat = GetComponent<PlayerStat>();
             combat = GetComponent<PlayerCombat>();
             ultimateGauge = GetComponent<PlayerUltimateGauge>();
@@ -71,6 +84,7 @@ namespace ProjectU
                 enabled = false;
                 return;
             }
+            if (hitMarker != null) hitMarkerArms = hitMarker.GetComponentsInChildren<Image>(true);
             RefreshPresentation();
             canvas.gameObject.SetActive(isActiveAndEnabled);
         }
@@ -114,8 +128,39 @@ namespace ProjectU
                 }
             }
             RefreshUltimate();
-            crosshair.SetActive(hasHealth && !health.isDead && combat != null && combat.isActiveAndEnabled && !hasInteractionPrompt &&
-                (game == null || (game.isActiveAndEnabled && game.IsGameplayEnabled)));
+            bool showCrosshair = hasHealth && !health.isDead && combat != null && combat.isActiveAndEnabled && !hasInteractionPrompt &&
+                (game == null || (game.isActiveAndEnabled && game.IsGameplayEnabled));
+            crosshair.SetActive(showCrosshair);
+            if (showCrosshair) RefreshHitMarker();
+            else ClearHitMarker();
+        }
+
+        private void HandleHitConfirmed(bool critical)
+        {
+            hitMarkerUntil = Time.unscaledTimeAsDouble + hitMarkerDuration;
+            if (critical) criticalHitMarkerUntil = hitMarkerUntil;
+        }
+
+        private void RefreshHitMarker()
+        {
+            if (hitMarker == null) return;
+            double now = Time.unscaledTimeAsDouble;
+            bool visible = now < hitMarkerUntil;
+            bool critical = now < criticalHitMarkerUntil;
+            if (visible && (!hitMarker.gameObject.activeSelf || critical != displayedCriticalHit))
+            {
+                displayedCriticalHit = critical;
+                hitMarker.localScale = Vector3.one * (critical ? criticalHitMarkerScale : 1f);
+                Color color = critical ? criticalHitMarkerColor : hitMarkerColor;
+                foreach (Image arm in hitMarkerArms) arm.color = color;
+            }
+            hitMarker.gameObject.SetActive(visible);
+        }
+
+        private void ClearHitMarker()
+        {
+            hitMarkerUntil = criticalHitMarkerUntil = 0d;
+            if (hitMarker != null) hitMarker.gameObject.SetActive(false);
         }
 
         private void RefreshUltimate()
@@ -168,12 +213,15 @@ namespace ProjectU
         private void OnEnable()
         {
             if (!viewReady) return;
+            if (owner != null && hitMarker != null) owner.OnHitConfirmed += HandleHitConfirmed;
             RefreshPresentation();
             canvas.gameObject.SetActive(true);
         }
 
         private void OnDisable()
         {
+            if (owner != null) owner.OnHitConfirmed -= HandleHitConfirmed;
+            ClearHitMarker();
             if (canvas != null) canvas.gameObject.SetActive(false);
         }
     }

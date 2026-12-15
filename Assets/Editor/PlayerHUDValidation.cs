@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -131,6 +132,9 @@ namespace ProjectU.Editor
             flow.enabled = true;
             Image fill = hud.Canvas.GetComponentsInChildren<Image>(true).Single(image => image.name == "Health Fill");
             RectTransform crosshair = (RectTransform)hud.Canvas.transform.Find("Crosshair");
+            RectTransform hitMarker = (RectTransform)crosshair.Find("Hit Marker");
+            Check(hitMarker != null && !hitMarker.gameObject.activeSelf && hitMarker.anchoredPosition == Vector2.zero,
+                "saved hit marker starts hidden at the crosshair center");
             Check(hp.text == health.HP.ToString() && Mathf.Approximately(fill.rectTransform.anchorMax.x, 1f), "initial health is full");
             Check(ammo.text.StartsWith(combat.CurrentAmmo + "<") && ammo.text.Contains(" / " + combat.MaxAmmo), "initial magazine uses actual capacity");
             Check(hud.Canvas.sortingOrder < flow.Canvas.sortingOrder && hud.Canvas.GetComponent<GraphicRaycaster>() == null &&
@@ -155,7 +159,9 @@ namespace ProjectU.Editor
 
             int beforeShot = combat.CurrentAmmo;
             Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "real primary shot is accepted");
-            for (int i = 0; i < 25; i++) yield return null;
+            yield return null;
+            Check(!hitMarker.gameObject.activeSelf, "a shot without enemy damage leaves the marker hidden");
+            for (int i = 0; i < 24; i++) yield return null;
             Check(combat.CurrentAmmo == beforeShot - 1 && ammo.text.StartsWith(combat.CurrentAmmo + "<"), "successful shot updates magazine display");
             stat.ReloadSpeedMultiplier = 10f;
             Check(combat.TryReload(), "real reload is accepted");
@@ -172,6 +178,8 @@ namespace ProjectU.Editor
 
             Capture(hud, flow, "Wide", 1920, 1080);
             Capture(hud, flow, "Standard", 1024, 768);
+            using (var markerChecks = ValidateHitMarker(hud, flow, combat, hitMarker).GetEnumerator())
+                while (markerChecks.MoveNext()) yield return markerChecks.Current;
             Check(game.TryStartStage(), "stage starts for reward integration");
             yield return null; yield return null;
             Check(prompt.text == "적을 처치하여 다음 웨이브로 진행하세요", "HUD shows the combat prompt");
@@ -195,6 +203,78 @@ namespace ProjectU.Editor
                 flow.IsDeathVisible && !crosshair.gameObject.activeSelf, "death shows empty health and hides crosshair");
             Check(prompt.text == "플레이어 사망", "HUD shows the death prompt");
             Capture(hud, flow, "Death", 1280, 720);
+        }
+
+        private IEnumerable<object> ValidateHitMarker(PlayerHUD hud, StageFlowUI flow,
+            PlayerCombat combat, RectTransform marker)
+        {
+            var primary = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire);
+            var attack = (HitscanAttack)primary.Attack;
+            var view = combat.AimCamera.GetComponent<PlayerCamera>();
+            var aim = hud.GetComponent<PlayerAim>();
+            var motor = hud.GetComponent<PlayerMotor>();
+            Vector3 playerPosition = hud.transform.position;
+            Vector3 cameraPosition = view.transform.position;
+            Quaternion cameraRotation = view.transform.rotation;
+            float spread = attack.SpreadAngleMultiplier;
+            var fixture = new GameObject("HUD Hit Marker Target");
+            try
+            {
+                view.enabled = aim.enabled = motor.enabled = false;
+                attack.SpreadAngleMultiplier = 0f;
+                hud.transform.position = new Vector3(1000f, 1000f, 1000f);
+                Vector3 muzzle = primary.Origin.position;
+                view.transform.SetPositionAndRotation(muzzle - Vector3.forward * 5f, Quaternion.identity);
+                fixture.transform.position = muzzle + Vector3.forward * 4f;
+                fixture.AddComponent<BoxCollider>();
+                Combatant enemy = fixture.AddComponent<Combatant>();
+                Hitbox hitbox = fixture.AddComponent<Hitbox>();
+                enemy.Mortal.TryInitializeHealth(200);
+                Physics.SyncTransforms();
+
+                Image[] arms = marker.GetComponentsInChildren<Image>(true);
+                Check(arms.Length == 4, "the marker has four diagonal arms");
+                Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "normal hit test fires the Soldier rifle");
+                yield return null;
+                Check(enemy.Mortal.HP == 180 && marker.gameObject.activeInHierarchy &&
+                    marker.localScale == Vector3.one && arms.All(arm => arm.color == Color.white), "body shot shows a white marker");
+                Capture(hud, flow, "NormalHit", 1280, 720);
+
+                yield return new WaitForSecondsRealtime(0.25f);
+                Check(!marker.gameObject.activeSelf, "the marker disappears after the hit feedback duration");
+                yield return new WaitForSeconds(0.35f);
+
+                var serializedHitbox = new SerializedObject(hitbox);
+                serializedHitbox.FindProperty("isCritical").boolValue = true;
+                serializedHitbox.ApplyModifiedPropertiesWithoutUndo();
+                Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "critical hit test fires the Soldier rifle");
+                yield return null;
+                Check(enemy.Mortal.HP == 140 && marker.gameObject.activeInHierarchy &&
+                    Mathf.Approximately(marker.localScale.x, 1.25f) && arms.All(arm => arm.color == new Color(1f, 0.22f, 0.22f)),
+                    "weak-point shot shows a bigger red marker");
+                DamageResolver.Apply(new DamageContext(hud.GetComponent<Combatant>(), attack.Data), enemy);
+                yield return null;
+                Check(marker.localScale.x > 1f && arms.All(arm => arm.color.g < 0.3f),
+                    "a normal hit does not replace the active critical cue");
+                Capture(hud, flow, "CriticalHit", 1280, 720);
+
+                hud.enabled = false;
+                hud.enabled = true;
+                Check(!marker.gameObject.activeSelf, "disabling HUD clears the marker");
+                enemy.Mortal.IsInvincible = true;
+                Check(DamageResolver.Apply(new DamageContext(hud.GetComponent<Combatant>(), attack.Data), enemy, true) == 0,
+                    "invincible enemy takes zero damage");
+                yield return null;
+                Check(!marker.gameObject.activeSelf, "blocked damage leaves the marker hidden");
+            }
+            finally
+            {
+                Destroy(fixture);
+                attack.SpreadAngleMultiplier = spread;
+                hud.transform.position = playerPosition;
+                view.transform.SetPositionAndRotation(cameraPosition, cameraRotation);
+                view.enabled = aim.enabled = motor.enabled = true;
+            }
         }
 
         private void Capture(PlayerHUD hud, StageFlowUI flow, string name, int width, int height)

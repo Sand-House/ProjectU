@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -25,6 +26,8 @@ namespace ProjectU
             }
         }
         public bool IsAlive => isActiveAndEnabled && Mortal != null && !Mortal.isDead;
+        internal event Action<bool> OnHitConfirmed;
+        internal void ConfirmHit(bool critical) => OnHitConfirmed?.Invoke(critical);
         public bool IsGameplayBlocked { get; private set; }
         public void SetGameplayBlocked(bool blocked) => IsGameplayBlocked = blocked;
         public float MovementSpeedMultiplier
