@@ -71,7 +71,7 @@ namespace ProjectU
             HitCollider.enabled = true;
             IsActive = true;
             gameObject.SetActive(true);
-            Body.linearVelocity = direction * speed;
+            Body.linearVelocity = direction * (attackInfo.Speed > 0f ? attackInfo.Speed : speed);
             Body.angularVelocity = Vector3.zero;
             if (owner != null)
                 foreach (Collider target in owner.GetComponentsInChildren<Collider>())

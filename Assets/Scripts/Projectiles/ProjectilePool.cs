@@ -34,15 +34,22 @@ namespace ProjectU
             root.transform.SetParent(transform, false);
             root.SetActive(false);
             inactiveRoot = root.transform;
-            foreach (Entry entry in entries)
-            {
-                if (entry.prefab == null || buckets.ContainsKey(entry.prefab)) continue;
-                entry.capacity = Mathf.Max(1, entry.capacity);
-                var bucket = new Bucket { settings = entry };
-                buckets.Add(entry.prefab, bucket);
-                for (int i = 0; i < Mathf.Clamp(entry.prewarmCount, 0, entry.capacity); i++)
-                    bucket.available.Enqueue(Create(bucket));
-            }
+            foreach (Entry entry in entries) Register(entry);
+        }
+
+        internal void Register(ProjectileBase prefab)
+        {
+            if (!buckets.ContainsKey(prefab)) Register(new Entry { prefab = prefab });
+        }
+
+        private void Register(Entry entry)
+        {
+            if (entry.prefab == null || buckets.ContainsKey(entry.prefab)) return;
+            entry.capacity = Mathf.Max(1, entry.capacity);
+            var bucket = new Bucket { settings = entry };
+            buckets.Add(entry.prefab, bucket);
+            for (int i = 0; i < Mathf.Clamp(entry.prewarmCount, 0, entry.capacity); i++)
+                bucket.available.Enqueue(Create(bucket));
         }
 
         private ProjectileBase Create(Bucket bucket)

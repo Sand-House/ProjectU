@@ -111,7 +111,10 @@ namespace ProjectU.Editor
                 {
                     WaveData wave = migrated.Waves[index];
                     bool correct = wave.SpawnGroups.Count == index + 2 && wave.NextWaveRemainingEnemyThreshold == (index < 2 ? 1 : 0);
-                    foreach (EnemySpawnGroup group in wave.SpawnGroups) correct &= group.Enemies.Count == 1 && group.Enemies[EnemyType.TempEnemy] == 2;
+                    foreach (EnemySpawnGroup group in wave.SpawnGroups)
+                        correct &= group.Enemies.Count == 1 && group.Enemies[EnemyType.TempEnemy] == 1 &&
+                            group.Prefabs.Count == 1 && group.Prefabs[0].Count == 1 &&
+                            group.Prefabs[0].Prefab.GetComponent<EnemyStat>().UnitData.Attacks[0].Data is ProjectileAttackData;
                     check(correct, "migrated wave " + (index + 1) + " retains groups types counts and threshold");
                 }
                 Debug.Log("STAGE DICTIONARY VALIDATION PASSED: " + checks + " checks.");

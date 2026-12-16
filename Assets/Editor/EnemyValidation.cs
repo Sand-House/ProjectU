@@ -131,6 +131,63 @@ namespace ProjectU.Editor
             Check(demo.Where((enemy, index) => Vector3.Distance(enemy.transform.position, initial[index]) > 1f).Any(), "combat fixtures actually navigate");
             EnemyValidationIsolation.DisableDemoEnemies();
 
+            var manager = FindFirstObjectByType<EnemySpawnManager>();
+            var stage = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath);
+            Check(manager.TrySpawnWave(stage.Waves[0], out EnemyAI[] wave), "saved mixed wave spawns");
+            fixtures.AddRange(wave.Select(enemy => enemy.gameObject));
+            Check(wave.Length == 4 && wave.Count(enemy => enemy.Combat.Actions.Single() is EnemyMeleeAttack) == 2 &&
+                wave.Count(enemy => enemy.Combat.Actions.Single() is EnemyProjectileAttack) == 2,
+                "two melee and two projectile enemies select only the configured action");
+            EnemyAI shooterAI = wave.First(enemy => enemy.Combat.Actions[0] is EnemyProjectileAttack);
+            foreach (EnemyAI enemy in wave)
+            {
+                Check(enemy.GetComponent<EnemyMeleeAttack>() != null && enemy.GetComponent<EnemyProjectileAttack>() != null,
+                    "both attack components are inherited");
+                if (enemy != shooterAI) enemy.gameObject.SetActive(false);
+            }
+            var rangedActionComponent = shooterAI.GetComponent<EnemyProjectileAttack>();
+            var launcher = shooterAI.GetComponent<ProjectileAttack>();
+            Check(!shooterAI.GetComponent<EnemyMeleeAttack>().enabled && rangedActionComponent.enabled && rangedActionComponent.Attack == launcher &&
+                shooterAI.Sensor.ViewDistance == 30f && shooterAI.Sensor.ViewAngle == 150f &&
+                shooterAI.GetComponent<Mortal>().HP == 80 && shooterAI.Motor.Agent.speed == 3f &&
+                launcher.Pool == FindFirstObjectByType<ProjectilePool>(), "variant data and scene pool applied at spawn");
+            Check(shooterAI.Motor.Agent.Warp(Vector3.ProjectOnPlane(input.transform.position, Vector3.up) + Vector3.left * 7f), "ranged test position");
+            shooterAI.transform.rotation = Quaternion.LookRotation(Vector3.right);
+            Physics.SyncTransforms();
+            int hpBeforeShot = playerHealth.HP;
+            for (int frame = 0; frame < 90 && launcher.LastProjectile == null; frame++) yield return null;
+            ProjectileBase bullet = launcher.LastProjectile;
+            Check(bullet != null && bullet.IsActive && bullet.Owner == shooterAI.gameObject &&
+                Mathf.Approximately(bullet.EffectiveLifeTime, 3f) && Mathf.Approximately(bullet.GetComponent<Rigidbody>().linearVelocity.magnitude, 8f) &&
+                playerHealth.HP == hpBeforeShot && rangedActionComponent.CooldownRemaining > 0f, "configured projectile launches before impact");
+            Transform bodyVisual = shooterAI.transform.Find("Capsule Visual");
+            Check(bodyVisual.localPosition.z < -0.1f && Mathf.Approximately(bodyVisual.localPosition.y, 1f),
+                "ranged animation reaches the release pose at the correct body height");
+            for (int frame = 0; frame < 90 && bullet.IsActive; frame++) yield return null;
+            Check(!bullet.IsActive && playerHealth.HP == hpBeforeShot - 10, "pooled shot damages the scene player once");
+            Check(Vector3.Distance(bodyVisual.localPosition, Vector3.up) < 0.001f, "recovery restores the visual");
+            shooterAI.gameObject.SetActive(false);
+
+            var hybridFixture = new GameObject("Hybrid Enemy Fixture");
+            fixtures.Add(hybridFixture);
+            hybridFixture.SetActive(false);
+            GameObject hybrid = Instantiate(prefab, shooterAI.transform.position, shooterAI.transform.rotation, hybridFixture.transform);
+            EnemyStat hybridStat = hybrid.GetComponent<EnemyStat>();
+            EnemyUnitData hybridData = Instantiate(hybridStat.UnitData);
+            dataCopies.Add(hybridData);
+            EnemyUnitData.AttackSettings rangedSettings = shooterAI.GetComponent<EnemyStat>().UnitData.Attacks[0];
+            EnemyUnitData.AttackSettings meleeSettings = hybridData.Attacks[0];
+            Set(hybridData, "attacks", new[] { rangedSettings, meleeSettings });
+            Set(hybridStat, "unitData", hybridData);
+            hybridFixture.SetActive(true);
+            var hybridRanged = hybrid.GetComponent<EnemyProjectileAttack>();
+            var hybridMelee = hybrid.GetComponent<EnemyMeleeAttack>();
+            Check(hybrid.GetComponent<EnemyCombat>().Actions.SequenceEqual(new EnemyActionBase[] { hybridRanged, hybridMelee }) &&
+                hybridRanged.enabled && hybridRanged.Attack.Data == rangedSettings.Data && hybridRanged.WindupTime == rangedSettings.WindupTime &&
+                hybridMelee.enabled && hybridMelee.Attack.Data == meleeSettings.Data && hybridMelee.WindupTime == meleeSettings.WindupTime,
+                "both attacks initialize independently and combat preserves the asset order before the first frame");
+            hybridFixture.SetActive(false);
+
             arena = new GameObject("Isolated Enemy Arena");
             arena.transform.position = new Vector3(100f, 0f, 100f);
             Box("Floor", new Vector3(0f, -0.1f, 0f), new Vector3(24f, 0.2f, 24f));
@@ -318,6 +375,9 @@ namespace ProjectU.Editor
             Check(saved.MaxHealth == 100 && Mathf.Approximately(saved.MoveSpeed, 3.5f) &&
                 saved.AttackMultiplier == 1f && saved.AttackSpeed == 1f, "saved stat asset preserves demo balance");
             EnemyStatData data = Instantiate(saved); dataCopies.Add(data);
+            EnemyUnitData unitData = Instantiate(prefab.GetComponent<EnemyStat>().UnitData);
+            dataCopies.Add(unitData);
+            Set(unitData, "stats", data);
             Set(data, "maxHealth", -10); Set(data, "moveSpeed", -1f);
             Set(data, "attackMultiplier", float.NaN); Set(data, "attackSpeed", float.PositiveInfinity);
             Check(data.MaxHealth == 1 && data.MoveSpeed == 0f && data.AttackMultiplier == 0f && data.AttackSpeed == 0.01f,
@@ -333,7 +393,7 @@ namespace ProjectU.Editor
             GameObject second = Instantiate(prefab, new Vector3(110f, 0f, 94f), Quaternion.identity, group.transform);
             foreach (GameObject unit in new[] { first, second })
             {
-                Set(unit.GetComponent<EnemyStat>(), "data", data);
+                Set(unit.GetComponent<EnemyStat>(), "unitData", unitData);
                 unit.GetComponent<EnemySensor>().enabled = false;
                 // Conflicting component values prove the asset is authoritative on activation.
                 Set(unit.GetComponent<Mortal>(), "hp", 17);
@@ -362,7 +422,7 @@ namespace ProjectU.Editor
                 "live units keep their spawn snapshot when shared data changes");
             var laterGroup = new GameObject("Later Stat Fixture"); fixtures.Add(laterGroup); laterGroup.SetActive(false);
             GameObject later = Instantiate(prefab, new Vector3(110f, 0f, 98f), Quaternion.identity, laterGroup.transform);
-            Set(later.GetComponent<EnemyStat>(), "data", data);
+            Set(later.GetComponent<EnemyStat>(), "unitData", unitData);
             later.GetComponent<EnemySensor>().enabled = false;
             laterGroup.SetActive(true);
             Check(later.GetComponent<Mortal>().HP == 480 && later.GetComponent<NavMeshAgent>().speed == 1f &&

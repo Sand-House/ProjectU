@@ -13,11 +13,27 @@ namespace ProjectU
         [SerializeField] private LayerMask obstructionMask = ~0;
         private Vector3 committedDirection;
         private EnemyStat stat;
+        protected EnemyUnitData UnitData => stat != null ? stat.UnitData : null;
         public AttackBase Attack => attack;
         public override bool IsAttackAction => true;
         public override float SpeedMultiplier => stat != null && stat.IsInitialized ? stat.AttackSpeed : base.SpeedMultiplier;
 
         protected virtual void Awake() => stat = GetComponent<EnemyStat>();
+
+        protected void ConfigureAttack(AttackBase executor, EnemyUnitData.AttackSettings settings)
+        {
+            attack = executor;
+            damageMultiplier = settings.DamageMultiplier;
+            ConfigureAction(settings.WindupTime, settings.RecoveryTime, settings.Cooldown,
+                settings.RequiresGrounded, settings.CanMove);
+        }
+
+        protected void ConfigureRange(EnemyUnitData unit)
+        {
+            attackDistance = unit.ProjectileRange;
+            facingTolerance = unit.FacingTolerance;
+            obstructionMask = unit.ObstructionMask;
+        }
 
         public override bool IsInPosition(Combatant candidate)
         {

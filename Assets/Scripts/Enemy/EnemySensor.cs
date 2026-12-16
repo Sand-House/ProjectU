@@ -19,6 +19,18 @@ namespace ProjectU
         public Vector3 EyePosition => transform.TransformPoint(eyeOffset);
         public void SetPlayer(Combatant value) { player = value; nextScan = 0d; }
 
+        private void Awake()
+        {
+            if (!TryGetComponent(out EnemyStat stat) || stat.UnitData == null) return;
+
+            EnemyUnitData unit = stat.UnitData;
+            viewDistance = unit.ViewDistance;
+            viewAngle = unit.ViewAngle;
+            eyeOffset = unit.EyeOffset;
+            scanInterval = unit.ScanInterval;
+            obstructionMask = unit.ObstructionMask;
+        }
+
         public bool TryDetect(out Combatant detected)
         {
             detected = null;
@@ -63,10 +75,14 @@ namespace ProjectU
         }
         private void OnDrawGizmosSelected()
         {
+            EnemyUnitData unit = !Application.isPlaying && TryGetComponent(out EnemyStat stat) ? stat.UnitData : null;
+            Vector3 eye = unit != null ? transform.TransformPoint(unit.EyeOffset) : EyePosition;
+            float distance = unit != null ? unit.ViewDistance : viewDistance;
+            float halfAngle = (unit != null ? unit.ViewAngle : viewAngle) * 0.5f;
             Gizmos.color = Color.cyan;
-            Gizmos.DrawWireSphere(EyePosition, viewDistance);
-            Gizmos.DrawRay(EyePosition, Quaternion.AngleAxis(-viewAngle * 0.5f, Vector3.up) * transform.forward * viewDistance);
-            Gizmos.DrawRay(EyePosition, Quaternion.AngleAxis(viewAngle * 0.5f, Vector3.up) * transform.forward * viewDistance);
+            Gizmos.DrawWireSphere(eye, distance);
+            Gizmos.DrawRay(eye, Quaternion.AngleAxis(-halfAngle, Vector3.up) * transform.forward * distance);
+            Gizmos.DrawRay(eye, Quaternion.AngleAxis(halfAngle, Vector3.up) * transform.forward * distance);
         }
     }
 }

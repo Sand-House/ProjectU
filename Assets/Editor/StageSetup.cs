@@ -90,18 +90,23 @@ namespace ProjectU.Editor
                 data = ScriptableObject.CreateInstance<StageData>();
                 var stageSettings = new SerializedObject(data);
                 SerializedProperty waves = stageSettings.FindProperty("waves"); waves.arraySize = 3;
-                int[][] counts = { new[] { 2, 2 }, new[] { 2, 2, 2 }, new[] { 2, 2, 2, 2 } };
-                for (int wave = 0; wave < counts.Length; wave++)
+                EnemyAI ranged = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.ProjectilePrefabPath).GetComponent<EnemyAI>();
+                for (int wave = 0; wave < waves.arraySize; wave++)
                 {
                     SerializedProperty value = waves.GetArrayElementAtIndex(wave);
                     value.FindPropertyRelative("nextWaveRemainingEnemyThreshold").intValue = wave < 2 ? 1 : 0;
-                    SerializedProperty groups = value.FindPropertyRelative("spawnGroups"); groups.arraySize = counts[wave].Length;
+                    SerializedProperty groups = value.FindPropertyRelative("spawnGroups"); groups.arraySize = wave + 2;
                     for (int group = 0; group < groups.arraySize; group++)
                     {
-                        SerializedProperty enemies = groups.GetArrayElementAtIndex(group).FindPropertyRelative("enemies")
+                        SerializedProperty entry = groups.GetArrayElementAtIndex(group);
+                        SerializedProperty prefabs = entry.FindPropertyRelative("prefabs");
+                        prefabs.arraySize = 1;
+                        prefabs.GetArrayElementAtIndex(0).FindPropertyRelative("prefab").objectReferenceValue = ranged;
+                        prefabs.GetArrayElementAtIndex(0).FindPropertyRelative("count").intValue = 1;
+                        SerializedProperty enemies = entry.FindPropertyRelative("enemies")
                             .FindPropertyRelative("_serializedList"); enemies.arraySize = 1;
                         enemies.GetArrayElementAtIndex(0).FindPropertyRelative("Key").intValue = (int)EnemyType.TempEnemy;
-                        enemies.GetArrayElementAtIndex(0).FindPropertyRelative("Value").intValue = counts[wave][group];
+                        enemies.GetArrayElementAtIndex(0).FindPropertyRelative("Value").intValue = 1;
                     }
                 }
                 stageSettings.ApplyModifiedPropertiesWithoutUndo();
@@ -132,6 +137,8 @@ namespace ProjectU.Editor
                 points.arraySize = spawners.Length;
                 for (int index = 0; index < spawners.Length; index++) points.GetArrayElementAtIndex(index).objectReferenceValue = spawners[index];
             }
+            if (settings.FindProperty("projectilePool").objectReferenceValue == null)
+                settings.FindProperty("projectilePool").objectReferenceValue = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
             settings.FindProperty("player").objectReferenceValue = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
             settings.ApplyModifiedPropertiesWithoutUndo();
             ConfigureGameFlow(manager, data);

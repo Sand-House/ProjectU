@@ -43,6 +43,7 @@ namespace ProjectU
         internal float WindupProgress => pending && executeAt > windupStartedAt
             ? Mathf.Clamp01((float)((Time.timeAsDouble - windupStartedAt) / (executeAt - windupStartedAt)))
             : 1f;
+        internal float RecoveryProgress => executionRecovery > 0f ? 1f - RecoveryRemaining / executionRecovery : 1f;
         public float CooldownRemaining => (float)Math.Max(0d, cooldownEndsAt - Time.timeAsDouble);
         public float RecoveryRemaining => (float)Math.Max(0d, recoveryEndsAt - Time.timeAsDouble);
         public bool CanStart => CanStartWithContext(default);
@@ -56,6 +57,15 @@ namespace ProjectU
         public event Action OnCompleted;
         public event Action OnFailed;
         public event Action<ActionCancelReason> OnCancelled;
+
+        protected void ConfigureAction(float windup, float recovery, float cooldown, bool requiresGrounded, bool canMove)
+        {
+            windupTime = windup;
+            recoveryTime = recovery;
+            this.cooldown = cooldown;
+            this.requiresGrounded = requiresGrounded;
+            this.canMove = canMove;
+        }
 
         public bool Blocks(ActionBase requested) => HasActionLock && BlocksCore(requested);
         protected virtual bool BlocksCore(ActionBase requested) => true;

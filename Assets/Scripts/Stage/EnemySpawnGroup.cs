@@ -11,6 +11,18 @@ namespace ProjectU
     [Serializable]
     public sealed class EnemySpawnGroup
     {
+        [Serializable]
+        public struct PrefabCount
+        {
+            [SerializeField] private EnemyAI prefab;
+            [SerializeField, Min(1)] private int count;
+            public EnemyAI Prefab => prefab;
+            public int Count => count;
+        }
+
+        [SerializeField] private PrefabCount[] prefabs = Array.Empty<PrefabCount>();
+        public IReadOnlyList<PrefabCount> Prefabs => prefabs;
+
         [SerializeField, SerializedDictionary("Enemy Type", "Count")]
         private SerializedDictionary<EnemyType, int> enemies = new SerializedDictionary<EnemyType, int>();
         public IReadOnlyDictionary<EnemyType, int> Enemies => enemies;
@@ -28,7 +40,7 @@ namespace ProjectU
         public bool TryValidate(out string error, out int count)
         {
             error = null; count = 0;
-            if (enemies == null || enemies.Count == 0) { error = "A spawn group must contain enemies."; return false; }
+            if (enemies == null || (enemies.Count == 0 && prefabs.Length == 0)) { error = "A spawn group must contain enemies."; return false; }
 #if UNITY_EDITOR
             if (!TryValidateSerializedRows(out error)) return false;
 #endif
@@ -40,10 +52,16 @@ namespace ProjectU
                 { error = "Enemy counts must be positive and fit in an integer."; return false; }
                 count += entry.Value;
             }
+            foreach (PrefabCount entry in prefabs)
+            {
+                if (entry.Prefab == null || entry.Count <= 0 || entry.Count > int.MaxValue - count)
+                { error = "Each direct spawn needs a prefab and a positive count within the group limit."; return false; }
+                count += entry.Count;
+            }
             return true;
         }
 
-        internal EnemySpawnGroup Copy() => new EnemySpawnGroup(enemies);
+        internal EnemySpawnGroup Copy() => new EnemySpawnGroup(enemies) { prefabs = (PrefabCount[])prefabs.Clone() };
 
 #if UNITY_EDITOR
         // The package deliberately preserves duplicate Inspector rows, but hides duplicates in

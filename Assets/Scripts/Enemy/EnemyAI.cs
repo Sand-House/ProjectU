@@ -31,7 +31,7 @@ namespace ProjectU
         }
         private void OnEnable()
         {
-            if (!GetComponent<EnemyStat>().IsInitialized)
+            if (!GetComponent<EnemyStat>().IsInitialized || !Combat.IsInitialized)
             {
                 enabled = false;
                 return;

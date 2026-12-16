@@ -89,6 +89,22 @@ namespace ProjectU.Editor
             Check(!player.GetComponentsInChildren<Hitbox>(true).Any(hitbox => hitbox.IsCritical) &&
                 Hitbox.TryResolve(player.GetComponent<Collider>(), out Combatant playerTarget, out bool playerCritical) &&
                 playerTarget == player && !playerCritical, "saved player body resolves to a normal hit and has no weak point");
+            WaveData mixedWave = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath).Waves[0];
+            EnemySpawnManager unregistered = NewManager(spawners, prefab);
+            Check(!unregistered.TrySpawnWave(mixedWave, out _) && EnemyCount() == 0, "missing pool rejects the whole wave");
+            var emptyPool = unregistered.gameObject.AddComponent<ProjectilePool>();
+            var configuration = new SerializedObject(unregistered);
+            configuration.FindProperty("projectilePool").objectReferenceValue = emptyPool;
+            configuration.ApplyModifiedPropertiesWithoutUndo();
+            Check(unregistered.TrySpawnWave(mixedWave, out EnemyAI[] mixedEnemies) && emptyPool.TotalCount > 0 &&
+                mixedEnemies.Count(enemy => enemy.GetComponent<ProjectileAttack>().Pool == emptyPool) == 2,
+                "mixed wave registers the projectile in an empty pool and binds both shooters");
+            foreach (EnemyAI enemy in mixedEnemies)
+            {
+                enemy.gameObject.SetActive(false);
+                Destroy(enemy.gameObject);
+            }
+
             foreach (EnemySpawner spawner in spawners)
             {
                 Check(NewManager(new[] { spawner }, prefab).TrySpawn(EnemyType.TempEnemy, 5, out EnemyAI[] spawned) && spawned.Length == 5, "five units from " + spawner.name);

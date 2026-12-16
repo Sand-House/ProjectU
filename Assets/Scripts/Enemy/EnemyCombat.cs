@@ -8,7 +8,31 @@ namespace ProjectU
     {
         [SerializeField, Tooltip("Selection priority, first available action wins. Each action owns its timers.")]
         private EnemyActionBase[] actions = Array.Empty<EnemyActionBase>();
+        private bool usesUnitData;
         public System.Collections.Generic.IReadOnlyList<EnemyActionBase> Actions => actions;
+        internal bool IsInitialized { get; private set; }
+
+        private void Awake()
+        {
+            EnemyUnitData unit = TryGetComponent(out EnemyStat stat) ? stat.UnitData : null;
+            usesUnitData = unit != null;
+            if (usesUnitData)
+            {
+                if (!unit.TryValidate(out _) || !TryGetComponent(out EnemyMeleeAttack melee) ||
+                    !TryGetComponent(out EnemyProjectileAttack projectile))
+                {
+                    Debug.LogError("EnemyCombat requires valid attack settings and both attack components.", this);
+                    enabled = false;
+                    return;
+                }
+
+                actions = new EnemyActionBase[unit.Attacks.Count];
+                for (int index = 0; index < actions.Length; index++)
+                    actions[index] = unit.Attacks[index].Data is MeleeAttackData ? melee : projectile;
+            }
+            IsInitialized = true;
+        }
+
         public bool IsBusy
         {
             get
@@ -38,6 +62,8 @@ namespace ProjectU
         }
         private void OnEnable()
         {
+            if (usesUnitData) return;
+
             var seen = new System.Collections.Generic.HashSet<EnemyActionBase>();
             var executors = new System.Collections.Generic.HashSet<AttackBase>();
             foreach (EnemyActionBase action in actions)

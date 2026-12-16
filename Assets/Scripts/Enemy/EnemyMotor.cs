@@ -19,7 +19,25 @@ namespace ProjectU
         public bool IsGrounded => isActiveAndEnabled && Agent.enabled && Agent.isOnNavMesh && !Agent.isOnOffMeshLink;
         public bool HasCompletePath => IsGrounded && !Agent.pathPending && Agent.hasPath && Agent.pathStatus == NavMeshPathStatus.PathComplete;
 
-        private void Awake() { owner = GetComponent<Combatant>(); Agent.updateRotation = false; }
+        private void Awake()
+        {
+            owner = GetComponent<Combatant>();
+            Agent.updateRotation = false;
+            if (!TryGetComponent(out EnemyStat stat) || !stat.IsInitialized) return;
+
+            EnemyUnitData unit = stat.UnitData;
+            EnemyStatData stats = unit != null ? unit.Stats : stat.Data;
+            Agent.speed = stats.MoveSpeed;
+            if (unit == null) return;
+
+            repathInterval = stats.RepathInterval;
+            sampleDistance = stats.SampleDistance;
+            turnSpeed = stats.TurnSpeed;
+            Agent.angularSpeed = turnSpeed;
+            Agent.acceleration = stats.Acceleration;
+            Agent.stoppingDistance = stats.StoppingDistance;
+        }
+
         public void Chase(Vector3 point)
         {
             if (!wantsMove) nextRepath = 0d;

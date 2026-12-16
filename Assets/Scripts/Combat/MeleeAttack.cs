@@ -6,6 +6,7 @@ namespace ProjectU
     {
         [SerializeField] private MeleeAttackData data;
         public override AttackDataBase Data => data;
+        internal void SetData(MeleeAttackData value) => data = value;
 
         protected override bool ExecuteAttack(ActionBase action, Vector3 origin, Vector3 direction, in DamageContext context,
             int bonusEnemyPenetration)

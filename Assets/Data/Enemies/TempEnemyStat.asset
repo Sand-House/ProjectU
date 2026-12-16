@@ -14,5 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyStatData
   maxHealth: 100
   moveSpeed: 3.5
+  acceleration: 16
+  turnSpeed: 540
+  stoppingDistance: 1.6
+  repathInterval: 0.2
+  sampleDistance: 2
   attackMultiplier: 1
   attackSpeed: 1

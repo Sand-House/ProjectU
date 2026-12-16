@@ -20,6 +20,7 @@ namespace ProjectU
         [SerializeField] private Entry[] entries = Array.Empty<Entry>();
         [SerializeField] private EnemySpawner[] spawners = Array.Empty<EnemySpawner>();
         [SerializeField] private Combatant player;
+        [SerializeField] private ProjectilePool projectilePool;
         // Covers callbacks during Instantiate, including calls into another manager.
         private static bool transactionInProgress;
         private IReadOnlyList<EnemySpawner> lastUsedSpawners = Array.Empty<EnemySpawner>();
@@ -75,6 +76,8 @@ namespace ProjectU
                     EnemyAI enemy = EnemySpawner.Create(placement);
                     created.Add(enemy);
                     enemy.Sensor.SetPlayer(player);
+                    if (enemy.TryGetComponent(out EnemyProjectileAttack action) && action.enabled)
+                        action.BindPool(projectilePool);
                 }
                 foreach (EnemyAI enemy in created)
                     if (enemy == null || !enemy.isActiveAndEnabled || !enemy.GetComponent<EnemyStat>().IsInitialized ||
@@ -145,7 +148,7 @@ namespace ProjectU
         private bool TryBuildRegistry(out Dictionary<EnemyType, EnemyAI> registry, out string error)
         {
             registry = new Dictionary<EnemyType, EnemyAI>(); error = null;
-            if (entries == null || entries.Length == 0) { error = "Register at least one enemy prefab."; return false; }
+            if (entries == null) { error = "Missing prefab registry."; return false; }
             foreach (Entry entry in entries)
             {
                 if (entry == null || !Enum.IsDefined(typeof(EnemyType), entry.Type) || registry.ContainsKey(entry.Type))
@@ -157,21 +160,42 @@ namespace ProjectU
             return true;
         }
 
-        private static bool TryResolve(WaveData wave, Dictionary<EnemyType, EnemyAI> registry,
+        private bool TryResolve(WaveData wave, Dictionary<EnemyType, EnemyAI> registry,
             out EnemySpawner.PrefabRequest[][] requests, out string error)
         {
             error = null; requests = new EnemySpawner.PrefabRequest[wave.SpawnGroups.Count][];
             for (int group = 0; group < requests.Length; group++)
             {
                 // A map has no gameplay ordering contract. Use enum values for stable result order.
-                var entries = new List<KeyValuePair<EnemyType, int>>(wave.SpawnGroups[group].Enemies);
+                EnemySpawnGroup spawnGroup = wave.SpawnGroups[group];
+                var entries = new List<KeyValuePair<EnemyType, int>>(spawnGroup.Enemies);
                 entries.Sort((left, right) => left.Key.CompareTo(right.Key));
-                requests[group] = new EnemySpawner.PrefabRequest[entries.Count];
+                requests[group] = new EnemySpawner.PrefabRequest[entries.Count + spawnGroup.Prefabs.Count];
                 for (int index = 0; index < entries.Count; index++)
                 {
                     if (!registry.TryGetValue(entries[index].Key, out EnemyAI prefab))
                     { error = $"No prefab is registered for {entries[index].Key}."; return false; }
                     requests[group][index] = new EnemySpawner.PrefabRequest(prefab, entries[index].Value);
+                }
+                for (int index = 0; index < spawnGroup.Prefabs.Count; index++)
+                {
+                    EnemySpawnGroup.PrefabCount entry = spawnGroup.Prefabs[index];
+                    if (!EnemySpawner.TryGetShape(entry.Prefab, out _))
+                    { error = "Invalid direct enemy prefab."; return false; }
+                    requests[group][entries.Count + index] = new EnemySpawner.PrefabRequest(entry.Prefab, entry.Count);
+                }
+                var seen = new HashSet<EnemyAI>();
+                foreach (EnemySpawner.PrefabRequest request in requests[group])
+                {
+                    EnemyAI prefab = request.Prefab;
+                    if (!seen.Add(prefab))
+                    { error = $"Duplicate prefab {prefab.name} in a spawn group."; return false; }
+                    EnemyUnitData unit = prefab.GetComponent<EnemyStat>().UnitData;
+                    if (unit == null) continue;
+                    if (!unit.TryValidate(out ProjectileBase projectile))
+                    { error = $"Invalid attack settings on {prefab.name}."; return false; }
+                    if (projectile != null && (projectilePool == null || !projectilePool.isActiveAndEnabled))
+                    { error = $"A projectile pool is required for {prefab.name}."; return false; }
                 }
             }
             return true;
