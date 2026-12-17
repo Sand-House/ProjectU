@@ -4,6 +4,7 @@ namespace ProjectU
     public enum EnemyType
     {
         TempEnemy = 0,
-        TempProjectileEnemy = 4
+        TempProjectileEnemy = 4,
+        Striker = 5
     }
 }

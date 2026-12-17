@@ -6954,8 +6954,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemySpawnManager
   entries:
-  - type: 0
-    prefab: {fileID: 3503029047104138607, guid: aa2520e96291dd742977de01b2ff3c3d, type: 3}
+  - type: 5
+    prefab: {fileID: 1626502900456722800, guid: cef48ae678381074d81216136d9a9a92, type: 3}
   - type: 4
     prefab: {fileID: 6763728159930809864, guid: 751f36ec933cc3549a1320fafdfab3d4, type: 3}
   spawners:

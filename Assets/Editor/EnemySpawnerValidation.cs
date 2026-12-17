@@ -82,10 +82,11 @@ namespace ProjectU.Editor
             Check(FindObjectsByType<EnemyAI>(FindObjectsSortMode.None).Length == 0, "no automatic spawning after startup");
             Time.timeScale = 0f; // Explicit requests may prepare a stage while gameplay is paused.
             EnemyAI prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath).GetComponent<EnemyAI>();
+            EnemyAI strikerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath).GetComponent<EnemyAI>();
             EnemyAI projectilePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.ProjectilePrefabPath).GetComponent<EnemyAI>();
             EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
             Check(savedManager != null && savedManager.Entries.Count == 2 && savedManager.Spawners.Count == 4 &&
-                savedManager.Entries.Any(entry => entry.Type == EnemyType.TempEnemy && entry.Prefab == prefab) &&
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.Striker && entry.Prefab == strikerPrefab) &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.TempProjectileEnemy && entry.Prefab == projectilePrefab),
                 "one saved manager registers both enemy prefabs and four spawners");
             Combatant player = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
@@ -93,7 +94,7 @@ namespace ProjectU.Editor
                 Hitbox.TryResolve(player.GetComponent<Collider>(), out Combatant playerTarget, out bool playerCritical) &&
                 playerTarget == player && !playerCritical, "saved player body resolves to a normal hit and has no weak point");
             WaveData mixedWave = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath).Waves[0];
-            EnemySpawnManager mixedManager = NewManager(spawners, prefab, projectilePrefab);
+            EnemySpawnManager mixedManager = NewManager(spawners, strikerPrefab, projectilePrefab, EnemyType.Striker);
             Check(!mixedManager.TrySpawnWave(mixedWave, out _) && EnemyCount() == 0 &&
                 mixedManager.LastError.Contains("projectile pool"), "missing pool rejects the whole wave");
             var emptyPool = mixedManager.gameObject.AddComponent<ProjectilePool>();
@@ -203,7 +204,7 @@ namespace ProjectU.Editor
                 for (int seed = 0; seed < 8; seed++)
                 {
                     UnityEngine.Random.InitState(seed);
-                    var wave = new WaveData(0, Group(1), Group(2), Group(3), Group(4));
+                    var wave = new WaveData(0, Enumerable.Range(1, 4).Select(count => Group(count, EnemyType.Striker)).ToArray());
                     int frame = Time.frameCount;
                     Check(savedManager.TrySpawnWave(wave, out EnemyAI[] batch) && batch.Length == 10, "four groups spawn as one wave " + seed);
                     Track(batch);
@@ -261,7 +262,8 @@ namespace ProjectU.Editor
             Check(new WaveData(999, Group(2)).TryValidate(true, out _), "final wave threshold is unused authoring data");
         }
 
-        private static EnemySpawnGroup Group(int count) => new EnemySpawnGroup(new SerializedDictionary<EnemyType, int> { { EnemyType.TempEnemy, count } });
+        private static EnemySpawnGroup Group(int count, EnemyType type = EnemyType.TempEnemy)
+            => new EnemySpawnGroup(new SerializedDictionary<EnemyType, int> { { type, count } });
 
         private EnemySpawnManager NewSpawner(Vector3 position, EnemyAI prefab, EnemyAI second = null)
         {
@@ -270,7 +272,8 @@ namespace ProjectU.Editor
             return NewManager(new[] { spawner }, prefab, second);
         }
 
-        private EnemySpawnManager NewManager(EnemySpawner[] spawners, EnemyAI prefab, EnemyAI second = null)
+        private EnemySpawnManager NewManager(EnemySpawner[] spawners, EnemyAI prefab, EnemyAI second = null,
+            EnemyType firstType = EnemyType.TempEnemy)
         {
             GameObject root = new GameObject("Test Spawn Manager"); fixtures.Add(root); root.transform.position = spawners[0].transform.position;
             EnemySpawnManager manager = root.AddComponent<EnemySpawnManager>();
@@ -279,7 +282,7 @@ namespace ProjectU.Editor
             for (int index = 0; index < spawners.Length; index++) points.GetArrayElementAtIndex(index).objectReferenceValue = spawners[index];
             settings.FindProperty("player").objectReferenceValue = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
             SerializedProperty entries = settings.FindProperty("entries"); entries.arraySize = second == null ? 1 : 2;
-            entries.GetArrayElementAtIndex(0).FindPropertyRelative("type").intValue = (int)EnemyType.TempEnemy;
+            entries.GetArrayElementAtIndex(0).FindPropertyRelative("type").intValue = (int)firstType;
             entries.GetArrayElementAtIndex(0).FindPropertyRelative("prefab").objectReferenceValue = prefab;
             if (second != null)
             {

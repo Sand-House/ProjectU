@@ -141,6 +141,11 @@ namespace ProjectU.Editor
             Check(wave.All(enemy => enemy.Combat.Actions.Single() is EnemyAttackAction attack && attack.Attack.Data.Damage == 1f &&
                 enemy.GetComponent<EnemyStat>().AttackMultiplier == (attack is EnemyMeleeAttack ? 15f : 10f)),
                 "spawned units use base damage 1 and balance damage through their own stats");
+            var strikerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Striker.asset");
+            EnemyAI[] strikers = wave.Where(enemy => enemy.GetComponent<EnemyStat>().UnitData == strikerData).ToArray();
+            Check(strikerData != null && strikers.Length == 2 &&
+                JsonUtility.ToJson(strikerData.Stats) == JsonUtility.ToJson(prefab.GetComponent<EnemyStat>().UnitData.Stats),
+                "the saved wave spawns two Strikers with the original melee stats");
             EnemyAI shooterAI = wave.First(enemy => enemy.Combat.Actions[0] is EnemyProjectileAttack);
             foreach (EnemyAI enemy in wave)
             {
@@ -170,6 +175,8 @@ namespace ProjectU.Editor
             Check(!bullet.IsActive && playerHealth.HP == hpBeforeShot - 10, "pooled shot damages the scene player once");
             Check(Vector3.Distance(bodyVisual.localPosition, Vector3.up) < 0.001f, "recovery restores the visual");
             shooterAI.gameObject.SetActive(false);
+            IEnumerator strikerTests = ValidateStriker(strikers[0], input.GetComponent<Combatant>());
+            while (strikerTests.MoveNext()) yield return strikerTests.Current;
 
             var hybridFixture = new GameObject("Hybrid Enemy Fixture");
             fixtures.Add(hybridFixture);
@@ -392,6 +399,44 @@ namespace ProjectU.Editor
 
             IEnumerator statTests = ValidateStats(prefab);
             while (statTests.MoveNext()) yield return statTests.Current;
+        }
+
+        private IEnumerator ValidateStriker(EnemyAI striker, Combatant player)
+        {
+            striker.gameObject.SetActive(true);
+            MeshRenderer[] visible = striker.GetComponentsInChildren<MeshRenderer>().Where(renderer => renderer.enabled).ToArray();
+            Check(visible.Length == 1 &&
+                AssetDatabase.GetAssetPath(visible[0].GetComponent<MeshFilter>().sharedMesh) == "Assets/Characters/Striker/Striker Tripo.fbx" &&
+                striker.GetComponentInChildren<Animator>() == null && !striker.GetComponent<EnemyAnimation>().enabled,
+                "Striker displays only the imported model without an active animation");
+            Vector3 nearPlayer = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 1.7f;
+            Check(striker.Motor.Agent.Warp(nearPlayer), "spawned Striker can reach a test position on the saved NavMesh");
+            striker.transform.rotation = Quaternion.LookRotation(Vector3.right);
+            Physics.SyncTransforms();
+            int playerHp = player.Mortal.HP;
+            for (int frame = 0; frame < 90 && player.Mortal.HP == playerHp; frame++) yield return null;
+            Check(player.Mortal.HP == playerHp - 15 && striker.State == EnemyState.Combat,
+                "Striker detects the scene player and hits for 15 with its melee action");
+            striker.enabled = false;
+
+            Transform head = striker.GetComponentsInChildren<Hitbox>().Single(hitbox => hitbox.IsCritical).transform;
+            var shooter = new GameObject("Striker Rifle Probe");
+            fixtures.Add(shooter);
+            HitscanAttack rifle = shooter.AddComponent<HitscanAttack>();
+            rifle.GetComponent<Combatant>().Faction = Faction.Player;
+            Set(rifle, "data", AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset"));
+            Set(rifle, "origin", shooter.transform);
+            PlayerAttackActionBase shot = PlayerActionValidationUtility.For(rifle);
+            shooter.transform.position = striker.transform.position + striker.transform.forward * 4f + Vector3.up * 1.5f;
+            Physics.SyncTransforms();
+            Mortal health = striker.GetComponent<Mortal>();
+            Check(shot.TryStart(shooter.transform, striker.transform.position + Vector3.up * 1.5f), "rifle chest shot requested");
+            yield return null; yield return null;
+            Check(health.HP == 80, "Striker chest takes normal rifle damage");
+            Check(shot.TryStart(shooter.transform, head.position), "rifle head shot requested from player height");
+            yield return null; yield return null;
+            Check(health.HP == 40, "Striker head takes double rifle damage before the body collider");
+            striker.gameObject.SetActive(false);
         }
 
         private IEnumerator ValidateStats(GameObject prefab)
