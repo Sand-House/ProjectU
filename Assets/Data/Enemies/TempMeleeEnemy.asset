@@ -12,7 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b2935e0d7c7488eac01f96430b64362, type: 3}
   m_Name: TempMeleeEnemy
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyUnitData
-  stats: {fileID: 11400000, guid: 57d0632ac29646f28f24331ed5cbb2aa, type: 2}
+  stats:
+    maxHealth: 100
+    moveSpeed: 3.5
+    acceleration: 16
+    turnSpeed: 540
+    stoppingDistance: 1.6
+    repathInterval: 0.2
+    sampleDistance: 2
+    attackMultiplier: 15
+    attackSpeed: 1
   viewDistance: 26
   viewAngle: 120
   eyeOffset: {x: 0, y: 1.5, z: 0}
@@ -22,7 +31,6 @@ MonoBehaviour:
     m_Bits: 4294967295
   attacks:
   - data: {fileID: 11400000, guid: 1f329affb4d04a0e8dbbb9ec46e29c4e, type: 2}
-    damageMultiplier: 1
     windupTime: 0.5
     recoveryTime: 0.8
     cooldown: 1.2

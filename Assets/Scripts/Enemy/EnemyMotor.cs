@@ -25,11 +25,8 @@ namespace ProjectU
             Agent.updateRotation = false;
             if (!TryGetComponent(out EnemyStat stat) || !stat.IsInitialized) return;
 
-            EnemyUnitData unit = stat.UnitData;
-            EnemyStatData stats = unit != null ? unit.Stats : stat.Data;
-            Agent.speed = stats.MoveSpeed;
-            if (unit == null) return;
-
+            EnemyStatData stats = stat.Data;
+            Agent.speed = stat.MoveSpeed;
             repathInterval = stats.RepathInterval;
             sampleDistance = stats.SampleDistance;
             turnSpeed = stats.TurnSpeed;

@@ -35,14 +35,14 @@ namespace ProjectU.Editor
                 SetWaves(fixture, new WaveData[] { null });
                 check(!fixture.TryValidate(out _), "missing wave rejected");
                 check(Group(3).TryValidate(out _, out int count) && count == 3, "single type and quantity");
-                var mixed = new EnemySpawnGroup(new SerializedDictionary<EnemyType, int> { { EnemyType.TempEnemy, 3 }, { EnemyType.Gunner, 2 } });
+                var mixed = new EnemySpawnGroup(new SerializedDictionary<EnemyType, int> { { EnemyType.TempEnemy, 3 }, { EnemyType.TempProjectileEnemy, 2 } });
                 check(mixed.TryValidate(out _, out count) && count == 5, "mixed dictionary count");
                 check(!new EnemySpawnGroup().TryValidate(out _, out _), "empty dictionary rejected");
                 check(!new EnemySpawnGroup(null).TryValidate(out _, out _), "null dictionary rejected");
                 check(!Group(0).TryValidate(out _, out _), "zero quantity rejected");
                 check(!Group(-1).TryValidate(out _, out _), "negative quantity rejected");
                 check(!new EnemySpawnGroup(new SerializedDictionary<EnemyType, int> { { (EnemyType)999, 1 } }).TryValidate(out _, out _), "undefined enum rejected");
-                check(!new EnemySpawnGroup(new SerializedDictionary<EnemyType, int> { { EnemyType.TempEnemy, int.MaxValue }, { EnemyType.Gunner, 1 } }).TryValidate(out _, out _),
+                check(!new EnemySpawnGroup(new SerializedDictionary<EnemyType, int> { { EnemyType.TempEnemy, int.MaxValue }, { EnemyType.TempProjectileEnemy, 1 } }).TryValidate(out _, out _),
                     "group sum overflow rejected");
                 check(Group(int.MaxValue).TryValidate(out _, out count) && count == int.MaxValue, "integer boundary represented exactly");
 
@@ -83,7 +83,7 @@ namespace ProjectU.Editor
                 Resources.UnloadAsset(fixture);
                 fixture = AssetDatabase.LoadAssetAtPath<StageData>(FixturePath);
                 check(fixture.TryValidate(out _) && fixture.Waves.Count == 2 && fixture.Waves[0].SpawnGroups[0].Enemies.Count == 2 &&
-                    fixture.Waves[0].SpawnGroups[0].Enemies[EnemyType.TempEnemy] == 3 && fixture.Waves[0].SpawnGroups[0].Enemies[EnemyType.Gunner] == 2,
+                    fixture.Waves[0].SpawnGroups[0].Enemies[EnemyType.TempEnemy] == 3 && fixture.Waves[0].SpawnGroups[0].Enemies[EnemyType.TempProjectileEnemy] == 2,
                     "nested stage dictionaries survive native asset save and reload");
                 check(AssetDatabase.AssetPathToGUID(FixturePath) == guid, "asset GUID preserved across reload");
 
@@ -112,9 +112,9 @@ namespace ProjectU.Editor
                     WaveData wave = migrated.Waves[index];
                     bool correct = wave.SpawnGroups.Count == index + 2 && wave.NextWaveRemainingEnemyThreshold == (index < 2 ? 1 : 0);
                     foreach (EnemySpawnGroup group in wave.SpawnGroups)
-                        correct &= group.Enemies.Count == 1 && group.Enemies[EnemyType.TempEnemy] == 1 &&
-                            group.Prefabs.Count == 1 && group.Prefabs[0].Count == 1 &&
-                            group.Prefabs[0].Prefab.GetComponent<EnemyStat>().UnitData.Attacks[0].Data is ProjectileAttackData;
+                        correct &= group.Enemies.Count == 2 &&
+                            group.Enemies.TryGetValue(EnemyType.TempEnemy, out int melee) && melee == 1 &&
+                            group.Enemies.TryGetValue(EnemyType.TempProjectileEnemy, out int ranged) && ranged == 1;
                     check(correct, "migrated wave " + (index + 1) + " retains groups types counts and threshold");
                 }
                 Debug.Log("STAGE DICTIONARY VALIDATION PASSED: " + checks + " checks.");

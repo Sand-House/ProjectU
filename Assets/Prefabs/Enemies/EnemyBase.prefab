@@ -425,7 +425,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyStat
   unitData: {fileID: 0}
-  data: {fileID: 0}
 --- !u!114 &2600324452257982299
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -459,7 +458,6 @@ MonoBehaviour:
   requiresGrounded: 0
   canMove: 1
   attack: {fileID: 0}
-  damageMultiplier: 1
   attackDistance: 10
   facingTolerance: 30
   obstructionMask:
@@ -483,7 +481,6 @@ MonoBehaviour:
   requiresGrounded: 0
   canMove: 1
   attack: {fileID: 0}
-  damageMultiplier: 1
   attackDistance: 10
   facingTolerance: 30
   obstructionMask:

@@ -6,7 +6,6 @@ namespace ProjectU
     public class EnemyAttackAction : EnemyActionBase
     {
         [SerializeField] private AttackBase attack;
-        [SerializeField, Min(0f)] private float damageMultiplier = 1f;
         [SerializeField, Min(0.1f), Tooltip("Used by ranged attacks. Melee reads its actual attack volume.")]
         private float attackDistance = 10f;
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
@@ -18,14 +17,14 @@ namespace ProjectU
         public override bool IsAttackAction => true;
         public override float SpeedMultiplier => stat != null && stat.IsInitialized ? stat.AttackSpeed : base.SpeedMultiplier;
         private bool HasConfiguredAttack => attack != null && attack.gameObject == gameObject &&
-            attack.IsConfiguredForExecution && attack.Origin != null;
+            attack.IsConfiguredForExecution && attack.Origin != null &&
+            (UnitData == null || attack.Data.Damage == EnemyUnitData.BaseAttackDamage);
 
         protected virtual void Awake() => stat = GetComponent<EnemyStat>();
 
         protected void ConfigureAttack(AttackBase executor, EnemyUnitData.AttackSettings settings)
         {
             attack = executor;
-            damageMultiplier = settings.DamageMultiplier;
             ConfigureAction(settings.WindupTime, settings.RecoveryTime, settings.Cooldown,
                 settings.RequiresGrounded, settings.CanMove);
         }
@@ -55,7 +54,7 @@ namespace ProjectU
                 ? inPosition && HasConfiguredAttack : IsInPosition(request.Target));
         // Once committed, a target may dodge. The actual Attack volume decides whether the strike lands.
         protected override bool CheckExecutionRequirements(in ActionContext request)
-            => base.CheckRequirements(request) && attack != null && attack.Origin != null && attack.IsConfiguredForExecution;
+            => base.CheckRequirements(request) && HasConfiguredAttack;
         protected override void OnAccepted(in ActionContext request)
         {
             base.OnAccepted(request);
@@ -65,13 +64,12 @@ namespace ProjectU
         {
             Vector3 origin = attack.Origin.position;
             Vector3 aim = attack is MeleeAttack ? origin + committedDirection : EnemySensor.TargetPoint(request.Target);
-            float multiplier = damageMultiplier * (stat != null && stat.IsInitialized ? stat.AttackMultiplier : 1f);
+            float multiplier = stat != null && stat.IsInitialized ? stat.AttackMultiplier : 1f;
             return attack.TryExecute(this, origin, aim, multiplier) ? ActionResult.Completed : ActionResult.Failed;
         }
         protected override void OnValidate()
         {
             base.OnValidate();
-            damageMultiplier = AttackDataBase.FiniteAtLeast(damageMultiplier, 0f);
             attackDistance = AttackDataBase.FiniteAtLeast(attackDistance, 0.1f);
             facingTolerance = Mathf.Clamp(AttackDataBase.FiniteAtLeast(facingTolerance, 0f), 0f, 180f);
         }

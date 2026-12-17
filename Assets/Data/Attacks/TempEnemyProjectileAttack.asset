@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9774b2d9a1e44cb1835125ef3b10af71, type: 3}
   m_Name: TempEnemyProjectileAttack
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileAttackData
-  damage: 10
+  damage: 1
   ultimateChargeOnHit: 0
   canCritical: 0
   criticalMultiplier: 2

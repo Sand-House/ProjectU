@@ -12,6 +12,12 @@ namespace ProjectU.Editor
     public static class StageSetup
     {
         public const string StagePath = "Assets/Data/Stages/TempStage.asset";
+        private static readonly (EnemyType Type, string PrefabPath)[] stageEnemies =
+        {
+            (EnemyType.TempEnemy, TempEnemySetup.PrefabPath),
+            (EnemyType.TempProjectileEnemy, TempEnemySetup.ProjectilePrefabPath)
+        };
+
         [MenuItem("ProjectU/Setup/Prepare Stage Arena")]
         public static void Run()
         {
@@ -90,7 +96,6 @@ namespace ProjectU.Editor
                 data = ScriptableObject.CreateInstance<StageData>();
                 var stageSettings = new SerializedObject(data);
                 SerializedProperty waves = stageSettings.FindProperty("waves"); waves.arraySize = 3;
-                EnemyAI ranged = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.ProjectilePrefabPath).GetComponent<EnemyAI>();
                 for (int wave = 0; wave < waves.arraySize; wave++)
                 {
                     SerializedProperty value = waves.GetArrayElementAtIndex(wave);
@@ -98,15 +103,15 @@ namespace ProjectU.Editor
                     SerializedProperty groups = value.FindPropertyRelative("spawnGroups"); groups.arraySize = wave + 2;
                     for (int group = 0; group < groups.arraySize; group++)
                     {
-                        SerializedProperty entry = groups.GetArrayElementAtIndex(group);
-                        SerializedProperty prefabs = entry.FindPropertyRelative("prefabs");
-                        prefabs.arraySize = 1;
-                        prefabs.GetArrayElementAtIndex(0).FindPropertyRelative("prefab").objectReferenceValue = ranged;
-                        prefabs.GetArrayElementAtIndex(0).FindPropertyRelative("count").intValue = 1;
-                        SerializedProperty enemies = entry.FindPropertyRelative("enemies")
-                            .FindPropertyRelative("_serializedList"); enemies.arraySize = 1;
-                        enemies.GetArrayElementAtIndex(0).FindPropertyRelative("Key").intValue = (int)EnemyType.TempEnemy;
-                        enemies.GetArrayElementAtIndex(0).FindPropertyRelative("Value").intValue = 1;
+                        SerializedProperty enemies = groups.GetArrayElementAtIndex(group).FindPropertyRelative("enemies")
+                            .FindPropertyRelative("_serializedList");
+                        enemies.arraySize = stageEnemies.Length;
+                        for (int index = 0; index < stageEnemies.Length; index++)
+                        {
+                            SerializedProperty entry = enemies.GetArrayElementAtIndex(index);
+                            entry.FindPropertyRelative("Key").intValue = (int)stageEnemies[index].Type;
+                            entry.FindPropertyRelative("Value").intValue = 1;
+                        }
                     }
                 }
                 stageSettings.ApplyModifiedPropertiesWithoutUndo();
@@ -121,12 +126,16 @@ namespace ProjectU.Editor
             if (manager == null) manager = root.AddComponent<EnemySpawnManager>();
             var settings = new SerializedObject(manager);
             SerializedProperty entries = settings.FindProperty("entries");
-            if (entries.arraySize == 0)
+            foreach ((EnemyType type, string prefabPath) in stageEnemies)
             {
-                entries.arraySize = 1;
-                entries.GetArrayElementAtIndex(0).FindPropertyRelative("type").intValue = (int)EnemyType.TempEnemy;
-                entries.GetArrayElementAtIndex(0).FindPropertyRelative("prefab").objectReferenceValue =
-                    AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath).GetComponent<EnemyAI>();
+                if (manager.Entries.Any(entry => entry != null && entry.Type == type)) continue;
+                EnemyAI prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath)?.GetComponent<EnemyAI>();
+                if (prefab == null) throw new InvalidOperationException($"Missing enemy prefab for {type} at {prefabPath}.");
+                int index = entries.arraySize;
+                entries.arraySize++;
+                SerializedProperty registration = entries.GetArrayElementAtIndex(index);
+                registration.FindPropertyRelative("type").intValue = (int)type;
+                registration.FindPropertyRelative("prefab").objectReferenceValue = prefab;
             }
             SerializedProperty points = settings.FindProperty("spawners");
             var existingPoints = new System.Collections.Generic.HashSet<EnemySpawner>();
@@ -163,10 +172,11 @@ namespace ProjectU.Editor
             gameSettings.FindProperty("stageRunner").objectReferenceValue = runner;
             gameSettings.FindProperty("player").objectReferenceValue = health;
             SerializedProperty stages = gameSettings.FindProperty("stages");
-            if (stages.arraySize == 0)
+            if (stages.arraySize == 0) stages.arraySize = 1;
+            for (int index = 0; index < stages.arraySize; index++)
             {
-                stages.arraySize = 1;
-                stages.GetArrayElementAtIndex(0).objectReferenceValue = data;
+                SerializedProperty stage = stages.GetArrayElementAtIndex(index);
+                if (stage.objectReferenceValue == null) stage.objectReferenceValue = data;
             }
             ProjectilePool[] pools = UnityEngine.Object.FindObjectsByType<ProjectilePool>(FindObjectsSortMode.None);
             SerializedProperty poolSettings = gameSettings.FindProperty("projectilePools");

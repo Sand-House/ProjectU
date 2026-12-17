@@ -13,7 +13,6 @@ namespace ProjectU.Editor
         public const string PrefabPath = "Assets/Prefabs/Enemies/TempEnemy.prefab";
         public const string ProjectilePrefabPath = "Assets/Prefabs/Enemies/TempProjectileEnemy.prefab";
         public const string NavPath = "Assets/Scenes/Navigation/SampleSceneNavMesh.asset";
-        public const string StatPath = "Assets/Data/Enemies/TempEnemyStat.asset";
 
         [MenuItem("ProjectU/Setup/Create TempEnemy Demo")]
         public static void Run()

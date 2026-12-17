@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be9da86c28734892930fa8c044e4b899, type: 3}
   m_Name: StrikerMeleeAttack
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.MeleeAttackData
-  damage: 15
+  damage: 1
   canCritical: 0
   criticalMultiplier: 2
   targetRule: 0

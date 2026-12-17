@@ -9,10 +9,9 @@ namespace ProjectU
     public sealed class EnemyStat : MonoBehaviour
     {
         [SerializeField] private EnemyUnitData unitData;
-        [SerializeField, HideInInspector] private EnemyStatData data; // Legacy stat-only prefabs.
 
         public EnemyUnitData UnitData => unitData;
-        public EnemyStatData Data => unitData != null ? unitData.Stats : data;
+        public EnemyStatData Data => unitData != null ? unitData.Stats : null;
         public bool IsInitialized { get; private set; }
         public int MaxHealth { get; private set; }
         public float MoveSpeed { get; private set; }
@@ -38,9 +37,6 @@ namespace ProjectU
                 return;
             }
 
-            // Legacy stat-only prefabs can drive the agent without an EnemyMotor.
-            if (unitData == null && !TryGetComponent<EnemyMotor>(out _))
-                GetComponent<NavMeshAgent>().speed = MoveSpeed;
             IsInitialized = true;
         }
     }

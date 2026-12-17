@@ -167,29 +167,18 @@ namespace ProjectU
             for (int group = 0; group < requests.Length; group++)
             {
                 // A map has no gameplay ordering contract. Use enum values for stable result order.
-                EnemySpawnGroup spawnGroup = wave.SpawnGroups[group];
-                var entries = new List<KeyValuePair<EnemyType, int>>(spawnGroup.Enemies);
+                var entries = new List<KeyValuePair<EnemyType, int>>(wave.SpawnGroups[group].Enemies);
                 entries.Sort((left, right) => left.Key.CompareTo(right.Key));
-                requests[group] = new EnemySpawner.PrefabRequest[entries.Count + spawnGroup.Prefabs.Count];
+                requests[group] = new EnemySpawner.PrefabRequest[entries.Count];
+                var seen = new HashSet<EnemyAI>();
                 for (int index = 0; index < entries.Count; index++)
                 {
-                    if (!registry.TryGetValue(entries[index].Key, out EnemyAI prefab))
-                    { error = $"No prefab is registered for {entries[index].Key}."; return false; }
-                    requests[group][index] = new EnemySpawner.PrefabRequest(prefab, entries[index].Value);
-                }
-                for (int index = 0; index < spawnGroup.Prefabs.Count; index++)
-                {
-                    EnemySpawnGroup.PrefabCount entry = spawnGroup.Prefabs[index];
-                    if (!EnemySpawner.TryGetShape(entry.Prefab, out _))
-                    { error = "Invalid direct enemy prefab."; return false; }
-                    requests[group][entries.Count + index] = new EnemySpawner.PrefabRequest(entry.Prefab, entry.Count);
-                }
-                var seen = new HashSet<EnemyAI>();
-                foreach (EnemySpawner.PrefabRequest request in requests[group])
-                {
-                    EnemyAI prefab = request.Prefab;
+                    KeyValuePair<EnemyType, int> entry = entries[index];
+                    if (!registry.TryGetValue(entry.Key, out EnemyAI prefab))
+                    { error = $"No prefab is registered for {entry.Key}."; return false; }
                     if (!seen.Add(prefab))
                     { error = $"Duplicate prefab {prefab.name} in a spawn group."; return false; }
+                    requests[group][index] = new EnemySpawner.PrefabRequest(prefab, entry.Value);
                     EnemyUnitData unit = prefab.GetComponent<EnemyStat>().UnitData;
                     if (unit == null) continue;
                     if (!unit.TryValidate(out ProjectileBase projectile))
