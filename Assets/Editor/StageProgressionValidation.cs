@@ -469,6 +469,11 @@ namespace ProjectU.Editor
                 "later-wave failure keeps OnStage and the committed wave index");
             Check(Time.timeScale == 0f && player.GetComponent<Combatant>().IsGameplayBlocked,
                 "later-wave failure suspends existing combat for explicit recovery");
+            var stageView = new SerializedObject(ui);
+            var retryPanel = (GameObject)stageView.FindProperty("retryPanel").objectReferenceValue;
+            var stageStatus = (Text)stageView.FindProperty("status").objectReferenceValue;
+            Check(retryPanel.activeInHierarchy && stageStatus.text.Contains("WAVE 1"),
+                "spawn failure opens the retry panel without changing the displayed wave");
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.IsSpawnFailed && !runner.IsComplete, "empty survivors during failed spawn cannot clear or auto-retry");
             foreach (EnemySpawner spawner in spawners) spawner.enabled = true;
@@ -477,6 +482,9 @@ namespace ProjectU.Editor
                 "later-wave retry restores previous time and commits pending wave");
             Check(!health.IsInvincible && observedStates.Count == eventsBeforeRetry, "same-stage retry restores input without publishing a new stage phase");
             Check(!player.GetComponent<Combatant>().IsGameplayBlocked, "successful later-wave retry restores gameplay input");
+            yield return null;
+            Check(!retryPanel.activeInHierarchy && stageStatus.text.Contains("WAVE 2"),
+                "wave start updates the presenter after a retry without a phase event");
             game.StopGame();
             for (int frame = 0; frame < 3; frame++) yield return null;
             ConfigureGame(oneWave);
@@ -509,6 +517,8 @@ namespace ProjectU.Editor
                 "reenabled action catches up its missed clear exactly once");
             Check(game.CancelRewardSelection(game.PendingRewardId), "fixture releases reward input gate");
             for (int frame = 0; frame < 2; frame++) yield return null;
+            Check(!ui.IsRewardVisible && game.State == StageState.AfterStage,
+                "canceling a reward closes the presenter without a phase event");
             Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "fixture spends ammo after the clear for a later reload");
             ActionBase primaryFire = combat.GetAction(PlayerActionSlot.PrimaryFire);
             for (int frame = 0; frame < 40 && primaryFire.IsActive; frame++) yield return null;

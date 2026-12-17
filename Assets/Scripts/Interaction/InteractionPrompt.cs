@@ -7,14 +7,19 @@ namespace ProjectU
     [DefaultExecutionOrder(410), DisallowMultipleComponent, RequireComponent(typeof(Text))]
     public sealed class InteractionPrompt : MonoBehaviour
     {
+        private const string DefaultProgressFormat = "[G] {0} · {1:0}%";
+
         [SerializeField] private PlayerInteraction player;
         [SerializeField, Tooltip("{0}: button prompt text.")]
         private string pressFormat = "[G] {0}";
         [SerializeField, Tooltip("{0}: button prompt text.")]
         private string holdFormat = "[G] 길게 누르기 · {0}";
         [SerializeField, Tooltip("{0}: button prompt text, {1}: completed percentage from 0 to 100.")]
-        private string progressFormat = "[G] {0} · {1:0}%";
+        private string progressFormat = DefaultProgressFormat;
         private Text label;
+        private string displayedFormat;
+        private string displayedPrompt;
+        private float displayedProgress;
 
         private void Awake()
         {
@@ -28,9 +33,29 @@ namespace ProjectU
             ButtonTrigger button = player != null ? player.CurrentButton : null;
             label.enabled = button != null;
             if (button == null) return;
-            label.text = button.InputMode == ButtonTriggerInputMode.Press ? string.Format(pressFormat, button.PromptText) :
-                player.IsHolding || player.HoldProgress >= 1f ? string.Format(progressFormat, button.PromptText, player.HoldProgress * 100f) :
-                string.Format(holdFormat, button.PromptText);
+
+            string format = pressFormat;
+            float progress = -1f;
+            if (button.InputMode != ButtonTriggerInputMode.Press)
+            {
+                format = holdFormat;
+                float holdProgress = player.HoldProgress;
+                if (player.IsHolding || holdProgress >= 1f)
+                {
+                    format = progressFormat;
+                    progress = holdProgress * 100f;
+                }
+            }
+            string prompt = button.PromptText;
+            // Custom formats may display fractional percentages.
+            float progressKey = progress >= 0f && format == DefaultProgressFormat
+                ? Mathf.Floor(progress + 0.5f) : progress;
+            if (format == displayedFormat && prompt == displayedPrompt && progressKey == displayedProgress) return;
+
+            displayedFormat = format;
+            displayedPrompt = prompt;
+            displayedProgress = progressKey;
+            label.text = progress >= 0f ? string.Format(format, prompt, progress) : string.Format(format, prompt);
         }
 
         private void OnDisable() { if (label != null) label.enabled = false; }

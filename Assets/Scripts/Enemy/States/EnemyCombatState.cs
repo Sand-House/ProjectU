@@ -8,9 +8,11 @@ namespace ProjectU
         public override void Tick()
         {
             if (!Enemy.HasTarget || Enemy.Combat.IsBusy) return;
-            Enemy.Motor.Face(Enemy.Target.transform.position);
-            if (!Enemy.Combat.IsInPosition(Enemy.Target)) Enemy.ChangeState(EnemyState.Chase);
-            else Enemy.Combat.TryStartAvailable(Enemy.Target);
+            var target = Enemy.Target;
+            Enemy.Motor.Face(target.transform.position);
+            int firstInPosition = Enemy.Combat.FindActionInPosition(target);
+            if (firstInPosition < 0) Enemy.ChangeState(EnemyState.Chase);
+            else Enemy.Combat.TryStartAvailable(target, firstInPosition);
         }
     }
 }

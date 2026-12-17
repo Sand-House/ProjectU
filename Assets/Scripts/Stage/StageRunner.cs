@@ -14,8 +14,7 @@ namespace ProjectU
             public Mortal Health;
             public Action<GameObject> OnDead;
         }
-        private readonly HashSet<EnemyAI> aliveEnemies = new HashSet<EnemyAI>();
-        private readonly Dictionary<EnemyAI, Subscription> subscriptions = new Dictionary<EnemyAI, Subscription>();
+        private readonly Dictionary<EnemyAI, Subscription> trackedEnemies = new Dictionary<EnemyAI, Subscription>();
         private readonly List<EnemyAI> removedEnemies = new List<EnemyAI>();
         private int pendingWaveIndex = -1;
         private int lastSpawnFrame = -1;
@@ -25,7 +24,7 @@ namespace ProjectU
         public EnemySpawnManager SpawnManager => spawnManager;
         public StageData CurrentStage { get; private set; }
         public int CurrentWaveIndex { get; private set; } = -1;
-        public int RemainingEnemyCount => aliveEnemies.Count;
+        public int RemainingEnemyCount => trackedEnemies.Count;
         // The executor owns work, while GameManager owns the game phase.
         public bool IsRunning { get; private set; }
         public bool IsComplete { get; private set; }
@@ -66,8 +65,7 @@ namespace ProjectU
                 {
                     Mortal health = enemy.GetComponent<Mortal>();
                     Action<GameObject> onDead = attacker => RemoveEnemy(enemy);
-                    aliveEnemies.Add(enemy);
-                    subscriptions.Add(enemy, new Subscription { Health = health, OnDead = onDead });
+                    trackedEnemies.Add(enemy, new Subscription { Health = health, OnDead = onDead });
                     health.OnDead += onDead;
                     enemy.OnRemoved += RemoveEnemy;
                 }
@@ -91,17 +89,15 @@ namespace ProjectU
 
         private void RemoveEnemy(EnemyAI enemy)
         {
-            if (!aliveEnemies.Remove(enemy)) return;
-            Unsubscribe(enemy);
+            if (!trackedEnemies.Remove(enemy, out Subscription subscription)) return;
+            Unsubscribe(enemy, subscription);
             countChanged = true;
         }
 
-        private void Unsubscribe(EnemyAI enemy)
+        private void Unsubscribe(EnemyAI enemy, Subscription subscription)
         {
-            if (!subscriptions.TryGetValue(enemy, out Subscription subscription)) return;
             if (subscription.Health != null) subscription.Health.OnDead -= subscription.OnDead;
             if (enemy != null) enemy.OnRemoved -= RemoveEnemy;
-            subscriptions.Remove(enemy);
         }
 
         private void LateUpdate()
@@ -109,9 +105,9 @@ namespace ProjectU
             if (!IsRunning) return;
             // Also repair missed death notifications (e.g. an earlier listener threw).
             removedEnemies.Clear();
-            foreach (EnemyAI enemy in aliveEnemies)
-                if (enemy == null || subscriptions[enemy].Health == null || subscriptions[enemy].Health.isDead)
-                    removedEnemies.Add(enemy);
+            foreach (var entry in trackedEnemies)
+                if (entry.Key == null || entry.Value.Health == null || entry.Value.Health.isDead)
+                    removedEnemies.Add(entry.Key);
             foreach (EnemyAI enemy in removedEnemies) RemoveEnemy(enemy);
             if (countChanged)
             {
@@ -164,14 +160,15 @@ namespace ProjectU
 
         private void RemoveStageEnemies()
         {
-            var enemies = new List<EnemyAI>(aliveEnemies);
-            aliveEnemies.Clear();
+            var enemies = new List<KeyValuePair<EnemyAI, Subscription>>(trackedEnemies);
+            trackedEnemies.Clear();
             countChanged = false;
             pendingWaveIndex = -1;
             LastError = null;
-            foreach (EnemyAI enemy in enemies) Unsubscribe(enemy);
-            foreach (EnemyAI enemy in enemies)
+            foreach (var entry in enemies) Unsubscribe(entry.Key, entry.Value);
+            foreach (var entry in enemies)
             {
+                EnemyAI enemy = entry.Key;
                 if (enemy != null)
                 {
                     enemy.gameObject.SetActive(false);

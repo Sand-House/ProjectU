@@ -186,6 +186,21 @@ namespace ProjectU.Editor
                 hybridRanged.enabled && hybridRanged.Attack.Data == rangedSettings.Data && hybridRanged.WindupTime == rangedSettings.WindupTime &&
                 hybridMelee.enabled && hybridMelee.Attack.Data == meleeSettings.Data && hybridMelee.WindupTime == meleeSettings.WindupTime,
                 "both attacks initialize independently and combat preserves the asset order before the first frame");
+            var hybridBrain = hybrid.GetComponent<EnemyAI>();
+            var playerTarget = input.GetComponent<Combatant>();
+            ((ProjectileAttack)hybridRanged.Attack).Pool = launcher.Pool;
+            Set(hybridBrain.Combat, "actions", new EnemyActionBase[] { hybridMelee, hybridRanged });
+            Check(hybridBrain.Motor.Agent.Warp(Vector3.ProjectOnPlane(input.transform.position, Vector3.up) + Vector3.left * 7f),
+                "hybrid enemy starts on NavMesh at ranged distance");
+            hybrid.transform.rotation = Quaternion.LookRotation(Vector3.right);
+            Physics.SyncTransforms();
+            Check(!hybridMelee.IsInPosition(playerTarget) && hybridRanged.IsInPosition(playerTarget) &&
+                !hybridMelee.TryStartFor(playerTarget),
+                "direct requests still reject out-of-range melee");
+            Check(hybridBrain.AcquireTarget(playerTarget), "hybrid acquires the player for its chase tick");
+            new EnemyChaseState(hybridBrain).Tick();
+            Check(hybridBrain.State == EnemyState.Combat && hybridRanged.Phase == ActionPhase.Windup && !hybridMelee.IsActive,
+                "chase uses the position result for the ranged action only when higher-priority melee is out of range");
             hybridFixture.SetActive(false);
 
             arena = new GameObject("Isolated Enemy Arena");

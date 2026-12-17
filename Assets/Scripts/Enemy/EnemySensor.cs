@@ -51,11 +51,13 @@ namespace ProjectU
             if (owner == null) owner = GetComponent<Combatant>();
             if (!isActiveAndEnabled || !owner.IsAlive || candidate == null || candidate.Faction != Faction.Player ||
                 !owner.CanTarget(candidate)) return false;
-            Vector3 delta = TargetPoint(candidate) - EyePosition;
+            Vector3 eye = EyePosition;
+            Vector3 targetPoint = TargetPoint(candidate);
+            Vector3 delta = targetPoint - eye;
             if (delta.sqrMagnitude > viewDistance * viewDistance) return false;
             Vector3 horizontal = Vector3.ProjectOnPlane(delta, Vector3.up);
             if (horizontal.sqrMagnitude > 0.0001f && Vector3.Angle(transform.forward, horizontal) > viewAngle * 0.5f) return false;
-            return !WorldObstruction.IsBlocked(EyePosition, TargetPoint(candidate), obstructionMask);
+            return !WorldObstruction.IsBlocked(eye, targetPoint, obstructionMask);
         }
 
         public static Vector3 TargetPoint(Combatant target)

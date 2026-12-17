@@ -17,6 +17,8 @@ namespace ProjectU
         public AttackBase Attack => attack;
         public override bool IsAttackAction => true;
         public override float SpeedMultiplier => stat != null && stat.IsInitialized ? stat.AttackSpeed : base.SpeedMultiplier;
+        private bool HasConfiguredAttack => attack != null && attack.gameObject == gameObject &&
+            attack.IsConfiguredForExecution && attack.Origin != null;
 
         protected virtual void Awake() => stat = GetComponent<EnemyStat>();
 
@@ -37,18 +39,20 @@ namespace ProjectU
 
         public override bool IsInPosition(Combatant candidate)
         {
-            if (!base.IsInPosition(candidate) || attack == null || attack.gameObject != gameObject ||
-                !attack.IsConfiguredForExecution || attack.Origin == null) return false;
+            if (!base.IsInPosition(candidate) || !HasConfiguredAttack) return false;
+            Vector3 origin = attack.Origin.position;
             if (attack is MeleeAttack melee)
-                return melee.CanReach(candidate, attack.Origin.position, transform.forward);
-            Vector3 delta = EnemySensor.TargetPoint(candidate) - attack.Origin.position;
+                return melee.CanReach(candidate, origin, transform.forward);
+            Vector3 targetPoint = EnemySensor.TargetPoint(candidate);
+            Vector3 delta = targetPoint - origin;
             if (delta.sqrMagnitude > attackDistance * attackDistance) return false;
             if (Vector3.Angle(transform.forward, Vector3.ProjectOnPlane(delta, Vector3.up)) > facingTolerance) return false;
-            return !WorldObstruction.IsBlocked(attack.Origin.position, EnemySensor.TargetPoint(candidate), obstructionMask);
+            return !WorldObstruction.IsBlocked(origin, targetPoint, obstructionMask);
         }
 
         protected override bool CheckRequirements(in ActionContext request)
-            => base.CheckRequirements(request) && IsInPosition(request.Target);
+            => base.CheckRequirements(request) && (request.InPosition is bool inPosition
+                ? inPosition && HasConfiguredAttack : IsInPosition(request.Target));
         // Once committed, a target may dodge. The actual Attack volume decides whether the strike lands.
         protected override bool CheckExecutionRequirements(in ActionContext request)
             => base.CheckRequirements(request) && attack != null && attack.Origin != null && attack.IsConfiguredForExecution;

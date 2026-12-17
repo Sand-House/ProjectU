@@ -54,7 +54,10 @@ namespace ProjectU
         private bool selectionSubmitted;
         private Vector2[] cardPositions;
         private bool restartFailed;
-        private StageState displayedState;
+        private bool presentationDirty;
+        private bool displayedRestarting;
+        private bool displayedSpawnFailure;
+        private StageRunner runner;
         private UICursorRequest retryCursor;
 
         public bool IsRewardVisible => modal != null && modal.activeInHierarchy;
@@ -97,35 +100,35 @@ namespace ProjectU
 
         private void LateUpdate()
         {
-            if (game == null || !game.isActiveAndEnabled)
+            bool visible = game != null && game.isActiveAndEnabled;
+            if (canvas.gameObject.activeSelf != visible)
             {
-                canvas.gameObject.SetActive(false);
-                return;
+                canvas.gameObject.SetActive(visible);
+                presentationDirty = true;
             }
-            canvas.gameObject.SetActive(true);
-            RefreshPresentation();
+            // Reload can start outside this view, and an empty runner can abort without a count event.
+            if (visible && (presentationDirty || displayedRestarting != game.IsRestarting ||
+                displayedSpawnFailure != game.IsSpawnFailed)) RefreshPresentation();
         }
 
-        private void HandleStageStateChanged(StageState state)
-        {
-            if (game == null || state != game.State || canvas == null) return;
-            displayedState = state;
-            RefreshPresentation();
-        }
+        private void MarkPresentationDirty<T>(T _) => presentationDirty = true;
 
         private void RefreshPresentation()
         {
-            StageRunner runner = game.StageRunner;
-            string phaseLabel = displayedState == StageState.BeforeStage ? beforeStageLabel :
-                displayedState == StageState.OnStage ? onStageLabel : afterStageLabel;
+            presentationDirty = false;
+            displayedRestarting = game.IsRestarting;
+            displayedSpawnFailure = game.IsSpawnFailed;
+            StageState state = game.State;
+            string phaseLabel = state == StageState.BeforeStage ? beforeStageLabel :
+                state == StageState.OnStage ? onStageLabel : afterStageLabel;
             status.text = string.Format(stageStatusFormat, game.CurrentStageIndex + 1, game.Stages.Count, phaseLabel) +
                 (game.Result == GameResult.Lost ? combatEndedStatus :
-                 displayedState == StageState.OnStage && runner != null
+                 state == StageState.OnStage && runner != null
                     ? string.Format(waveStatusFormat, runner.CurrentWaveIndex + 1, runner.RemainingEnemyCount)
                     : game.IsChoosingReward ? choosingRewardStatus : controlsEnabledStatus);
             // A first-wave failure still allows retrying from the player’s G interaction.
-            retryCursor.enabled = displayedState == StageState.OnStage;
-            retryPanel.SetActive(game.IsSpawnFailed && game.Result == GameResult.None);
+            retryCursor.enabled = state == StageState.OnStage;
+            retryPanel.SetActive(displayedSpawnFailure && game.Result == GameResult.None);
             bool show = game.IsChoosingReward && game.Result == GameResult.None;
             if (show)
             {
@@ -135,8 +138,8 @@ namespace ProjectU
                     displayedRewardId = game.PendingRewardId;
                     selectionSubmitted = false;
                     ShowRewardChoices(game.RewardChoices);
+                    rewardTitle.text = string.Format(rewardTitleFormat, game.CurrentStageIndex + 1);
                 }
-                rewardTitle.text = string.Format(rewardTitleFormat, game.CurrentStageIndex + 1);
                 bool opened = !modal.activeSelf;
                 modal.SetActive(true);
                 if (opened && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(RewardButton.gameObject);
@@ -148,8 +151,8 @@ namespace ProjectU
             deathModal.SetActive(showDeath);
             if (showDeath)
             {
-                restart.interactable = !game.IsRestarting;
-                restartDescription.text = game.IsRestarting ? restartingMessage :
+                restart.interactable = !displayedRestarting;
+                restartDescription.text = displayedRestarting ? restartingMessage :
                     !restartFailed ? deathMessage : restartFailedMessage;
                 if (openedDeath && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(restart.gameObject);
             }
@@ -190,9 +193,9 @@ namespace ProjectU
         public void RestartGame()
         {
             if (!isActiveAndEnabled || game == null) return;
-            if (!game.TryRestartGame()) { restartFailed = true; return; }
-            restartFailed = false;
-            restart.interactable = false;
+            restartFailed = !game.TryRestartGame();
+            presentationDirty = true;
+            if (!restartFailed) restart.interactable = false;
         }
 
         public void RetrySpawn()
@@ -202,18 +205,41 @@ namespace ProjectU
 
         private void OnEnable()
         {
-            if (!viewReady) return;
-            canvas.gameObject.SetActive(true);
-            if (game == null) return;
-            game.OnStageStateChanged += HandleStageStateChanged;
-            HandleStageStateChanged(game.State);
+            if (!viewReady || game == null) return;
+            game.OnStageStateChanged += MarkPresentationDirty;
+            game.OnResultChanged += MarkPresentationDirty;
+            game.OnGameplayEnabledChanged += MarkPresentationDirty;
+            game.OnRewardRequested += MarkPresentationDirty;
+            runner = game.StageRunner;
+            if (runner != null)
+            {
+                runner.OnWaveStarted += MarkPresentationDirty;
+                runner.OnRemainingEnemyCountChanged += MarkPresentationDirty;
+                runner.OnSpawnFailed += MarkPresentationDirty;
+            }
+            presentationDirty = true;
+            if (game.isActiveAndEnabled)
+            {
+                canvas.gameObject.SetActive(true);
+                RefreshPresentation();
+            }
         }
 
         private void OnDisable()
         {
+            if (runner != null)
+            {
+                runner.OnWaveStarted -= MarkPresentationDirty;
+                runner.OnRemainingEnemyCountChanged -= MarkPresentationDirty;
+                runner.OnSpawnFailed -= MarkPresentationDirty;
+            }
+            runner = null;
             if (game != null)
             {
-                game.OnStageStateChanged -= HandleStageStateChanged;
+                game.OnStageStateChanged -= MarkPresentationDirty;
+                game.OnResultChanged -= MarkPresentationDirty;
+                game.OnGameplayEnabledChanged -= MarkPresentationDirty;
+                game.OnRewardRequested -= MarkPresentationDirty;
                 game.CancelRewardSelection(game.PendingRewardId);
             }
             if (canvas != null) canvas.gameObject.SetActive(false);

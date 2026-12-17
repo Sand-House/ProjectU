@@ -7,13 +7,15 @@ namespace ProjectU
         public override void Tick()
         {
             if (!Enemy.HasTarget) return;
-            if (Enemy.Combat.IsInPosition(Enemy.Target))
+            var target = Enemy.Target;
+            int firstInPosition = Enemy.Combat.FindActionInPosition(target);
+            if (firstInPosition >= 0)
             {
                 Enemy.Motor.Stop();
-                Enemy.Motor.Face(Enemy.Target.transform.position);
-                if (Enemy.Combat.TryStartAvailable(Enemy.Target)) Enemy.ChangeState(EnemyState.Combat);
+                Enemy.Motor.Face(target.transform.position);
+                if (Enemy.Combat.TryStartAvailable(target, firstInPosition)) Enemy.ChangeState(EnemyState.Combat);
             }
-            else Enemy.Motor.Chase(Enemy.Target.transform.position);
+            else Enemy.Motor.Chase(target.transform.position);
         }
     }
 }

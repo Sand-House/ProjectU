@@ -42,17 +42,30 @@ namespace ProjectU
                 return false;
             }
         }
-        public bool IsInPosition(Combatant target)
+        public bool IsInPosition(Combatant target) => FindActionInPosition(target) >= 0;
+
+        internal int FindActionInPosition(Combatant target)
         {
-            foreach (EnemyActionBase action in actions)
-                if (action != null && action.isActiveAndEnabled && action.IsInPosition(target)) return true;
-            return false;
+            for (int index = 0; index < actions.Length; index++)
+            {
+                EnemyActionBase action = actions[index];
+                if (action != null && action.isActiveAndEnabled && action.IsInPosition(target)) return index;
+            }
+            return -1;
         }
-        public bool TryStartAvailable(Combatant target)
+
+        public bool TryStartAvailable(Combatant target) => TryStartAvailable(target, -1);
+
+        internal bool TryStartAvailable(Combatant target, int firstInPosition)
         {
             if (!isActiveAndEnabled || IsBusy) return false;
-            foreach (EnemyActionBase action in actions)
-                if (action != null && action.TryStartFor(target)) return true;
+            for (int index = 0; index < actions.Length; index++)
+            {
+                EnemyActionBase action = actions[index];
+                // The search checked through the first match; later actions still need their own query.
+                bool? inPosition = index <= firstInPosition ? index == firstInPosition : null;
+                if (action != null && action.TryStart(ActionContext.Targeting(target, inPosition))) return true;
+            }
             return false;
         }
         public void CancelAll(ActionCancelReason reason)
