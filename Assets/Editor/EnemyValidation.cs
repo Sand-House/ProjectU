@@ -414,9 +414,10 @@ namespace ProjectU.Editor
                 striker.GetComponent<EnemyAnimation>().enabled,
                 "Striker displays the rigged model with its own animator, material and agent-driven movement");
             AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
-            AnimationClip slash = clips.Single(clip => clip.name == "Combat");
-            Check(clips.Length == 3 && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash)),
-                "the two locomotion clips loop and the Humanoid Slash clip plays once per attack");
+            AnimationClip slash = clips.Single(clip => clip.name == "Striker Combat");
+            Check(clips.Length == 3 && clips.Any(clip => clip.name == "Striker Idle") &&
+                clips.Any(clip => clip.name == "Striker Chase") && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash)),
+                "Striker uses its three named Humanoid clips with looping Idle and Chase and one Slash per attack");
 
             Vector3 start = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 5f;
             Check(striker.Motor.Agent.Warp(start), "spawned Striker can reach a test position on the saved NavMesh");
@@ -522,7 +523,7 @@ namespace ProjectU.Editor
 
             EnemyActionBase attack = striker.GetComponent<EnemyCombat>().Actions.Single();
             Animator animator = striker.GetComponentInChildren<Animator>();
-            AnimationClip slash = animator.runtimeAnimatorController.animationClips.Single(clip => clip.name == "Combat");
+            AnimationClip slash = animator.runtimeAnimatorController.animationClips.Single(clip => clip.name == "Striker Combat");
             double startedAt = -1d;
             double executedAt = -1d;
             double completedAt = -1d;
