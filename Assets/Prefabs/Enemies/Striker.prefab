@@ -452,10 +452,6 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 6198360640434168780, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: attackClip
-      value:
-      objectReference: {fileID: -203655887218126122, guid: ee9d3be38ad1a7b4e817b5323d3f0bf0, type: 3}
     - target: {fileID: 6975839286525523912, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: m_Height
       value: 1.93

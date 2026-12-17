@@ -16,16 +16,16 @@ AnimatorState:
   m_IKOnFeet: 0
   m_WriteDefaultValues: 1
   m_Mirror: 0
-  m_SpeedParameterActive: 0
+  m_SpeedParameterActive: 1
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
-  m_TimeParameterActive: 1
+  m_TimeParameterActive: 0
   m_Motion: {fileID: -203655887218126122, guid: ee9d3be38ad1a7b4e817b5323d3f0bf0, type: 3}
   m_Tag:
-  m_SpeedParameter:
+  m_SpeedParameter: AttackSpeed
   m_MirrorParameter:
   m_CycleOffsetParameter:
-  m_TimeParameter: CombatTime
+  m_TimeParameter:
 --- !u!91 &9100000
 AnimatorController:
   m_ObjectHideFlags: 0
@@ -35,9 +35,9 @@ AnimatorController:
   m_Name: Striker
   serializedVersion: 5
   m_AnimatorParameters:
-  - m_Name: CombatTime
+  - m_Name: AttackSpeed
     m_Type: 1
-    m_DefaultFloat: 0
+    m_DefaultFloat: 1
     m_DefaultInt: 0
     m_DefaultBool: 0
     m_Controller: {fileID: 9100000}

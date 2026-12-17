@@ -177,6 +177,8 @@ namespace ProjectU.Editor
             shooterAI.gameObject.SetActive(false);
             IEnumerator strikerTests = ValidateStriker(strikers[0], input.GetComponent<Combatant>());
             while (strikerTests.MoveNext()) yield return strikerTests.Current;
+            IEnumerator strikerSpeedTests = ValidateStrikerAttackSpeed(input.GetComponent<Combatant>());
+            while (strikerSpeedTests.MoveNext()) yield return strikerSpeedTests.Current;
 
             var hybridFixture = new GameObject("Hybrid Enemy Fixture");
             fixtures.Add(hybridFixture);
@@ -440,7 +442,7 @@ namespace ProjectU.Editor
             attack.OnExecuted += () =>
             {
                 executionTimes.Add(Time.timeAsDouble - startedAt);
-                executionPoses.Add(animator.GetFloat("CombatTime"));
+                executionPoses.Add(animator.GetCurrentAnimatorStateInfo(0).normalizedTime);
                 executionReach.Add(striker.transform.InverseTransformPoint(hand.position).z);
             };
 
@@ -457,16 +459,17 @@ namespace ProjectU.Editor
                 playedChase |= striker.State == EnemyState.Chase && pose.IsName("Chase") &&
                     Vector3.Distance(start, striker.transform.position) > 0.5f;
                 waitedInCombat |= striker.State == EnemyState.Combat && pose.IsName("Combat") &&
-                    starts == 1 && !attack.IsActive && Mathf.Approximately(animator.GetFloat("CombatTime"), 1f);
+                    starts == 1 && !attack.IsActive && pose.normalizedTime >= 1f;
                 repeatedSlash |= striker.State == EnemyState.Combat && pose.IsName("Combat") && starts == 2 &&
-                    attack.Phase == ActionPhase.Windup && animator.GetFloat("CombatTime") < 0.05f;
+                    attack.Phase == ActionPhase.Windup && pose.normalizedTime < 0.05f;
             }
             Check(playedChase, "Striker detects and runs toward the scene player on the saved NavMesh");
             Check(waitedInCombat && repeatedSlash, "Striker finishes Slash and restarts it for a second attack in Combat");
+            float poseTolerance = (1f / slash.frameRate + Time.deltaTime) / slash.length;
             Check(executionTimes.Count == 2 && executionTimes.All(time => Math.Abs(time - attack.WindupTime) <= Time.deltaTime + 0.0001f) &&
-                executionPoses.All(pose => Mathf.Approximately(pose, attack.WindupTime / slash.length)) &&
+                executionPoses.All(pose => Mathf.Abs(pose - attack.WindupTime / slash.length) <= poseTolerance) &&
                 executionReach.All(reach => reach > 1.35f) && player.Mortal.HP == playerHp - 30,
-                "both Slash strikes hit the actual player for 15 at the configured animation frame");
+                "both Slash strikes hit the actual player for 15 at the configured strike pose");
             player.Faction = Faction.Enemy;
             yield return null; yield return null;
             player.Faction = Faction.Player;
@@ -498,6 +501,53 @@ namespace ProjectU.Editor
             yield return null; yield return null;
             Check(health.HP == 40, "Striker head takes double rifle damage before the body collider");
             striker.gameObject.SetActive(false);
+        }
+
+        private IEnumerator ValidateStrikerAttackSpeed(Combatant player)
+        {
+            const float attackSpeed = 1.5f;
+            var group = new GameObject("Striker Attack Speed Fixture");
+            fixtures.Add(group);
+            group.SetActive(false);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath);
+            Vector3 position = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 1.7f;
+            GameObject striker = Instantiate(prefab, position, Quaternion.LookRotation(Vector3.right), group.transform);
+            EnemyStat stat = striker.GetComponent<EnemyStat>();
+            EnemyUnitData data = Instantiate(stat.UnitData);
+            dataCopies.Add(data);
+            Set(data.Stats, "attackSpeed", attackSpeed);
+            Set(stat, "unitData", data);
+            group.SetActive(true);
+            Physics.SyncTransforms();
+
+            EnemyActionBase attack = striker.GetComponent<EnemyCombat>().Actions.Single();
+            Animator animator = striker.GetComponentInChildren<Animator>();
+            AnimationClip slash = animator.runtimeAnimatorController.animationClips.Single(clip => clip.name == "Combat");
+            double startedAt = -1d;
+            double executedAt = -1d;
+            double completedAt = -1d;
+            float strikePose = 0f;
+            float playbackRate = 0f;
+            attack.OnStarted += () => startedAt = Time.timeAsDouble;
+            attack.OnExecuted += () =>
+            {
+                executedAt = Time.timeAsDouble;
+                AnimatorStateInfo pose = animator.GetCurrentAnimatorStateInfo(0);
+                strikePose = pose.normalizedTime;
+                playbackRate = pose.speed * pose.speedMultiplier;
+            };
+            attack.OnCompleted += () => completedAt = Time.timeAsDouble;
+
+            int playerHp = player.Mortal.HP;
+            for (int frame = 0; frame < 120 && completedAt < 0d; frame++) yield return null;
+            float tolerance = Time.deltaTime + 0.0001f;
+            float poseTolerance = (1f / slash.frameRate + Time.deltaTime) / slash.length;
+            Check(completedAt >= 0d && Mathf.Approximately(playbackRate, attackSpeed) && Mathf.Approximately(animator.speed, 1f) &&
+                Math.Abs(executedAt - startedAt - attack.WindupTime / attackSpeed) <= tolerance &&
+                Math.Abs(completedAt - executedAt - attack.RecoveryTime / attackSpeed) <= tolerance &&
+                Mathf.Abs(strikePose - attack.WindupTime / slash.length) <= poseTolerance && player.Mortal.HP == playerHp - 15,
+                "Striker scales Slash playback, windup and recovery together at 1.5x while dealing one hit");
+            group.SetActive(false);
         }
 
         private IEnumerator ValidateStats(GameObject prefab)
