@@ -7,11 +7,13 @@ namespace ProjectU
     [CreateAssetMenu(menuName = "ProjectU/Enemy/Unit Data")]
     public sealed class EnemyUnitData : ScriptableObject
     {
+        internal const float BaseAttackDamage = 1f;
+
         [Serializable]
         public sealed class AttackSettings
         {
-            [SerializeField] private AttackDataBase data;
-            [SerializeField, Min(0f)] private float damageMultiplier = 1f;
+            [SerializeField, Tooltip("Set the attack asset's damage to 1. Configure damage under the unit's Stats.")]
+            private AttackDataBase data;
             [SerializeField, Min(0f)] private float windupTime = 0.5f;
             [SerializeField, Min(0f)] private float recoveryTime = 0.8f;
             [SerializeField, Min(0f)] private float cooldown = 1.2f;
@@ -19,7 +21,6 @@ namespace ProjectU
             [SerializeField] private bool canMove;
 
             public AttackDataBase Data => data;
-            public float DamageMultiplier => AttackDataBase.FiniteAtLeast(damageMultiplier, 0f);
             public float WindupTime => windupTime;
             public float RecoveryTime => recoveryTime;
             public float Cooldown => cooldown;
@@ -27,7 +28,8 @@ namespace ProjectU
             public bool CanMove => canMove;
         }
 
-        [SerializeField] private EnemyStatData stats;
+        [Header("Stats")]
+        [SerializeField] private EnemyStatData stats = new EnemyStatData();
         [Header("Sight")]
         [SerializeField, Min(0f)] private float viewDistance = 12f;
         [SerializeField, Range(0f, 360f)] private float viewAngle = 120f;
@@ -65,9 +67,11 @@ namespace ProjectU
             bool hasMelee = false;
             foreach (AttackSettings settings in attacks)
             {
-                if (settings?.Data is MeleeAttackData && !hasMelee)
+                AttackDataBase data = settings?.Data;
+                if (data == null || data.Damage != BaseAttackDamage) return false;
+                if (data is MeleeAttackData && !hasMelee)
                     hasMelee = true;
-                else if (settings?.Data is ProjectileAttackData ranged && projectile == null && ranged.ProjectilePrefab != null)
+                else if (data is ProjectileAttackData ranged && projectile == null && ranged.ProjectilePrefab != null)
                     projectile = ranged.ProjectilePrefab;
                 else
                     return false;

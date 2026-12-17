@@ -30,11 +30,11 @@ namespace ProjectU.Editor
             EnemyAI[] saved = UnityEngine.Object.FindObjectsByType<EnemyAI>(FindObjectsSortMode.None);
             if (saved.Length != 0 || UnityEngine.Object.FindObjectsByType<EnemySpawner>(FindObjectsSortMode.None).Length != 4)
                 throw new InvalidOperationException("The saved stage must contain four spawners and no enemies.");
-            EnemyStatData stats = AssetDatabase.LoadAssetAtPath<EnemyStatData>(TempEnemySetup.StatPath);
+            EnemyUnitData meleeUnit = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/TempMeleeEnemy.asset");
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath);
-            if (stats == null || prefab == null || prefab.GetComponent<EnemyStat>().Data != stats)
-                throw new InvalidOperationException("TempEnemy must reference its shared stat data.");
-            Debug.Log("ENEMY EDIT VALIDATION PASSED: empty stage, four spawners and shared prefab stat data.");
+            if (meleeUnit == null || meleeUnit.Stats == null || prefab == null || prefab.GetComponent<EnemyStat>().UnitData != meleeUnit)
+                throw new InvalidOperationException("TempEnemy must reference its unit data with embedded stats.");
+            Debug.Log("ENEMY EDIT VALIDATION PASSED: empty stage, four spawners and embedded prefab stat data.");
             SessionState.SetBool(Running, true);
             EditorApplication.EnterPlaymode();
         }
@@ -138,6 +138,9 @@ namespace ProjectU.Editor
             Check(wave.Length == 4 && wave.Count(enemy => enemy.Combat.Actions.Single() is EnemyMeleeAttack) == 2 &&
                 wave.Count(enemy => enemy.Combat.Actions.Single() is EnemyProjectileAttack) == 2,
                 "two melee and two projectile enemies select only the configured action");
+            Check(wave.All(enemy => enemy.Combat.Actions.Single() is EnemyAttackAction attack && attack.Attack.Data.Damage == 1f &&
+                enemy.GetComponent<EnemyStat>().AttackMultiplier == (attack is EnemyMeleeAttack ? 15f : 10f)),
+                "spawned units use base damage 1 and balance damage through their own stats");
             EnemyAI shooterAI = wave.First(enemy => enemy.Combat.Actions[0] is EnemyProjectileAttack);
             foreach (EnemyAI enemy in wave)
             {
@@ -188,12 +191,19 @@ namespace ProjectU.Editor
                 "both attacks initialize independently and combat preserves the asset order before the first frame");
             var hybridBrain = hybrid.GetComponent<EnemyAI>();
             var playerTarget = input.GetComponent<Combatant>();
-            ((ProjectileAttack)hybridRanged.Attack).Pool = launcher.Pool;
+            var hybridLauncher = (ProjectileAttack)hybridRanged.Attack;
+            hybridLauncher.Pool = launcher.Pool;
             Set(hybridBrain.Combat, "actions", new EnemyActionBase[] { hybridMelee, hybridRanged });
             Check(hybridBrain.Motor.Agent.Warp(Vector3.ProjectOnPlane(input.transform.position, Vector3.up) + Vector3.left * 7f),
                 "hybrid enemy starts on NavMesh at ranged distance");
             hybrid.transform.rotation = Quaternion.LookRotation(Vector3.right);
             Physics.SyncTransforms();
+            var invalidAttack = Instantiate((ProjectileAttackData)rangedSettings.Data);
+            dataCopies.Add(invalidAttack);
+            Set(invalidAttack, "damage", 2f);
+            Set(hybridLauncher, "data", invalidAttack);
+            Check(!hybridRanged.TryStartFor(playerTarget), "unit action rejects an attack asset with base damage other than 1");
+            Set(hybridLauncher, "data", rangedSettings.Data);
             Check(!hybridMelee.IsInPosition(playerTarget) && hybridRanged.IsInPosition(playerTarget) &&
                 !hybridMelee.TryStartFor(playerTarget),
                 "direct requests still reject out-of-range melee");
@@ -305,14 +315,14 @@ namespace ProjectU.Editor
             blocker.GetComponent<Collider>().isTrigger = true; Physics.SyncTransforms();
             Check(playerAction.TryStart(caster.transform, caster.transform.position + Vector3.forward), "trigger-only obstruction request accepted");
             yield return null; yield return null;
-            Check(victim.Mortal.HP == 985, "triggers do not occlude melee");
+            Check(victim.Mortal.HP == 999, "triggers do not occlude melee");
             playerAction.enabled = false;
             EnemyAttackAction generic = caster.AddComponent<EnemyAttackAction>(); Set(generic, "attack", melee);
             Set(generic, "windupTime", 0.15f); Set(generic, "recoveryTime", 0.1f);
             Check(generic.TryStartFor(victim), "enemy adapter executes same MeleeAttack");
             victim.transform.position += Vector3.right * 8f; Physics.SyncTransforms();
             yield return new WaitForSeconds(0.2f);
-            Check(victim.Mortal.HP == 985 && generic.Phase == ActionPhase.Recovery, "dodging committed windup misses and still recovers");
+            Check(victim.Mortal.HP == 999 && generic.Phase == ActionPhase.Recovery, "dodging committed windup misses and still recovers");
             yield return new WaitForSeconds(0.15f);
             victim.transform.position = caster.transform.position + new Vector3(0f, 1f, 1.6f); Physics.SyncTransforms();
             Check(generic.TryStartFor(victim), "second windup starts");
@@ -386,13 +396,13 @@ namespace ProjectU.Editor
 
         private IEnumerator ValidateStats(GameObject prefab)
         {
-            EnemyStatData saved = AssetDatabase.LoadAssetAtPath<EnemyStatData>(TempEnemySetup.StatPath);
+            EnemyUnitData savedUnit = prefab.GetComponent<EnemyStat>().UnitData;
+            EnemyStatData saved = savedUnit.Stats;
             Check(saved.MaxHealth == 100 && Mathf.Approximately(saved.MoveSpeed, 3.5f) &&
-                saved.AttackMultiplier == 1f && saved.AttackSpeed == 1f, "saved stat asset preserves demo balance");
-            EnemyStatData data = Instantiate(saved); dataCopies.Add(data);
-            EnemyUnitData unitData = Instantiate(prefab.GetComponent<EnemyStat>().UnitData);
+                saved.AttackMultiplier == 15f && saved.AttackSpeed == 1f, "saved unit stats preserve demo balance");
+            EnemyUnitData unitData = Instantiate(savedUnit);
             dataCopies.Add(unitData);
-            Set(unitData, "stats", data);
+            EnemyStatData data = unitData.Stats;
             Set(data, "maxHealth", -10); Set(data, "moveSpeed", -1f);
             Set(data, "attackMultiplier", float.NaN); Set(data, "attackSpeed", float.PositiveInfinity);
             Check(data.MaxHealth == 1 && data.MoveSpeed == 0f && data.AttackMultiplier == 0f && data.AttackSpeed == 0.01f,
@@ -458,7 +468,6 @@ namespace ProjectU.Editor
             first.transform.rotation = Quaternion.identity;
             Combatant target = Target(first.transform.position + new Vector3(0f, 1f, 1.5f));
             Physics.SyncTransforms();
-            Set(action, "damageMultiplier", 1.5f);
             int before = target.Mortal.HP;
             double acceptedAt = Time.timeAsDouble;
             Check(action.TryStartFor(target), "custom stat attack starts");
@@ -466,14 +475,14 @@ namespace ProjectU.Editor
             Check(target.Mortal.HP == before && action.Phase == ActionPhase.Windup, "scaled windup still delays damage");
             for (int frame = 0; frame < 60 && target.Mortal.HP == before; frame++) yield return null;
             double elapsed = Time.timeAsDouble - acceptedAt;
-            Check(target.Mortal.HP == before - 45, "damage combines AttackData 15, stat 2 and action 1.5 multipliers");
+            Check(target.Mortal.HP == before - 2, "attack multiplier sets damage when base damage is 1");
             Check(elapsed >= 0.24d && elapsed < 0.35d, "attack speed halves 0.5 second windup");
             Check(action.Phase == ActionPhase.Recovery && action.RecoveryRemaining > 0.3f && action.RecoveryRemaining <= 0.401f,
                 "attack speed halves 0.8 second recovery");
             Check(action.CooldownRemaining > 0.5f && action.CooldownRemaining <= 0.601f,
                 "attack speed halves 1.2 second cooldown");
             yield return new WaitForSeconds(0.65f);
-            Check(target.Mortal.HP == before - 45 && action.Phase == ActionPhase.Ready,
+            Check(target.Mortal.HP == before - 2 && action.Phase == ActionPhase.Ready,
                 "scaled recovery completes without duplicate damage");
             int deaths = 0; health.OnDead += source => deaths++;
             health.TakeDamage(999, null);
@@ -481,8 +490,8 @@ namespace ProjectU.Editor
                 "data initialized health retains death state and event behavior");
             yield return null;
             Check(first == null && second.GetComponent<Mortal>().HP == 240, "one shared-data enemy dies without changing another");
-            Check(saved.MaxHealth == 100 && saved.MoveSpeed == 3.5f && saved.AttackMultiplier == 1f && saved.AttackSpeed == 1f,
-                "stat tests never mutate the saved data asset");
+            Check(saved.MaxHealth == 100 && saved.MoveSpeed == 3.5f && saved.AttackMultiplier == 15f && saved.AttackSpeed == 1f,
+                "stat tests never mutate the stats in the saved unit asset");
         }
 
         private GameObject Box(string name, Vector3 position, Vector3 scale)

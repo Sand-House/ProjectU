@@ -1,9 +1,10 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
-    [CreateAssetMenu(fileName = "EnemyStatData", menuName = "ProjectU/Enemy/Stat Data")]
-    public sealed class EnemyStatData : ScriptableObject
+    [Serializable]
+    public sealed class EnemyStatData
     {
         [SerializeField, Min(1)] private int maxHealth = 100;
         [SerializeField, Min(0f), Tooltip("Horizontal movement speed in meters per second.")]
@@ -13,7 +14,7 @@ namespace ProjectU
         [SerializeField, Min(0f)] private float stoppingDistance = 1.6f;
         [SerializeField, Min(0.02f)] private float repathInterval = 0.2f;
         [SerializeField, Min(0.1f)] private float sampleDistance = 2f;
-        [SerializeField, Min(0f), Tooltip("Multiplies AttackData damage and the action's damage multiplier.")]
+        [SerializeField, Min(0f), Tooltip("Damage dealt by this unit's attacks, which have a base damage of 1.")]
         private float attackMultiplier = 1f;
         [SerializeField, Min(0.01f), Tooltip("Divides attack windup, recovery and cooldown. 1 uses the action's base timings.")]
         private float attackSpeed = 1f;
@@ -27,13 +28,5 @@ namespace ProjectU
         public float SampleDistance => sampleDistance;
         public float AttackMultiplier => AttackDataBase.FiniteAtLeast(attackMultiplier, 0f);
         public float AttackSpeed => AttackDataBase.FiniteAtLeast(attackSpeed, 0.01f);
-
-        private void OnValidate()
-        {
-            maxHealth = MaxHealth;
-            moveSpeed = MoveSpeed;
-            attackMultiplier = AttackMultiplier;
-            attackSpeed = AttackSpeed;
-        }
     }
 }

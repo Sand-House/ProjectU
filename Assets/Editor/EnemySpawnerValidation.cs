@@ -82,21 +82,25 @@ namespace ProjectU.Editor
             Check(FindObjectsByType<EnemyAI>(FindObjectsSortMode.None).Length == 0, "no automatic spawning after startup");
             Time.timeScale = 0f; // Explicit requests may prepare a stage while gameplay is paused.
             EnemyAI prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath).GetComponent<EnemyAI>();
+            EnemyAI projectilePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.ProjectilePrefabPath).GetComponent<EnemyAI>();
             EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
-            Check(savedManager != null && savedManager.Entries.Count == 1 && savedManager.Entries[0].Type == EnemyType.TempEnemy &&
-                savedManager.Entries[0].Prefab == prefab && savedManager.Spawners.Count == 4, "one saved manager owns prefab mappings and four spawners");
+            Check(savedManager != null && savedManager.Entries.Count == 2 && savedManager.Spawners.Count == 4 &&
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.TempEnemy && entry.Prefab == prefab) &&
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.TempProjectileEnemy && entry.Prefab == projectilePrefab),
+                "one saved manager registers both enemy prefabs and four spawners");
             Combatant player = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
             Check(!player.GetComponentsInChildren<Hitbox>(true).Any(hitbox => hitbox.IsCritical) &&
                 Hitbox.TryResolve(player.GetComponent<Collider>(), out Combatant playerTarget, out bool playerCritical) &&
                 playerTarget == player && !playerCritical, "saved player body resolves to a normal hit and has no weak point");
             WaveData mixedWave = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath).Waves[0];
-            EnemySpawnManager unregistered = NewManager(spawners, prefab);
-            Check(!unregistered.TrySpawnWave(mixedWave, out _) && EnemyCount() == 0, "missing pool rejects the whole wave");
-            var emptyPool = unregistered.gameObject.AddComponent<ProjectilePool>();
-            var configuration = new SerializedObject(unregistered);
+            EnemySpawnManager mixedManager = NewManager(spawners, prefab, projectilePrefab);
+            Check(!mixedManager.TrySpawnWave(mixedWave, out _) && EnemyCount() == 0 &&
+                mixedManager.LastError.Contains("projectile pool"), "missing pool rejects the whole wave");
+            var emptyPool = mixedManager.gameObject.AddComponent<ProjectilePool>();
+            var configuration = new SerializedObject(mixedManager);
             configuration.FindProperty("projectilePool").objectReferenceValue = emptyPool;
             configuration.ApplyModifiedPropertiesWithoutUndo();
-            Check(unregistered.TrySpawnWave(mixedWave, out EnemyAI[] mixedEnemies) && emptyPool.TotalCount > 0 &&
+            Check(mixedManager.TrySpawnWave(mixedWave, out EnemyAI[] mixedEnemies) && mixedEnemies.Length == 4 && emptyPool.TotalCount > 0 &&
                 mixedEnemies.Count(enemy => enemy.GetComponent<ProjectileAttack>().Pool == emptyPool) == 2,
                 "mixed wave registers the projectile in an empty pool and binds both shooters");
             foreach (EnemyAI enemy in mixedEnemies)
@@ -121,12 +125,13 @@ namespace ProjectU.Editor
             Check(NoOverlaps(), "overlapping spawner areas avoid each other in same frame");
 
             int before = EnemyCount();
-            Check(!first.TrySpawn(EnemyType.Gunner, 1, out EnemyAI[] missing) && missing.Length == 0 && EnemyCount() == before, "unregistered type is atomic failure");
+            Check(!first.TrySpawn(EnemyType.TempProjectileEnemy, 1, out EnemyAI[] missing) && missing.Length == 0 && EnemyCount() == before &&
+                first.LastError.Contains("No prefab is registered"), "unregistered type is atomic failure");
             Check(!first.TrySpawn((EnemyType)999, 1, out _), "undefined enum rejected");
             Check(!first.TrySpawn(EnemyType.TempEnemy, 0, out _) && !first.TrySpawn(EnemyType.TempEnemy, -1, out _), "invalid counts rejected");
             Check(!first.TrySpawn(EnemyType.TempEnemy, int.MaxValue, out _), "oversized batch rejected without overflow");
             Check(!first.TrySpawn(null, out _) && !first.TrySpawn(new SerializedDictionary<EnemyType, int>(), out _), "null and empty batches rejected");
-            Check(!first.TrySpawn(new SerializedDictionary<EnemyType, int> { { EnemyType.TempEnemy, 1 }, { EnemyType.Gunner, 1 } }, out _) && EnemyCount() == before,
+            Check(!first.TrySpawn(new SerializedDictionary<EnemyType, int> { { EnemyType.TempEnemy, 1 }, { EnemyType.TempProjectileEnemy, 1 } }, out _) && EnemyCount() == before,
                 "mixed valid and invalid requests create nothing");
             first.enabled = false;
             Check(!first.TrySpawn(EnemyType.TempEnemy, 1, out _), "disabled component rejects spawning");
@@ -166,7 +171,7 @@ namespace ProjectU.Editor
             large.GetComponent<CapsuleCollider>().radius = 1f;
             large.GetComponent<NavMeshAgent>().radius = 1f;
             EnemySpawnManager mixed = NewSpawner(new Vector3(0f, 0f, -12f), prefab, large);
-            Check(mixed.TrySpawn(new SerializedDictionary<EnemyType, int> { { EnemyType.Striker, 2 }, { EnemyType.TempEnemy, 3 } }, out EnemyAI[] mixture) && mixture.Length == 5,
+            Check(mixed.TrySpawn(new SerializedDictionary<EnemyType, int> { { EnemyType.TempProjectileEnemy, 2 }, { EnemyType.TempEnemy, 3 } }, out EnemyAI[] mixture) && mixture.Length == 5,
                 "two types and quantities in one batch"); Track(mixture);
             Check(mixture.Take(3).All(e => e.GetComponent<CapsuleCollider>().radius == 0.45f) && mixture.Skip(3).All(e => e.GetComponent<CapsuleCollider>().radius == 1f),
                 "enum order is stable regardless of dictionary insertion order and prefab sizes are preserved");
@@ -278,7 +283,7 @@ namespace ProjectU.Editor
             entries.GetArrayElementAtIndex(0).FindPropertyRelative("prefab").objectReferenceValue = prefab;
             if (second != null)
             {
-                entries.GetArrayElementAtIndex(1).FindPropertyRelative("type").intValue = (int)EnemyType.Striker;
+                entries.GetArrayElementAtIndex(1).FindPropertyRelative("type").intValue = (int)EnemyType.TempProjectileEnemy;
                 entries.GetArrayElementAtIndex(1).FindPropertyRelative("prefab").objectReferenceValue = second;
             }
             settings.ApplyModifiedPropertiesWithoutUndo(); return manager;

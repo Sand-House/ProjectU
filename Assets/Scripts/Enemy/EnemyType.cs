@@ -1,11 +1,9 @@
 namespace ProjectU
 {
-    // Keep serialized values stable when adding enemy types.
+    // Keep serialized values stable. Values 1 through 3 were retired.
     public enum EnemyType
     {
         TempEnemy = 0,
-        Striker = 1,
-        Gunner = 2,
-        UNetGuardian = 3
+        TempProjectileEnemy = 4
     }
 }
