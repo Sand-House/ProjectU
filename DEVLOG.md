@@ -1,6 +1,6 @@
 # ProjectU 개발 기록
 
-기준일 **2026-12-17**. 저장된 `SampleScene`의 상태, 이전 개발 작업의 검증 결과, 남은 구현을 기록한다. 검증 수는 각 작업 당시의 결과이며 반복 실행한 검사를 포함한다. 작업별 수를 합산하지 않는다.
+기준일 **2026-12-18**. 저장된 `SampleScene`의 상태, 이전 개발 작업의 검증 결과, 남은 구현을 기록한다. 검증 수는 각 작업 당시의 결과이며 반복 실행한 검사를 포함한다. 작업별 수를 합산하지 않는다.
 
 ## 현재 구현
 
@@ -9,6 +9,7 @@
 - `SampleScene`의 `Soldier Visual`은 `Modeling/newsoldier_tripo`에서 가져온 `Soldier Tripo.fbx`의 Humanoid Avatar와 `Soldier.controller`를 사용한다.
 - Common 6장, Rare 10장, Epic 3장이 카탈로그에 등록되어 있다. 보상은 별도 [강화 카드 기획서](강화%20카드%20기획.md)의 효과와 설명을 따른다.
 - `SampleScene`의 `Soldier Rifle`은 Tripo 라이플을 사용한다. 장전 중 왼손으로 탄창을 빼고 다시 끼운다. 적은 공통 `EnemyBase`를 상속한 근접형 `Striker`와 투사체형 `TempProjectileEnemy` 두 종류다.
+- `Striker`는 Humanoid Animator로 `Idle`에서 Idle, `Chase`에서 Run을 반복하고 `Combat`에서 근접 공격을 시작할 때마다 Slash를 재생한다.
 
 ## 개발 이력
 
@@ -56,6 +57,7 @@
 | 12-17 근접형 적 스탯 에셋 이름 변경 | `TempEnemyStat.asset`을 `TempMeleeEnemyStat.asset`으로 변경하고 `.meta`의 GUID와 스탯 수치를 보존했다. 에디터 검증기의 에셋 경로를 갱신했다. Unity 6000.3.25f1의 격리 `SampleScene`에서 이름을 바꾼 에셋 로드와 근접형 프리팹 참조를 확인했고, `EnemyValidation` 112개를 통과했다. 실행 기록은 `Logs/TempMeleeEnemyStat_20261217/EnemyValidation.log`에 있다. |
 | 12-17 적 유닛 에셋과 피해 설정 통합 | 기존 체력·이동·공격 속도를 각 `EnemyUnitData`의 `Stats`에 옮기고 별도 스탯 에셋을 제거했다. 적 전용 공격 에셋의 기본 피해는 1이며, 적 유닛의 공격은 `Stats > Attack Multiplier`로 피해를 결정한다. 근접형은 15, 투사체형은 10으로 옮겼다. 스폰과 액션 실행은 기본 피해가 1인 유닛 공격을 받는다. Unity 6000.3.25f1의 격리 `SampleScene`에서 적 114개, 공격 100개, 스폰 93개, 스테이지 진행 34개를 통과했다. 실제 근접·투사체 피해, 기본 피해 설정 오류 거부, 여러 공격의 우선순위, 유닛 에셋 복제와 현재 HP 분리를 확인했다. Windows 플레이어 스크립트도 컴파일했다. 실행 기록은 `Logs/InlineEnemyStats_20261217/`에 있다. |
 | 12-17 근접형 Striker 추가 | `melee_unit_tripo`를 T포즈로 임포트하고 `EnemyBase`의 Striker Variant에 적용했다. 머리에는 치명타 판정을, 몸통과 양팔에는 일반 피격 판정을 배치했다. `TempMeleeEnemy`와 같은 스탯·공격 타이밍을 설정하고 `TempStage`의 9개 그룹과 `SampleScene` 스폰 등록을 `EnemyType.Striker`로 교체했다. Unity 6000.3.25f1에서 T포즈를 렌더링했고, 실제 플레이어를 감지해 주는 근접 피해 15와 Soldier 소총의 몸통 피해 20·머리 피해 40을 확인했다. 적 전투 122개, 스폰 93개, 웨이브 데이터 42개, 스테이지 진행 137개와 저장된 씬의 전투 시작·3웨이브·보상 흐름 34개를 통과했다. 실행 기록과 캡처는 `Logs/Striker_20261217/`에 있다. |
+| 12-18 Striker 상태별 애니메이션 | Sword And Shield Idle·Run·Slash FBX를 Humanoid로 임포트하고 `Striker.controller`에 연결했다. 이동은 `NavMeshAgent`가 맡고 머리와 양팔 피격 판정은 본을 따라간다. Slash의 30fps 기준 18프레임에 오른손이 정면으로 가장 멀리 뻗어, 선딜을 0.6초로 맞추고 클립 끝까지 후딜 0.9초를 설정했다. 이번 Unity 6000.3.25f1 격리 `SampleScene` 실행에서 적 전투 129개와 스폰 93개를 통과했다. 대기 자세, 실제 추격, 연속 Slash의 타격 자세와 근접 피해 15, 대상 상실 후 Idle 복귀, 소총의 몸통 피해 20과 머리 피해 40을 확인했다. 두 배치 모두 시작 시 Unity Editor Search 인덱싱 예외를 기록했고 검증은 종료 코드 0으로 완료했다. 로그는 `Logs/StrikerAnimation_20261218/`에 있다. |
 
 ## 과거 검증 기록
 

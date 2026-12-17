@@ -404,22 +404,83 @@ namespace ProjectU.Editor
         private IEnumerator ValidateStriker(EnemyAI striker, Combatant player)
         {
             striker.gameObject.SetActive(true);
-            MeshRenderer[] visible = striker.GetComponentsInChildren<MeshRenderer>().Where(renderer => renderer.enabled).ToArray();
-            Check(visible.Length == 1 &&
-                AssetDatabase.GetAssetPath(visible[0].GetComponent<MeshFilter>().sharedMesh) == "Assets/Characters/Striker/Striker Tripo.fbx" &&
-                striker.GetComponentInChildren<Animator>() == null && !striker.GetComponent<EnemyAnimation>().enabled,
-                "Striker displays only the imported model without an active animation");
-            Vector3 nearPlayer = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 1.7f;
-            Check(striker.Motor.Agent.Warp(nearPlayer), "spawned Striker can reach a test position on the saved NavMesh");
+            Renderer[] visible = striker.GetComponentsInChildren<Renderer>().Where(renderer => renderer.enabled).ToArray();
+            Animator animator = striker.GetComponentInChildren<Animator>();
+            Check(visible.Length == 1 && visible[0] is SkinnedMeshRenderer skin &&
+                AssetDatabase.GetAssetPath(skin.sharedMesh) == "Assets/Characters/Striker/Striker Tripo.fbx" &&
+                skin.sharedMaterial.name == "Striker Tripo" && animator != null && animator.isHuman && !animator.applyRootMotion &&
+                striker.GetComponent<EnemyAnimation>().enabled,
+                "Striker displays the rigged model with its own animator, material and agent-driven movement");
+            AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
+            AnimationClip slash = clips.Single(clip => clip.name == "Combat");
+            Check(clips.Length == 3 && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash)),
+                "the two locomotion clips loop and the Humanoid Slash clip plays once per attack");
+
+            Vector3 start = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 5f;
+            Check(striker.Motor.Agent.Warp(start), "spawned Striker can reach a test position on the saved NavMesh");
+            striker.transform.rotation = Quaternion.LookRotation(Vector3.left);
+            Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            Vector3 handBeforeIdle = striker.transform.InverseTransformPoint(hand.position);
+            for (int frame = 0; frame < 12; frame++) yield return null;
+            Check(striker.State == EnemyState.Idle && animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") &&
+                Vector3.Distance(handBeforeIdle, striker.transform.InverseTransformPoint(hand.position)) > 0.05f,
+                "Striker moves its rig in Idle while the player is outside its view");
+
+            EnemyActionBase attack = striker.Combat.Actions.Single();
+            const float strikeFrame = 18f;
+            Check(Mathf.Approximately(attack.WindupTime, strikeFrame / slash.frameRate) &&
+                Mathf.Approximately(attack.WindupTime + attack.RecoveryTime, slash.length),
+                "Striker windup ends on the authored strike frame and recovery fills the rest of Slash");
+            var executionTimes = new List<double>();
+            var executionPoses = new List<float>();
+            var executionReach = new List<float>();
+            double startedAt = 0d;
+            int starts = 0;
+            attack.OnStarted += () => { startedAt = Time.timeAsDouble; starts++; };
+            attack.OnExecuted += () =>
+            {
+                executionTimes.Add(Time.timeAsDouble - startedAt);
+                executionPoses.Add(animator.GetFloat("CombatTime"));
+                executionReach.Add(striker.transform.InverseTransformPoint(hand.position).z);
+            };
+
             striker.transform.rotation = Quaternion.LookRotation(Vector3.right);
             Physics.SyncTransforms();
             int playerHp = player.Mortal.HP;
-            for (int frame = 0; frame < 90 && player.Mortal.HP == playerHp; frame++) yield return null;
-            Check(player.Mortal.HP == playerHp - 15 && striker.State == EnemyState.Combat,
-                "Striker detects the scene player and hits for 15 with its melee action");
+            bool playedChase = false;
+            bool repeatedSlash = false;
+            bool waitedInCombat = false;
+            for (int frame = 0; frame < 360 && executionTimes.Count < 2; frame++)
+            {
+                yield return null;
+                AnimatorStateInfo pose = animator.GetCurrentAnimatorStateInfo(0);
+                playedChase |= striker.State == EnemyState.Chase && pose.IsName("Chase") &&
+                    Vector3.Distance(start, striker.transform.position) > 0.5f;
+                waitedInCombat |= striker.State == EnemyState.Combat && pose.IsName("Combat") &&
+                    starts == 1 && !attack.IsActive && Mathf.Approximately(animator.GetFloat("CombatTime"), 1f);
+                repeatedSlash |= striker.State == EnemyState.Combat && pose.IsName("Combat") && starts == 2 &&
+                    attack.Phase == ActionPhase.Windup && animator.GetFloat("CombatTime") < 0.05f;
+            }
+            Check(playedChase, "Striker detects and runs toward the scene player on the saved NavMesh");
+            Check(waitedInCombat && repeatedSlash, "Striker finishes Slash and restarts it for a second attack in Combat");
+            Check(executionTimes.Count == 2 && executionTimes.All(time => Math.Abs(time - attack.WindupTime) <= Time.deltaTime + 0.0001f) &&
+                executionPoses.All(pose => Mathf.Approximately(pose, attack.WindupTime / slash.length)) &&
+                executionReach.All(reach => reach > 1.35f) && player.Mortal.HP == playerHp - 30,
+                "both Slash strikes hit the actual player for 15 at the configured animation frame");
+            player.Faction = Faction.Enemy;
+            yield return null; yield return null;
+            player.Faction = Faction.Player;
+            Check(striker.State == EnemyState.Idle && animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") && !attack.IsActive,
+                "losing the target clears the attack and restores Striker Idle animation");
             striker.enabled = false;
+            yield return null;
 
             Transform head = striker.GetComponentsInChildren<Hitbox>().Single(hitbox => hitbox.IsCritical).transform;
+            Check(head.parent == animator.GetBoneTransform(HumanBodyBones.Head) &&
+                new[] { HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm }
+                    .All(bone => animator.GetBoneTransform(bone).GetComponentsInChildren<Hitbox>().Any(hitbox =>
+                        hitbox.transform.parent == animator.GetBoneTransform(bone) && !hitbox.IsCritical)),
+                "Striker head and arm hitboxes follow the animated bones");
             var shooter = new GameObject("Striker Rifle Probe");
             fixtures.Add(shooter);
             HitscanAttack rifle = shooter.AddComponent<HitscanAttack>();

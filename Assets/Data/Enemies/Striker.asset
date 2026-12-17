@@ -31,8 +31,8 @@ MonoBehaviour:
     m_Bits: 4294967295
   attacks:
   - data: {fileID: 11400000, guid: 1f329affb4d04a0e8dbbb9ec46e29c4e, type: 2}
-    windupTime: 0.5
-    recoveryTime: 0.8
+    windupTime: 0.6
+    recoveryTime: 0.9
     cooldown: 1.2
     requiresGrounded: 1
     canMove: 0
