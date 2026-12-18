@@ -123,12 +123,22 @@ namespace ProjectU
                 OnSweptImpact(collider);
                 return true;
             }
-            if (collider.isTrigger) return false;
+            if (collider.isTrigger || IgnoreUnitCollision(collider)) return false;
             OnSweptImpact(collider);
             return true;
         }
 
         protected virtual void OnSweptImpact(Collider collider) { }
+
+        protected virtual bool PassesThroughUnitCollision => false;
+
+        private bool IgnoreUnitCollision(Collider collider)
+        {
+            Combatant target = collider.GetComponentInParent<Combatant>();
+            if (target == null || (!PassesThroughUnitCollision && AttackInfo.Damage.CanHit(target))) return false;
+            IgnoreCollider(collider);
+            return true;
+        }
 
         protected bool TryDamage(Collider collider)
         {
@@ -171,6 +181,7 @@ namespace ProjectU
                         return;
                     }
                 }
+                else if (IgnoreUnitCollision(collider)) return;
             }
             OnImpact(collision);
         }

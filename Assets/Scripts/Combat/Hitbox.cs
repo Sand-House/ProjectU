@@ -18,6 +18,11 @@ namespace ProjectU
             if (collider == null) return false;
             Hitbox hitbox = collider.GetComponentInParent<Hitbox>();
             target = hitbox != null ? hitbox.Combatant : collider.GetComponentInParent<Combatant>();
+            if (hitbox == null && target != null && target.RequireHitbox)
+            {
+                target = null;
+                return false;
+            }
             critical = hitbox != null && hitbox.IsCritical;
             return target != null;
         }

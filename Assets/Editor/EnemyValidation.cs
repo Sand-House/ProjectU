@@ -184,7 +184,7 @@ namespace ProjectU.Editor
             shooterAI.gameObject.SetActive(false);
             IEnumerator projectileSpeedTests = ValidateProjectileAttackSpeed(input.GetComponent<Combatant>(), launcher.Pool);
             while (projectileSpeedTests.MoveNext()) yield return projectileSpeedTests.Current;
-            IEnumerator landingTests = ValidateHeroLanding(input.GetComponent<Combatant>());
+            IEnumerator landingTests = ValidateHeroLanding(input.GetComponent<Combatant>(), launcher.Pool);
             while (landingTests.MoveNext()) yield return landingTests.Current;
             IEnumerator strikerTests = ValidateStriker(strikers[0], input.GetComponent<Combatant>());
             while (strikerTests.MoveNext()) yield return strikerTests.Current;
@@ -460,11 +460,15 @@ namespace ProjectU.Editor
             while (statTests.MoveNext()) yield return statTests.Current;
         }
 
-        private IEnumerator ValidateHeroLanding(Combatant player)
+        private IEnumerator ValidateHeroLanding(Combatant player, ProjectilePool pool)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath);
             Vector3 position = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 8f;
-            GameObject striker = Instantiate(prefab, position, Quaternion.LookRotation(Vector3.right));
+            NavMeshAgent prefabAgent = prefab.GetComponent<NavMeshAgent>();
+            var filter = new NavMeshQueryFilter { agentTypeID = prefabAgent.agentTypeID, areaMask = prefabAgent.areaMask };
+            Check(NavMesh.SamplePosition(position, out NavMeshHit spawn, .5f, filter),
+                "Striker landing fixture uses a grounded NavMesh spawn position");
+            GameObject striker = Instantiate(prefab, spawn.position, Quaternion.LookRotation(Vector3.right));
             fixtures.Add(striker);
             EnemyAI brain = striker.GetComponent<EnemyAI>();
             brain.Sensor.enabled = false;
@@ -477,6 +481,8 @@ namespace ProjectU.Editor
             Check(brain.State == EnemyState.Land && !brain.CanAct && !brain.Combat.Actions[0].TryStartFor(player),
                 "landing Striker rejects attacks immediately after spawn");
             double startedAt = Time.timeAsDouble;
+            float initialRootY = striker.transform.position.y;
+            float initialVisualY = animator.transform.position.y;
             yield return null;
             Check(animator.GetCurrentAnimatorStateInfo(0).IsName("Land") &&
                 animator.GetCurrentAnimatorClipInfo(0).Any(info => info.clip == landing), "Striker actually plays hero_landing on spawn");
@@ -490,6 +496,51 @@ namespace ProjectU.Editor
             Transform rightArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
             Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
             float launchHeight = hips.position.y - spawnPosition.y;
+            Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            Collider body = spine.Find("Body Hitbox").GetComponent<Collider>();
+            CapsuleCollider physical = striker.GetComponent<CapsuleCollider>();
+            Combatant target = striker.GetComponent<Combatant>();
+            Check(body.isTrigger && physical.enabled && !physical.isTrigger &&
+                striker.transform.Find("Body Hitbox") == null && target.RequireHitbox &&
+                Hitbox.TryResolve(body, out Combatant bodyTarget, out bool critical) && bodyTarget == target && !critical &&
+                !Hitbox.TryResolve(physical, out _, out _),
+                "Striker's spine hitbox resolves damage while the root capsule is physical only");
+            Check(new[] { HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.LeftLowerLeg,
+                    HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot }
+                .All(bone => animator.GetBoneTransform(bone).GetComponentsInChildren<Hitbox>()
+                    .Any(hitbox => hitbox.transform.parent == animator.GetBoneTransform(bone) && !hitbox.IsCritical &&
+                        hitbox.GetComponent<Collider>().isTrigger)),
+                "Striker's leg and foot hitboxes follow their own bones");
+            Physics.SyncTransforms();
+            float airborneBodyY = body.bounds.center.y;
+            var shooter = new GameObject("Landing Hitbox Probe");
+            fixtures.Add(shooter);
+            var rifle = shooter.AddComponent<HitscanAttack>();
+            Combatant source = shooter.GetComponent<Combatant>();
+            source.Faction = Faction.Player;
+            var rifleData = AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset");
+            Set(rifle, "data", rifleData);
+            Set(rifle, "origin", shooter.transform);
+            PlayerAttackActionBase shot = PlayerActionValidationUtility.For(rifle);
+            Vector3 emptyPoint = spawnPosition + Vector3.up * .20f;
+            Vector3 forward = striker.transform.forward;
+            shooter.transform.position = emptyPoint + forward * 4f;
+            int initialHP = target.Mortal.HP;
+            var context = new DamageContext(source, rifleData);
+            Check(DamageResolver.ApplyArea(context, new Collider[] { physical }) == 0 &&
+                !WorldObstruction.IsBlocked(emptyPoint + forward, emptyPoint - forward, ~0),
+                "the airborne Striker's root capsule neither receives area damage nor obstructs sight");
+            Check(shot.TryStart(shooter.transform, emptyPoint), "rifle shot through the empty landing position is requested");
+            var projectileData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempEnemyProjectileAttack.asset");
+            ProjectileBase bullet = pool.Spawn(projectileData.ProjectilePrefab, shooter, emptyPoint + forward, -forward,
+                new ProjectileLaunchData(new DamageContext(source, projectileData), false, .25f, speed: 100f));
+            yield return null;
+            yield return null;
+            Check(target.Mortal.HP == initialHP && Vector3.Dot(rifle.LastShotEndPoint - emptyPoint, forward) < -.35f,
+                "rifle shot passes the airborne Striker's physical capsule without dealing damage");
+            Check(bullet.IsActive && Vector3.Dot(bullet.transform.position - emptyPoint, forward) < -.35f &&
+                target.Mortal.HP == initialHP, "bullet passes the airborne Striker's physical capsule without dealing damage");
+            bullet.Despawn();
             Time.timeScale = 0f;
             yield return null;
             float pausedProgress = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
@@ -499,30 +550,72 @@ namespace ProjectU.Editor
                 Mathf.Abs(animator.GetCurrentAnimatorStateInfo(0).normalizedTime - pausedProgress) < .001f,
                 "pausing preserves Striker landing time and pose");
             Time.timeScale = 1f;
-            bool stopped = true, crouched = false;
+            bool stopped = true, crouched = false, recovered = false, shotAtBody = false;
+            float maxRootYDrift = Mathf.Abs(spawnPosition.y - initialRootY);
+            float maxVisualYDrift = Mathf.Abs(animator.transform.position.y - initialVisualY);
+            float firstFootContact = float.PositiveInfinity;
+            float crouchTime = 0f;
+            Transform[] continuityBones = { hips, head, hand, rightHand, leftFoot, rightFoot };
+            Vector3[] lastLandingPose = null;
             var blade = animator.GetBoneTransform(HumanBodyBones.RightLowerArm).Find("Plasma Saber Mount").GetComponentInChildren<MeshRenderer>();
             for (int frame = 0; frame < 120 && brain.State == EnemyState.Land; frame++)
             {
                 stopped &= brain.Motor.Agent.isStopped && Vector3.Distance(spawnPosition, striker.transform.position) < .025f;
+                maxRootYDrift = Mathf.Max(maxRootYDrift, Mathf.Abs(striker.transform.position.y - initialRootY));
+                maxVisualYDrift = Mathf.Max(maxVisualYDrift, Mathf.Abs(animator.transform.position.y - initialVisualY));
                 float progress = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
-                if (progress >= .27f && progress <= .43f)
-                    crouched |= hips.position.y - spawnPosition.y < .80f && hand.position.y - spawnPosition.y < .35f &&
+                float clipTime = progress * duration;
+                if (rightFoot.position.y - spawnPosition.y < .30f)
+                    firstFootContact = Mathf.Min(firstFootContact, clipTime);
+                if (clipTime >= .24f && clipTime <= .47f &&
+                        hips.position.y - spawnPosition.y < .80f && hand.position.y - spawnPosition.y < .35f &&
                         knee.position.y - spawnPosition.y < .35f && blade.bounds.min.y - spawnPosition.y > .15f &&
                         head.position.y - hips.position.y > .30f &&
                         Vector3.Dot(rightFoot.position - leftFoot.position, striker.transform.forward) > .65f &&
                         rightHand.position.y - rightArm.position.y > .15f &&
-                        Vector3.Dot(rightHand.position - rightArm.position, striker.transform.forward) < -.15f;
+                        Vector3.Dot(rightHand.position - rightArm.position, striker.transform.forward) < -.15f)
+                {
+                    crouched = true;
+                    crouchTime += Time.deltaTime;
+                    if (!shotAtBody && clipTime >= .30f)
+                    {
+                        Physics.SyncTransforms();
+                        Check(airborneBodyY - body.bounds.center.y > .7f,
+                            "Striker body trigger follows the falling spine while the physical capsule stays grounded");
+                        shooter.transform.position = body.bounds.center + forward * 4f;
+                        shotAtBody = shot.TryStart(shooter.transform, body.bounds.center);
+                        Check(shotAtBody, "rifle shot at the crouched animated body hitbox is requested");
+                    }
+                }
+                if (crouched && progress >= .8f)
+                    recovered |= hips.position.y - spawnPosition.y > .95f &&
+                        Vector3.Dot(leftFoot.position - rightFoot.position, striker.transform.forward) > .65f;
+                if (progress >= .95f)
+                    lastLandingPose = continuityBones.Select(bone => bone.position).ToArray();
                 yield return null;
             }
             Check(launchHeight > 1.6f && crouched && stopped,
                 "Striker lands with its right foot forward, left hand and knee low, raised saber arm and stationary NavMesh root");
+            Check(shotAtBody && target.Mortal.HP == initialHP - 20,
+                "rifle hits the body trigger in its crouched position for normal damage");
+            Check(firstFootContact <= .18f && crouchTime >= .18f,
+                "Striker descends quickly and holds the braced landing pose before rising");
+            Debug.Log($"STRIKER LAND TIMING: right foot contact={firstFootContact:F3}s, braced={crouchTime:F3}s, " +
+                $"unit Y drift={maxRootYDrift:F6}, Animator Y drift={maxVisualYDrift:F6}, spawn Y={initialRootY:F6}");
+            Check(!animator.applyRootMotion && maxRootYDrift < .001f && maxVisualYDrift < .001f,
+                "Striker's unit and Animator root stay at their spawn height throughout Land");
+            Check(recovered, "Striker shifts its weight and restores the left-foot-forward standing stance during Land");
             double elapsed = Time.timeAsDouble - startedAt;
             Check(brain.State == EnemyState.Idle && elapsed >= duration - .001d && elapsed <= duration + 2d * Time.deltaTime + .001d,
                 "Striker landing finishes at the authored animation duration");
             yield return null;
             Check(animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") && brain.CanAct && hips.position.y - spawnPosition.y > .95f,
                 "Striker recovers its standing Idle pose after landing");
+            Check(lastLandingPose != null && continuityBones.Select((bone, index) =>
+                    Vector3.Distance(bone.position, lastLandingPose[index])).Max() < .16f,
+                "Striker's head, hips, hands and feet remain continuous when Land switches to Idle");
             RuntimeAnimatorController controller = animator.runtimeAnimatorController;
+            shooter.SetActive(false);
             striker.SetActive(false);
 
             foreach (string modelPath in new[] { "Assets/Characters/Soldier/Models/X Bot.fbx", "Assets/Characters/Soldier/Models/Soldier Tripo.fbx" })

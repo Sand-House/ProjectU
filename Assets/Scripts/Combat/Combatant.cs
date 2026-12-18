@@ -12,12 +12,14 @@ namespace ProjectU
     public sealed class Combatant : MonoBehaviour
     {
         [SerializeField] private Faction faction = Faction.Enemy;
+        [SerializeField, Tooltip("Only colliders with an explicit Hitbox receive damage.")] private bool requireHitbox;
         private Mortal mortal;
         private CrowdControl crowdControl;
         private readonly List<ActionBase> actions = new List<ActionBase>();
         private readonly List<MonoBehaviour> modifiers = new List<MonoBehaviour>();
 
         public Faction Faction { get => faction; set => faction = value; }
+        public bool RequireHitbox => requireHitbox;
         public Mortal Mortal
         {
             get

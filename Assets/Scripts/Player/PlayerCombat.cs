@@ -268,7 +268,8 @@ namespace ProjectU
             {
                 RaycastHit hit = hits[i];
                 if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<ProjectileBase>() != null) continue;
-                if (hit.collider.isTrigger && !Hitbox.TryResolve(hit.collider, out _, out _)) continue;
+                if (!Hitbox.TryResolve(hit.collider, out _, out _) &&
+                    (hit.collider.isTrigger || hit.collider.GetComponentInParent<Combatant>() != null)) continue;
                 if (hit.distance >= closest) continue;
                 closest = hit.distance;
                 aimPoint = hit.point;

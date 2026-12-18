@@ -17,7 +17,7 @@ namespace ProjectU
         }
 
         private static bool IsWorld(Collider collider)
-            => collider != null && !Hitbox.TryResolve(collider, out _, out _) &&
+            => collider != null && collider.GetComponentInParent<Combatant>() == null && !Hitbox.TryResolve(collider, out _, out _) &&
                 collider.GetComponentInParent<ProjectileBase>() == null;
     }
 }

@@ -65,7 +65,7 @@ namespace ProjectU
                         break;
                     }
                 }
-                else if (!hit.collider.isTrigger)
+                else if (!hit.collider.isTrigger && hit.collider.GetComponentInParent<Combatant>() == null)
                 {
                     endPoint = hit.point;
                     break;
