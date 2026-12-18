@@ -184,6 +184,8 @@ namespace ProjectU.Editor
             shooterAI.gameObject.SetActive(false);
             IEnumerator projectileSpeedTests = ValidateProjectileAttackSpeed(input.GetComponent<Combatant>(), launcher.Pool);
             while (projectileSpeedTests.MoveNext()) yield return projectileSpeedTests.Current;
+            IEnumerator landingTests = ValidateHeroLanding(input.GetComponent<Combatant>());
+            while (landingTests.MoveNext()) yield return landingTests.Current;
             IEnumerator strikerTests = ValidateStriker(strikers[0], input.GetComponent<Combatant>());
             while (strikerTests.MoveNext()) yield return strikerTests.Current;
             IEnumerator strikerSpeedTests = ValidateStrikerAttackSpeed(input.GetComponent<Combatant>());
@@ -458,6 +460,90 @@ namespace ProjectU.Editor
             while (statTests.MoveNext()) yield return statTests.Current;
         }
 
+        private IEnumerator ValidateHeroLanding(Combatant player)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath);
+            Vector3 position = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 8f;
+            GameObject striker = Instantiate(prefab, position, Quaternion.LookRotation(Vector3.right));
+            fixtures.Add(striker);
+            EnemyAI brain = striker.GetComponent<EnemyAI>();
+            brain.Sensor.enabled = false;
+            Animator animator = striker.GetComponentInChildren<Animator>();
+            AnimationClip landing = AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Characters/Animations/hero_landing.anim");
+            float duration = striker.GetComponent<UnitDataContainer>().UnitData.LandDuration;
+            Check(landing != null && landing.humanMotion && !landing.isLooping &&
+                Mathf.Approximately(duration, landing.length) && animator.runtimeAnimatorController.animationClips.Contains(landing),
+                "Striker Land uses the reusable non-looping Humanoid clip at its authored duration");
+            Check(brain.State == EnemyState.Land && !brain.CanAct && !brain.Combat.Actions[0].TryStartFor(player),
+                "landing Striker rejects attacks immediately after spawn");
+            double startedAt = Time.timeAsDouble;
+            yield return null;
+            Check(animator.GetCurrentAnimatorStateInfo(0).IsName("Land") &&
+                animator.GetCurrentAnimatorClipInfo(0).Any(info => info.clip == landing), "Striker actually plays hero_landing on spawn");
+            Vector3 spawnPosition = striker.transform.position;
+            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            Transform hand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            Transform knee = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            float launchHeight = hips.position.y - spawnPosition.y;
+            Time.timeScale = 0f;
+            yield return null;
+            float pausedProgress = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+            Vector3 pausedHips = hips.position;
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            Check(brain.State == EnemyState.Land && Vector3.Distance(hips.position, pausedHips) < .005f &&
+                Mathf.Abs(animator.GetCurrentAnimatorStateInfo(0).normalizedTime - pausedProgress) < .001f,
+                "pausing preserves Striker landing time and pose");
+            Time.timeScale = 1f;
+            bool stopped = true, crouched = false;
+            var blade = animator.GetBoneTransform(HumanBodyBones.RightLowerArm).Find("Plasma Saber Mount").GetComponentInChildren<MeshRenderer>();
+            for (int frame = 0; frame < 120 && brain.State == EnemyState.Land; frame++)
+            {
+                stopped &= brain.Motor.Agent.isStopped && Vector3.Distance(spawnPosition, striker.transform.position) < .025f;
+                float progress = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+                if (progress >= .27f && progress <= .43f)
+                    crouched |= hips.position.y - spawnPosition.y < .80f && hand.position.y - spawnPosition.y < .35f &&
+                        knee.position.y - spawnPosition.y < .35f && blade.bounds.min.y - spawnPosition.y > .15f;
+                yield return null;
+            }
+            Check(launchHeight > 1.6f && crouched && stopped, "Striker descends into a low hand-and-knee landing while the NavMesh root and saber remain clear");
+            double elapsed = Time.timeAsDouble - startedAt;
+            Check(brain.State == EnemyState.Idle && elapsed >= duration - .001d && elapsed <= duration + 2d * Time.deltaTime + .001d,
+                "Striker landing finishes at the authored animation duration");
+            yield return null;
+            Check(animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") && brain.CanAct && hips.position.y - spawnPosition.y > .95f,
+                "Striker recovers its standing Idle pose after landing");
+            RuntimeAnimatorController controller = animator.runtimeAnimatorController;
+            striker.SetActive(false);
+
+            foreach (string modelPath in new[] { "Assets/Characters/Soldier/Models/X Bot.fbx", "Assets/Characters/Soldier/Models/Soldier Tripo.fbx" })
+            {
+                var model = Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(modelPath), new Vector3(100f, 0f, 100f), Quaternion.identity);
+                fixtures.Add(model);
+                var humanoid = model.GetComponentInChildren<Animator>();
+                Check(humanoid != null && humanoid.isHuman && humanoid.avatar.isValid, model.name + " has a valid Humanoid Avatar");
+                humanoid.runtimeAnimatorController = controller;
+                humanoid.applyRootMotion = false;
+                humanoid.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                humanoid.Rebind();
+                Transform modelHips = humanoid.GetBoneTransform(HumanBodyBones.Hips);
+                Transform modelHand = humanoid.GetBoneTransform(HumanBodyBones.LeftHand);
+                humanoid.Play("Base Layer.Land", 0, 0f);
+                humanoid.Update(0f);
+                float fallingHip = modelHips.position.y - humanoid.transform.position.y;
+                humanoid.Play("Base Layer.Land", 0, .4f / duration);
+                humanoid.Update(0f);
+                float landingHip = modelHips.position.y - humanoid.transform.position.y;
+                float landingHand = modelHand.position.y - humanoid.transform.position.y;
+                humanoid.Play("Base Layer.Land", 0, 1f);
+                humanoid.Update(0f);
+                float standingHip = modelHips.position.y - humanoid.transform.position.y;
+                Check(humanoid.GetCurrentAnimatorClipInfo(0).Any(info => info.clip == landing) && fallingHip > 1.2f * standingHip &&
+                    landingHip < .75f * standingHip && landingHand < .5f * standingHip,
+                    model.name + " retargets the same landing clip into a falling, braced and standing pose");
+                model.SetActive(false);
+            }
+        }
+
         private IEnumerator ValidateStriker(EnemyAI striker, Combatant player)
         {
             striker.gameObject.SetActive(true);
@@ -482,9 +568,10 @@ namespace ProjectU.Editor
                 "Striker uses an HDR emissive plasma saber material");
             AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
             AnimationClip slash = clips.Single(clip => clip.name == "striker_slash");
-            Check(clips.Length == 3 && clips.Any(clip => clip.name == "striker_idle") &&
-                clips.Any(clip => clip.name == "striker_run") && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash)),
-                "Striker uses its three named Humanoid clips with looping Idle and Chase and one Slash per attack");
+            AnimationClip landing = clips.Single(clip => clip.name == "hero_landing");
+            Check(clips.Length == 4 && clips.Any(clip => clip.name == "striker_idle") &&
+                clips.Any(clip => clip.name == "striker_run") && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash && clip != landing)),
+                "Striker uses looping Idle and Chase plus its non-looping Slash and hero landing Humanoid clips");
 
             Vector3 start = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 5f;
             Check(striker.Motor.Agent.Warp(start), "spawned Striker can reach a test position on the saved NavMesh");
@@ -666,7 +753,7 @@ namespace ProjectU.Editor
             attack.OnCompleted += () => completedAt = Time.timeAsDouble;
 
             int playerHp = player.Mortal.HP;
-            for (int frame = 0; frame < 120 && completedAt < 0d; frame++) yield return null;
+            for (int frame = 0; frame < 180 && completedAt < 0d; frame++) yield return null;
             float tolerance = Time.deltaTime + 0.0001f;
             float poseTolerance = (1f / slash.frameRate + Time.deltaTime) / slash.length;
             Check(completedAt >= 0d && Mathf.Approximately(playbackRate, attackSpeed) && Mathf.Approximately(animator.speed, 1f) &&
