@@ -421,6 +421,10 @@ namespace ProjectU.Editor
                 AssetDatabase.GetAssetPath(blade.GetComponent<MeshFilter>().sharedMesh) == "Assets/Characters/Striker/Plasma Saber Blade.fbx" &&
                 blade.sharedMaterial.name == "Plasma Saber Blade" && mount.GetComponentsInChildren<Collider>(true).Length == 0,
                 "Striker bears the plasma saber mesh and material on its right forearm without additional colliders");
+            Material saberMaterial = blade.sharedMaterial;
+            Check(saberMaterial.IsKeywordEnabled("_EMISSION") && saberMaterial.GetTexture("_EmissionMap") != null &&
+                saberMaterial.GetColor("_EmissionColor").maxColorComponent > 1f,
+                "Striker uses an HDR emissive plasma saber material");
             AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
             AnimationClip slash = clips.Single(clip => clip.name == "striker_slash");
             Check(clips.Length == 3 && clips.Any(clip => clip.name == "striker_idle") &&

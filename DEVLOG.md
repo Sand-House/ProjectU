@@ -10,7 +10,7 @@
 - Common 6장, Rare 10장, Epic 3장이 카탈로그에 등록되어 있다. 보상은 별도 [강화 카드 기획서](강화%20카드%20기획.md)의 효과와 설명을 따른다.
 - `SampleScene`의 `Soldier Rifle`은 Tripo 라이플을 사용한다. 장전 중 왼손으로 탄창을 빼고 다시 끼운다. 적은 공통 `EnemyBase`를 상속한 근접형 `Striker`와 투사체형 `TempProjectileEnemy` 두 종류다.
 - `Striker`는 Humanoid Animator로 `Idle`에서 `striker_idle`, `Chase`에서 `striker_run`을 반복하고 `Combat`에서 근접 공격을 시작할 때마다 `striker_slash`를 재생한다.
-- `Striker`의 오른쪽 아래팔 플라즈마 발사기에는 Tripo 플라즈마 세이버 날과 전용 URP Lit 머티리얼을 연결했다.
+- `Striker`의 오른쪽 아래팔 플라즈마 발사기에는 Tripo 플라즈마 세이버 날과 HDR Emission을 적용한 전용 URP Lit 머티리얼을 연결했다. `SampleScene`의 Bloom으로 주황색 광륜이 나타난다.
 
 ## 개발 이력
 
@@ -64,6 +64,7 @@
 | 12-18 Striker 임포트 클립 이름 정리 | Idle·Run·Slash에서 임포트한 클립 이름을 각각 `Striker Idle`, `Striker Chase`, `Striker Combat`으로 정리했다. Unity 6000.3.25f1의 격리 `SampleScene`에서 세 이름과 Animator 참조, 대기·추격·연속 공격 재생을 확인했다. 이번 적 전투 130개와 스폰 93개 검증을 통과했다. 실행 기록은 `Logs/StrikerClipNames_20261218/`에 있다. |
 | 12-18 Striker 플라즈마 세이버 날 부착 | `Modeling/melee_unit_saber_tripo`의 FBX, Base Color, Normal, Metallic·Roughness 텍스처를 임포트했다. 발사구 중심에 `Plasma Saber Mount`를 오른쪽 아래팔 본의 자식으로 배치하고 약 0.9m 길이의 날을 연결했다. 측정한 발사구 중심과 장착점의 차이는 렌더링한 Idle·Chase·Combat 자세에서 각각 약 0.26·0.53·2.54cm였으며 실제 세 자세에서 날이 발사기에 연결된 모습을 확인했다. Unity 6000.3.25f1의 `SampleScene`에서 스폰된 Striker의 날과 머티리얼, 장착 본, 콜라이더 구성 및 기존 근접·소총 피해를 포함한 적 전투 131개 검증을 통과했다. Emission·Bloom 연출은 후속 작업이다. 렌더링과 실행 기록은 `Logs/StrikerPlasmaSaber_20261218/`에 있다. |
 | 12-18 Striker 애니메이션 에셋 이름 통일 | 애니메이션 FBX 파일명과 임포트 클립명을 `striker_idle`, `striker_run`, `striker_slash`로 변경했다. 기존 FBX 내용, GUID, 클립 내부 ID와 Animator 상태 연결을 보존했다. Unity 6000.3.25f1에서 세 FBX의 재임포트, `SampleScene`의 대기·추격·연속 공격 재생을 포함한 적 전투 131개 검증을 통과했다. 실행 기록은 `Logs/StrikerAnimationAssetNames_20261218/EnemyValidation.log`에 있다. |
+| 12-18 Striker 플라즈마 세이버 발광 | `Plasma Saber Blade.mat`의 Base Color 텍스처를 Emission Map으로 연결하고 HDR 흰색 배율 4(+2 EV), Metallic 0.05, Smoothness 0.3을 적용했다. `SampleSceneProfile`의 Bloom은 Threshold 1, Intensity 0.35, Scatter 0.6이다. Unity 6000.3.25f1의 `SampleScene` 3번째 웨이브에서 스폰된 Striker 네 마리를 배치해 근거리·TPS 시야의 날과 주황색 광륜을 HDR로 렌더링했다. Bloom 활성·비활성 비교에서 빛이 날의 윤곽 밖으로 퍼지는 것을 확인했다. 재임포트 후 HDR 발광 머티리얼 검사와 기존 전투 동작을 포함한 적 검증 132개를 통과했다. 실행 기록과 렌더링은 `Logs/StrikerPlasmaGlow_20261218/`에 있다. |
 
 ## 과거 검증 기록
 
