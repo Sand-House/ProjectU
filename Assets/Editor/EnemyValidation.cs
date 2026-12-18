@@ -408,15 +408,23 @@ namespace ProjectU.Editor
             striker.gameObject.SetActive(true);
             Renderer[] visible = striker.GetComponentsInChildren<Renderer>().Where(renderer => renderer.enabled).ToArray();
             Animator animator = striker.GetComponentInChildren<Animator>();
-            Check(visible.Length == 1 && visible[0] is SkinnedMeshRenderer skin &&
+            SkinnedMeshRenderer skin = visible.OfType<SkinnedMeshRenderer>().SingleOrDefault();
+            Check(visible.Length == 2 && skin != null &&
                 AssetDatabase.GetAssetPath(skin.sharedMesh) == "Assets/Characters/Striker/Striker Tripo.fbx" &&
                 skin.sharedMaterial.name == "Striker Tripo" && animator != null && animator.isHuman && !animator.applyRootMotion &&
                 striker.GetComponent<EnemyAnimation>().enabled,
                 "Striker displays the rigged model with its own animator, material and agent-driven movement");
+            Transform forearm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            Transform mount = forearm.Find("Plasma Saber Mount");
+            MeshRenderer blade = mount == null ? null : mount.GetComponentInChildren<MeshRenderer>();
+            Check(blade != null && blade.enabled && blade.gameObject.activeInHierarchy &&
+                AssetDatabase.GetAssetPath(blade.GetComponent<MeshFilter>().sharedMesh) == "Assets/Characters/Striker/Plasma Saber Blade.fbx" &&
+                blade.sharedMaterial.name == "Plasma Saber Blade" && mount.GetComponentsInChildren<Collider>(true).Length == 0,
+                "Striker bears the plasma saber mesh and material on its right forearm without additional colliders");
             AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
-            AnimationClip slash = clips.Single(clip => clip.name == "Striker Combat");
-            Check(clips.Length == 3 && clips.Any(clip => clip.name == "Striker Idle") &&
-                clips.Any(clip => clip.name == "Striker Chase") && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash)),
+            AnimationClip slash = clips.Single(clip => clip.name == "striker_slash");
+            Check(clips.Length == 3 && clips.Any(clip => clip.name == "striker_idle") &&
+                clips.Any(clip => clip.name == "striker_run") && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash)),
                 "Striker uses its three named Humanoid clips with looping Idle and Chase and one Slash per attack");
 
             Vector3 start = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 5f;
@@ -523,7 +531,7 @@ namespace ProjectU.Editor
 
             EnemyActionBase attack = striker.GetComponent<EnemyCombat>().Actions.Single();
             Animator animator = striker.GetComponentInChildren<Animator>();
-            AnimationClip slash = animator.runtimeAnimatorController.animationClips.Single(clip => clip.name == "Striker Combat");
+            AnimationClip slash = animator.runtimeAnimatorController.animationClips.Single(clip => clip.name == "striker_slash");
             double startedAt = -1d;
             double executedAt = -1d;
             double completedAt = -1d;

@@ -9,7 +9,8 @@
 - `SampleScene`의 `Soldier Visual`은 `Modeling/newsoldier_tripo`에서 가져온 `Soldier Tripo.fbx`의 Humanoid Avatar와 `Soldier.controller`를 사용한다.
 - Common 6장, Rare 10장, Epic 3장이 카탈로그에 등록되어 있다. 보상은 별도 [강화 카드 기획서](강화%20카드%20기획.md)의 효과와 설명을 따른다.
 - `SampleScene`의 `Soldier Rifle`은 Tripo 라이플을 사용한다. 장전 중 왼손으로 탄창을 빼고 다시 끼운다. 적은 공통 `EnemyBase`를 상속한 근접형 `Striker`와 투사체형 `TempProjectileEnemy` 두 종류다.
-- `Striker`는 Humanoid Animator로 `Idle`에서 Idle, `Chase`에서 Run을 반복하고 `Combat`에서 근접 공격을 시작할 때마다 Slash를 재생한다.
+- `Striker`는 Humanoid Animator로 `Idle`에서 `striker_idle`, `Chase`에서 `striker_run`을 반복하고 `Combat`에서 근접 공격을 시작할 때마다 `striker_slash`를 재생한다.
+- `Striker`의 오른쪽 아래팔 플라즈마 발사기에는 Tripo 플라즈마 세이버 날과 전용 URP Lit 머티리얼을 연결했다.
 
 ## 개발 이력
 
@@ -61,6 +62,8 @@
 | 12-18 Striker 공격 애니메이션 배속 적용 | 공격의 `OnStarted`에서 Slash를 처음부터 재생하고 `Combat` Animator 상태의 `AttackSpeed`에 액션 배속을 적용한다. Animator가 클립의 시간을 진행하고 `EnemyUnitData`의 기본 선딜 0.6초와 후딜 0.9초가 피해와 회복 시점을 정한다. 이번 Unity 6000.3.25f1 격리 `SampleScene`에서 적 전투 130개와 스폰 93개를 통과했다. 1배속 연속 타격과 Idle 복귀, 1.5배속 Slash와 선딜 0.4초·후딜 0.6초, 플레이어의 실제 피해 15를 확인했다. 두 배치는 Unity Editor Search 인덱싱 예외를 기록한 뒤 검증을 완료했다. 실행 기록은 `Logs/StrikerAttackPlayback_20261218/`에 있다. |
 | 12-18 Striker Chase 발 디딤 교정 | `Sword And Shield Run.fbx`의 Humanoid 기준 자세에 기존 X Bot의 T포즈 본 방향을 적용하고 Run 원본의 본 길이를 유지했다. X Bot Avatar를 직접 복사했을 때 발생한 본 길이 불일치 오류를 해소했다. Chase 클립의 루트 Y는 `Feet` 기준으로 굽고 오프셋을 조정했다. Unity 6000.3.25f1의 Striker Animator에서 30fps 기준 6프레임의 왼발 회전이 약 92°에서 9°로 줄었고, 좌우 발바닥의 최저 높이는 지면과 약 1mm 차이였다. 격리 `SampleScene`에서 적 전투 130개와 스폰 93개를 통과했다. 배치 시작 시 Unity Editor Search 인덱싱 예외가 기록됐으며 최종 Run 임포트에서 리그 오류는 발생하지 않았다. 실행 기록은 `Logs/StrikerChaseAvatar_20261218/`에 있다. |
 | 12-18 Striker 임포트 클립 이름 정리 | Idle·Run·Slash에서 임포트한 클립 이름을 각각 `Striker Idle`, `Striker Chase`, `Striker Combat`으로 정리했다. Unity 6000.3.25f1의 격리 `SampleScene`에서 세 이름과 Animator 참조, 대기·추격·연속 공격 재생을 확인했다. 이번 적 전투 130개와 스폰 93개 검증을 통과했다. 실행 기록은 `Logs/StrikerClipNames_20261218/`에 있다. |
+| 12-18 Striker 플라즈마 세이버 날 부착 | `Modeling/melee_unit_saber_tripo`의 FBX, Base Color, Normal, Metallic·Roughness 텍스처를 임포트했다. 발사구 중심에 `Plasma Saber Mount`를 오른쪽 아래팔 본의 자식으로 배치하고 약 0.9m 길이의 날을 연결했다. 측정한 발사구 중심과 장착점의 차이는 렌더링한 Idle·Chase·Combat 자세에서 각각 약 0.26·0.53·2.54cm였으며 실제 세 자세에서 날이 발사기에 연결된 모습을 확인했다. Unity 6000.3.25f1의 `SampleScene`에서 스폰된 Striker의 날과 머티리얼, 장착 본, 콜라이더 구성 및 기존 근접·소총 피해를 포함한 적 전투 131개 검증을 통과했다. Emission·Bloom 연출은 후속 작업이다. 렌더링과 실행 기록은 `Logs/StrikerPlasmaSaber_20261218/`에 있다. |
+| 12-18 Striker 애니메이션 에셋 이름 통일 | 애니메이션 FBX 파일명과 임포트 클립명을 `striker_idle`, `striker_run`, `striker_slash`로 변경했다. 기존 FBX 내용, GUID, 클립 내부 ID와 Animator 상태 연결을 보존했다. Unity 6000.3.25f1에서 세 FBX의 재임포트, `SampleScene`의 대기·추격·연속 공격 재생을 포함한 적 전투 131개 검증을 통과했다. 실행 기록은 `Logs/StrikerAnimationAssetNames_20261218/EnemyValidation.log`에 있다. |
 
 ## 과거 검증 기록
 
