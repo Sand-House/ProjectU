@@ -235,7 +235,7 @@ GameObject:
   - component: {fileID: 2609213176894615427}
   - component: {fileID: 8252659441143439506}
   - component: {fileID: 275627329215410198}
-  - component: {fileID: 3474832818592531692}
+  - component: {fileID: 6779140257815239463}
   - component: {fileID: 2600324452257982299}
   - component: {fileID: 1578702706149441354}
   - component: {fileID: 2329989345530925081}
@@ -350,9 +350,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 29ef9f2bec87d704ca1727123bd9a739, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyMotor
-  repathInterval: 0.2
-  sampleDistance: 2
-  turnSpeed: 540
 --- !u!114 &3140736492947184815
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -366,13 +363,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemySensor
   player: {fileID: 0}
-  viewDistance: 12
-  viewAngle: 120
-  eyeOffset: {x: 0, y: 1.5, z: 0}
-  scanInterval: 0.15
-  obstructionMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
 --- !u!114 &2609213176894615427
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -412,7 +402,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 42d7604a712c84b42b0d738d03b0ab20, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyAI
---- !u!114 &3474832818592531692
+--- !u!114 &6779140257815239463
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -421,9 +411,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 2314816022844680712}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ff10ebb110d84f928a3909d65113d844, type: 3}
+  m_Script: {fileID: 11500000, guid: 5b2482e67d844114847f633b2272b146, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyStat
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.UnitDataContainer
   unitData: {fileID: 0}
 --- !u!114 &2600324452257982299
 MonoBehaviour:

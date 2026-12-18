@@ -10,7 +10,7 @@ namespace ProjectU
         internal const float BaseAttackDamage = 1f;
 
         [Serializable]
-        public sealed class AttackSettings
+        public sealed class AttackSettings : IActionSettings
         {
             [SerializeField, Tooltip("Set the attack asset's damage to 1. Configure damage under the unit's Stats.")]
             private AttackDataBase data;
@@ -29,7 +29,13 @@ namespace ProjectU
         }
 
         [Header("Stats")]
-        [SerializeField] private EnemyStatData stats = new EnemyStatData();
+        [SerializeField, Min(1)] private int maxHealth = 100;
+        [SerializeField, Min(0f), Tooltip("Horizontal movement speed in meters per second.")]
+        private float moveSpeed = 3.5f;
+        [SerializeField, Min(0f), Tooltip("Damage dealt by this unit's attacks, which have a base damage of 1.")]
+        private float attackMultiplier = 1f;
+        [SerializeField, Min(0.01f), Tooltip("Divides attack windup, recovery and cooldown. 1 uses the action's base timings.")]
+        private float attackSpeed = 1f;
         [Header("Sight")]
         [SerializeField, Min(0f)] private float viewDistance = 12f;
         [SerializeField, Range(0f, 360f)] private float viewAngle = 120f;
@@ -42,7 +48,10 @@ namespace ProjectU
         [SerializeField, Min(0.1f)] private float projectileRange = 10f;
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
 
-        public EnemyStatData Stats => stats;
+        public int MaxHealth => Mathf.Max(1, maxHealth);
+        public float MoveSpeed => AttackDataBase.FiniteAtLeast(moveSpeed, 0f);
+        public float AttackMultiplier => AttackDataBase.FiniteAtLeast(attackMultiplier, 0f);
+        public float AttackSpeed => AttackDataBase.FiniteAtLeast(attackSpeed, 0.01f);
         public float ViewDistance => viewDistance;
         public float ViewAngle => viewAngle;
         public Vector3 EyeOffset => eyeOffset;
@@ -63,7 +72,7 @@ namespace ProjectU
         internal bool TryValidate(out ProjectileBase projectile)
         {
             projectile = null;
-            if (stats == null || attacks == null || attacks.Length == 0) return false;
+            if (attacks == null || attacks.Length == 0) return false;
             bool hasMelee = false;
             foreach (AttackSettings settings in attacks)
             {

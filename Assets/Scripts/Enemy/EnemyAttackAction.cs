@@ -11,29 +11,25 @@ namespace ProjectU
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
         [SerializeField] private LayerMask obstructionMask = ~0;
         private Vector3 committedDirection;
-        private EnemyStat stat;
-        protected EnemyUnitData UnitData => stat != null ? stat.UnitData : null;
+        private EnemyUnitData unitData;
+        protected EnemyUnitData UnitData => unitData;
         public AttackBase Attack => attack;
+        public float AttackMultiplier => unitData != null ? unitData.AttackMultiplier : 1f;
         public override bool IsAttackAction => true;
-        public override float SpeedMultiplier => stat != null && stat.IsInitialized ? stat.AttackSpeed : base.SpeedMultiplier;
+        public override float SpeedMultiplier => unitData != null ? unitData.AttackSpeed : base.SpeedMultiplier;
         private bool HasConfiguredAttack => attack != null && attack.gameObject == gameObject &&
             attack.IsConfiguredForExecution && attack.Origin != null &&
             (UnitData == null || attack.Data.Damage == EnemyUnitData.BaseAttackDamage);
 
-        protected virtual void Awake() => stat = GetComponent<EnemyStat>();
+        protected virtual void Awake()
+        {
+            if (TryGetComponent(out UnitDataContainer container)) unitData = container.UnitData;
+        }
 
         protected void ConfigureAttack(AttackBase executor, EnemyUnitData.AttackSettings settings)
         {
             attack = executor;
-            ConfigureAction(settings.WindupTime, settings.RecoveryTime, settings.Cooldown,
-                settings.RequiresGrounded, settings.CanMove);
-        }
-
-        protected void ConfigureRange(EnemyUnitData unit)
-        {
-            attackDistance = unit.ProjectileRange;
-            facingTolerance = unit.FacingTolerance;
-            obstructionMask = unit.ObstructionMask;
+            ConfigureAction(settings);
         }
 
         public override bool IsInPosition(Combatant candidate)
@@ -44,9 +40,11 @@ namespace ProjectU
                 return melee.CanReach(candidate, origin, transform.forward);
             Vector3 targetPoint = EnemySensor.TargetPoint(candidate);
             Vector3 delta = targetPoint - origin;
-            if (delta.sqrMagnitude > attackDistance * attackDistance) return false;
-            if (Vector3.Angle(transform.forward, Vector3.ProjectOnPlane(delta, Vector3.up)) > facingTolerance) return false;
-            return !WorldObstruction.IsBlocked(origin, targetPoint, obstructionMask);
+            float distance = unitData != null ? unitData.ProjectileRange : attackDistance;
+            if (delta.sqrMagnitude > distance * distance) return false;
+            float tolerance = unitData != null ? unitData.FacingTolerance : facingTolerance;
+            if (Vector3.Angle(transform.forward, Vector3.ProjectOnPlane(delta, Vector3.up)) > tolerance) return false;
+            return !WorldObstruction.IsBlocked(origin, targetPoint, unitData != null ? unitData.ObstructionMask : obstructionMask);
         }
 
         protected override bool CheckRequirements(in ActionContext request)
@@ -57,15 +55,13 @@ namespace ProjectU
             => base.CheckRequirements(request) && HasConfiguredAttack;
         protected override void OnAccepted(in ActionContext request)
         {
-            base.OnAccepted(request);
             committedDirection = transform.forward;
         }
         protected override ActionResult ExecuteCore(in ActionContext request)
         {
             Vector3 origin = attack.Origin.position;
             Vector3 aim = attack is MeleeAttack ? origin + committedDirection : EnemySensor.TargetPoint(request.Target);
-            float multiplier = stat != null && stat.IsInitialized ? stat.AttackMultiplier : 1f;
-            return attack.TryExecute(this, origin, aim, multiplier) ? ActionResult.Completed : ActionResult.Failed;
+            return attack.TryExecute(this, origin, aim, AttackMultiplier) ? ActionResult.Completed : ActionResult.Failed;
         }
         protected override void OnValidate()
         {

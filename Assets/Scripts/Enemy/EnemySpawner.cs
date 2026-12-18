@@ -116,10 +116,10 @@ namespace ProjectU
             if (prefab == null || !prefab.enabled || !prefab.gameObject.activeSelf) return false;
             CapsuleCollider capsule = prefab.GetComponent<CapsuleCollider>();
             NavMeshAgent agent = prefab.GetComponent<NavMeshAgent>();
-            EnemyStat stat = prefab.GetComponent<EnemyStat>();
+            UnitDataContainer container = prefab.GetComponent<UnitDataContainer>();
             // Current enemy prefab contract: one upright root capsule; child trigger hitboxes are allowed.
             if (capsule == null || !capsule.enabled || capsule.isTrigger || capsule.direction != 1 ||
-                agent == null || !agent.enabled || stat == null || !stat.enabled || stat.Data == null) return false;
+                agent == null || !agent.enabled || container == null || container.UnitData == null) return false;
             foreach (Collider collider in prefab.GetComponentsInChildren<Collider>())
                 if (collider.enabled && !collider.isTrigger && collider != capsule) return false;
             Vector3 scale = prefab.transform.localScale;

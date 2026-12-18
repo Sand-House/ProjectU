@@ -12,16 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b2935e0d7c7488eac01f96430b64362, type: 3}
   m_Name: Striker
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyUnitData
-  stats:
-    maxHealth: 100
-    moveSpeed: 3.5
-    acceleration: 16
-    turnSpeed: 540
-    stoppingDistance: 1.6
-    repathInterval: 0.2
-    sampleDistance: 2
-    attackMultiplier: 15
-    attackSpeed: 1
+  maxHealth: 100
+  moveSpeed: 3.5
+  attackMultiplier: 15
+  attackSpeed: 1
   viewDistance: 26
   viewAngle: 120
   eyeOffset: {x: 0, y: 1.5, z: 0}

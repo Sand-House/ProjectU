@@ -5,11 +5,11 @@ namespace ProjectU
 {
     [DefaultExecutionOrder(90), DisallowMultipleComponent]
     [RequireComponent(typeof(NavMeshAgent), typeof(Combatant))]
+    [RequireComponent(typeof(UnitDataContainer))]
     public sealed class EnemyMotor : MonoBehaviour
     {
-        [SerializeField, Min(0.02f)] private float repathInterval = 0.2f;
-        [SerializeField, Min(0.1f)] private float sampleDistance = 2f;
-        [SerializeField, Min(0f)] private float turnSpeed = 540f;
+        private const float RepathInterval = 0.2f;
+        private const float SampleDistance = 2f;
         private NavMeshAgent agent;
         private Combatant owner;
         private Vector3 destination, facing;
@@ -22,17 +22,15 @@ namespace ProjectU
         private void Awake()
         {
             owner = GetComponent<Combatant>();
-            Agent.updateRotation = false;
-            if (!TryGetComponent(out EnemyStat stat) || !stat.IsInitialized) return;
+            NavMeshAgent navigation = Agent;
+            navigation.updateRotation = false;
+            if (!TryGetComponent(out UnitDataContainer container) || container.UnitData == null)
+            {
+                enabled = false;
+                return;
+            }
 
-            EnemyStatData stats = stat.Data;
-            Agent.speed = stat.MoveSpeed;
-            repathInterval = stats.RepathInterval;
-            sampleDistance = stats.SampleDistance;
-            turnSpeed = stats.TurnSpeed;
-            Agent.angularSpeed = turnSpeed;
-            Agent.acceleration = stats.Acceleration;
-            Agent.stoppingDistance = stats.StoppingDistance;
+            navigation.speed = container.UnitData.MoveSpeed;
         }
 
         public void Chase(Vector3 point)
@@ -58,11 +56,11 @@ namespace ProjectU
             {
                 Vector3 direction = Vector3.ProjectOnPlane(facing - transform.position, Vector3.up);
                 if (direction.sqrMagnitude > 0.0001f)
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.deltaTime);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), Agent.angularSpeed * Time.deltaTime);
             }
             if (!wantsMove || Time.timeAsDouble < nextRepath) return;
-            nextRepath = Time.timeAsDouble + repathInterval;
-            if (NavMesh.SamplePosition(destination, out NavMeshHit hit, sampleDistance, Agent.areaMask))
+            nextRepath = Time.timeAsDouble + RepathInterval;
+            if (NavMesh.SamplePosition(destination, out NavMeshHit hit, SampleDistance, Agent.areaMask))
             {
                 if (!Agent.SetDestination(hit.position)) Agent.isStopped = true;
             }
@@ -70,11 +68,5 @@ namespace ProjectU
         }
 
         private void OnDisable() => Stop();
-        private void OnValidate()
-        {
-            repathInterval = AttackDataBase.FiniteAtLeast(repathInterval, 0.02f);
-            sampleDistance = AttackDataBase.FiniteAtLeast(sampleDistance, 0.1f);
-            turnSpeed = AttackDataBase.FiniteAtLeast(turnSpeed, 0f);
-        }
     }
 }

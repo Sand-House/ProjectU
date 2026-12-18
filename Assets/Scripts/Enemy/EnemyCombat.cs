@@ -14,7 +14,7 @@ namespace ProjectU
 
         private void Awake()
         {
-            EnemyUnitData unit = TryGetComponent(out EnemyStat stat) ? stat.UnitData : null;
+            EnemyUnitData unit = TryGetComponent(out UnitDataContainer container) ? container.UnitData : null;
             usesUnitData = unit != null;
             if (usesUnitData)
             {

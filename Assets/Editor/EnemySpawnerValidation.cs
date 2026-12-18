@@ -114,7 +114,7 @@ namespace ProjectU.Editor
             {
                 Check(NewManager(new[] { spawner }, prefab).TrySpawn(EnemyType.TempEnemy, 5, out EnemyAI[] spawned) && spawned.Length == 5, "five units from " + spawner.name);
                 Track(spawned);
-                Check(spawned.All(e => e.Motor.IsGrounded && e.GetComponent<Mortal>().HP == 100 && e.GetComponent<EnemyStat>().IsInitialized), "spawned HP and navigation initialized");
+                Check(spawned.All(e => e.Motor.IsGrounded && e.GetComponent<Mortal>().HP == 100 && e.IsInitialized), "spawned HP and navigation initialized");
                 Check(spawned.All(e => new SerializedObject(e.Sensor).FindProperty("player").objectReferenceValue == GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>()), "player reference passed to sensors");
             }
             Check(NoOverlaps(), "four batches have no collider penetration");

@@ -32,9 +32,9 @@ namespace ProjectU.Editor
                 throw new InvalidOperationException("The saved stage must contain four spawners and no enemies.");
             EnemyUnitData meleeUnit = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/TempMeleeEnemy.asset");
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath);
-            if (meleeUnit == null || meleeUnit.Stats == null || prefab == null || prefab.GetComponent<EnemyStat>().UnitData != meleeUnit)
-                throw new InvalidOperationException("TempEnemy must reference its unit data with embedded stats.");
-            Debug.Log("ENEMY EDIT VALIDATION PASSED: empty stage, four spawners and embedded prefab stat data.");
+            if (meleeUnit == null || prefab == null || prefab.GetComponent<UnitDataContainer>().UnitData != meleeUnit)
+                throw new InvalidOperationException("TempEnemy must reference its unit data.");
+            Debug.Log("ENEMY EDIT VALIDATION PASSED: empty stage, four spawners and prefab unit data.");
             SessionState.SetBool(Running, true);
             EditorApplication.EnterPlaymode();
         }
@@ -110,9 +110,9 @@ namespace ProjectU.Editor
                 Check(enemy.GetComponent<CapsuleCollider>() != null && enemy.GetComponentInChildren<MeshRenderer>() != null,
                     enemy.name + " has capsule collision and mesh");
                 Check(enemy.GetComponent<Mortal>().HP == 100 && enemy.GetComponent<Combatant>().Faction == Faction.Enemy, enemy.name + " health and faction");
-                EnemyStat stat = enemy.GetComponent<EnemyStat>();
-                Check(stat.IsInitialized && stat.MaxHealth == 100 && Mathf.Approximately(stat.MoveSpeed, 3.5f) &&
-                    Mathf.Approximately(enemy.GetComponent<NavMeshAgent>().speed, stat.MoveSpeed), enemy.name + " initialized data and navigation speed");
+                EnemyUnitData demoData = enemy.GetComponent<UnitDataContainer>().UnitData;
+                Check(enemy.IsInitialized && demoData.MaxHealth == 100 && Mathf.Approximately(demoData.MoveSpeed, 3.5f) &&
+                    Mathf.Approximately(enemy.GetComponent<NavMeshAgent>().speed, demoData.MoveSpeed), enemy.name + " initialized data and navigation speed");
                 Check(enemy.GetComponent<EnemyAttackAction>().Attack is MeleeAttack && enemy.GetComponent<EnemyAttackAction>().RequiresGrounded &&
                     !enemy.GetComponent<EnemyAttackAction>().CanMove, enemy.name + " saved melee action configuration");
             }
@@ -139,12 +139,15 @@ namespace ProjectU.Editor
                 wave.Count(enemy => enemy.Combat.Actions.Single() is EnemyProjectileAttack) == 2,
                 "two melee and two projectile enemies select only the configured action");
             Check(wave.All(enemy => enemy.Combat.Actions.Single() is EnemyAttackAction attack && attack.Attack.Data.Damage == 1f &&
-                enemy.GetComponent<EnemyStat>().AttackMultiplier == (attack is EnemyMeleeAttack ? 15f : 10f)),
+                attack.AttackMultiplier == (attack is EnemyMeleeAttack ? 15f : 10f)),
                 "spawned units use base damage 1 and balance damage through their own stats");
             var strikerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Striker.asset");
-            EnemyAI[] strikers = wave.Where(enemy => enemy.GetComponent<EnemyStat>().UnitData == strikerData).ToArray();
+            EnemyUnitData meleeData = prefab.GetComponent<UnitDataContainer>().UnitData;
+            EnemyAI[] strikers = wave.Where(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == strikerData).ToArray();
             Check(strikerData != null && strikers.Length == 2 &&
-                JsonUtility.ToJson(strikerData.Stats) == JsonUtility.ToJson(prefab.GetComponent<EnemyStat>().UnitData.Stats),
+                strikerData.MaxHealth == meleeData.MaxHealth && strikerData.MoveSpeed == meleeData.MoveSpeed &&
+                strikerData.AttackMultiplier == meleeData.AttackMultiplier &&
+                strikerData.AttackSpeed == meleeData.AttackSpeed,
                 "the saved wave spawns two Strikers with the original melee stats");
             EnemyAI shooterAI = wave.First(enemy => enemy.Combat.Actions[0] is EnemyProjectileAttack);
             foreach (EnemyAI enemy in wave)
@@ -175,6 +178,8 @@ namespace ProjectU.Editor
             Check(!bullet.IsActive && playerHealth.HP == hpBeforeShot - 10, "pooled shot damages the scene player once");
             Check(Vector3.Distance(bodyVisual.localPosition, Vector3.up) < 0.001f, "recovery restores the visual");
             shooterAI.gameObject.SetActive(false);
+            IEnumerator projectileSpeedTests = ValidateProjectileAttackSpeed(input.GetComponent<Combatant>(), launcher.Pool);
+            while (projectileSpeedTests.MoveNext()) yield return projectileSpeedTests.Current;
             IEnumerator strikerTests = ValidateStriker(strikers[0], input.GetComponent<Combatant>());
             while (strikerTests.MoveNext()) yield return strikerTests.Current;
             IEnumerator strikerSpeedTests = ValidateStrikerAttackSpeed(input.GetComponent<Combatant>());
@@ -184,13 +189,14 @@ namespace ProjectU.Editor
             fixtures.Add(hybridFixture);
             hybridFixture.SetActive(false);
             GameObject hybrid = Instantiate(prefab, shooterAI.transform.position, shooterAI.transform.rotation, hybridFixture.transform);
-            EnemyStat hybridStat = hybrid.GetComponent<EnemyStat>();
-            EnemyUnitData hybridData = Instantiate(hybridStat.UnitData);
+            EnemyAI hybridBrain = hybrid.GetComponent<EnemyAI>();
+            UnitDataContainer hybridContainer = hybrid.GetComponent<UnitDataContainer>();
+            EnemyUnitData hybridData = Instantiate(hybridContainer.UnitData);
             dataCopies.Add(hybridData);
-            EnemyUnitData.AttackSettings rangedSettings = shooterAI.GetComponent<EnemyStat>().UnitData.Attacks[0];
+            EnemyUnitData.AttackSettings rangedSettings = shooterAI.GetComponent<UnitDataContainer>().UnitData.Attacks[0];
             EnemyUnitData.AttackSettings meleeSettings = hybridData.Attacks[0];
             Set(hybridData, "attacks", new[] { rangedSettings, meleeSettings });
-            Set(hybridStat, "unitData", hybridData);
+            Set(hybridContainer, "unitData", hybridData);
             hybridFixture.SetActive(true);
             var hybridRanged = hybrid.GetComponent<EnemyProjectileAttack>();
             var hybridMelee = hybrid.GetComponent<EnemyMeleeAttack>();
@@ -198,7 +204,6 @@ namespace ProjectU.Editor
                 hybridRanged.enabled && hybridRanged.Attack.Data == rangedSettings.Data && hybridRanged.WindupTime == rangedSettings.WindupTime &&
                 hybridMelee.enabled && hybridMelee.Attack.Data == meleeSettings.Data && hybridMelee.WindupTime == meleeSettings.WindupTime,
                 "both attacks initialize independently and combat preserves the asset order before the first frame");
-            var hybridBrain = hybrid.GetComponent<EnemyAI>();
             var playerTarget = input.GetComponent<Combatant>();
             var hybridLauncher = (ProjectileAttack)hybridRanged.Attack;
             hybridLauncher.Pool = launcher.Pool;
@@ -231,13 +236,20 @@ namespace ProjectU.Editor
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
             surface.BuildNavMesh();
             Combatant target = Target(new Vector3(100f, 1f, 106f));
-            GameObject unit = Instantiate(prefab, new Vector3(100f, 0f, 94f), Quaternion.identity);
+            EnemyUnitData arenaData = Instantiate(prefab.GetComponent<UnitDataContainer>().UnitData);
+            dataCopies.Add(arenaData);
+            Set(arenaData, "viewDistance", 20f);
+            var arenaUnits = new GameObject("Isolated Enemy Fixtures");
+            fixtures.Add(arenaUnits);
+            arenaUnits.SetActive(false);
+            GameObject unit = Instantiate(prefab, new Vector3(100f, 0f, 94f), Quaternion.identity, arenaUnits.transform);
             fixtures.Add(unit);
+            Set(unit.GetComponent<UnitDataContainer>(), "unitData", arenaData);
+            arenaUnits.SetActive(true);
             EnemyAI brain = unit.GetComponent<EnemyAI>();
             EnemyAttackAction action = unit.GetComponent<EnemyAttackAction>();
             EnemySensor sensor = brain.Sensor;
             sensor.SetPlayer(target);
-            Set(sensor, "viewDistance", 20f);
             Physics.SyncTransforms();
             yield return null;
             Check(brain.State == EnemyState.Idle && !sensor.CanSee(target), "wall occludes initial sight");
@@ -262,13 +274,16 @@ namespace ProjectU.Editor
             Check(lateral > 2f, "NavMesh follows a route around the wall");
             Check(target.Mortal.HP < 1000 && brain.State == EnemyState.Combat, "enemy reaches and attacks target after routing");
             brain.Combat.CancelAll(ActionCancelReason.Explicit);
-            Set(action, "cooldown", 0f);
+            Set(arenaData.Attacks[0], "cooldown", 0f);
             // New unit has clean timers for deterministic timing checks.
             Destroy(unit); yield return null;
             target.transform.position = new Vector3(106f, 1f, 97.5f);
-            unit = Instantiate(prefab, new Vector3(106f, 0f, 96f), Quaternion.identity);
+            arenaUnits.SetActive(false);
+            unit = Instantiate(prefab, new Vector3(106f, 0f, 96f), Quaternion.identity, arenaUnits.transform);
+            Set(unit.GetComponent<UnitDataContainer>(), "unitData", arenaData);
+            arenaUnits.SetActive(true);
             fixtures.Add(unit); brain = unit.GetComponent<EnemyAI>(); action = unit.GetComponent<EnemyAttackAction>();
-            brain.Sensor.SetPlayer(target); Set(action, "cooldown", 0f);
+            brain.Sensor.SetPlayer(target);
             Physics.SyncTransforms();
             for (int frame = 0; frame < 30 && action.Phase != ActionPhase.Windup; frame++) yield return null;
             Check(action.Phase == ActionPhase.Windup, "combat starts with windup");
@@ -516,6 +531,65 @@ namespace ProjectU.Editor
             striker.gameObject.SetActive(false);
         }
 
+        private IEnumerator ValidateProjectileAttackSpeed(Combatant player, ProjectilePool pool)
+        {
+            const float attackSpeed = 1.5f;
+            var group = new GameObject("Projectile Attack Speed Fixture");
+            fixtures.Add(group);
+            group.SetActive(false);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.ProjectilePrefabPath);
+            Vector3 position = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 7f;
+            GameObject shooter = Instantiate(prefab, position, Quaternion.LookRotation(Vector3.right), group.transform);
+            UnitDataContainer container = shooter.GetComponent<UnitDataContainer>();
+            EnemyUnitData data = Instantiate(container.UnitData);
+            dataCopies.Add(data);
+            Set(container, "unitData", data);
+            group.SetActive(true);
+            Set(data, "attackSpeed", attackSpeed);
+            shooter.GetComponent<EnemySensor>().SetPlayer(player);
+            EnemyProjectileAttack action = shooter.GetComponent<EnemyProjectileAttack>();
+            ProjectileAttack launcher = shooter.GetComponent<ProjectileAttack>();
+            launcher.Pool = pool;
+            Transform visual = shooter.transform.Find("Capsule Visual");
+            Physics.SyncTransforms();
+
+            double startedAt = -1d;
+            double executedAt = -1d;
+            double completedAt = -1d;
+            float cooldownAtRelease = 0f;
+            action.OnStarted += () => startedAt = Time.timeAsDouble;
+            action.OnExecuted += () =>
+            {
+                executedAt = Time.timeAsDouble;
+                cooldownAtRelease = action.CooldownRemaining;
+            };
+            action.OnCompleted += () => completedAt = Time.timeAsDouble;
+
+            int playerHp = player.Mortal.HP;
+            bool sampledRelease = false;
+            bool releasePose = false;
+            for (int frame = 0; frame < 120 && completedAt < 0d; frame++)
+            {
+                yield return null;
+                if (executedAt < 0d || sampledRelease) continue;
+                sampledRelease = true;
+                releasePose = action.Phase == ActionPhase.Recovery && visual.localPosition.z < -0.1f &&
+                    Mathf.Approximately(visual.localPosition.y, 1f);
+            }
+            float tolerance = Time.deltaTime + 0.0001f;
+            Check(completedAt >= 0d && Math.Abs(executedAt - startedAt - action.WindupTime / attackSpeed) <= tolerance &&
+                Math.Abs(completedAt - executedAt - action.RecoveryTime / attackSpeed) <= tolerance &&
+                Mathf.Abs(cooldownAtRelease - action.Cooldown / attackSpeed) <= tolerance,
+                "projectile attack scales windup, recovery and cooldown at 1.5x");
+            Check(releasePose && Vector3.Distance(visual.localPosition, Vector3.up) < 0.001f,
+                "projectile animation reaches release and returns to rest at the scaled timings");
+            ProjectileBase bullet = launcher.LastProjectile;
+            Check(bullet != null, "scaled projectile attack launches a projectile");
+            for (int frame = 0; frame < 90 && bullet.IsActive; frame++) yield return null;
+            Check(!bullet.IsActive && player.Mortal.HP == playerHp - 10, "scaled projectile attack deals one hit");
+            group.SetActive(false);
+        }
+
         private IEnumerator ValidateStrikerAttackSpeed(Combatant player)
         {
             const float attackSpeed = 1.5f;
@@ -525,12 +599,12 @@ namespace ProjectU.Editor
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath);
             Vector3 position = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 1.7f;
             GameObject striker = Instantiate(prefab, position, Quaternion.LookRotation(Vector3.right), group.transform);
-            EnemyStat stat = striker.GetComponent<EnemyStat>();
-            EnemyUnitData data = Instantiate(stat.UnitData);
+            UnitDataContainer container = striker.GetComponent<UnitDataContainer>();
+            EnemyUnitData data = Instantiate(container.UnitData);
             dataCopies.Add(data);
-            Set(data.Stats, "attackSpeed", attackSpeed);
-            Set(stat, "unitData", data);
+            Set(container, "unitData", data);
             group.SetActive(true);
+            Set(data, "attackSpeed", attackSpeed);
             Physics.SyncTransforms();
 
             EnemyActionBase attack = striker.GetComponent<EnemyCombat>().Actions.Single();
@@ -565,13 +639,11 @@ namespace ProjectU.Editor
 
         private IEnumerator ValidateStats(GameObject prefab)
         {
-            EnemyUnitData savedUnit = prefab.GetComponent<EnemyStat>().UnitData;
-            EnemyStatData saved = savedUnit.Stats;
+            EnemyUnitData saved = prefab.GetComponent<UnitDataContainer>().UnitData;
             Check(saved.MaxHealth == 100 && Mathf.Approximately(saved.MoveSpeed, 3.5f) &&
                 saved.AttackMultiplier == 15f && saved.AttackSpeed == 1f, "saved unit stats preserve demo balance");
-            EnemyUnitData unitData = Instantiate(savedUnit);
-            dataCopies.Add(unitData);
-            EnemyStatData data = unitData.Stats;
+            EnemyUnitData data = Instantiate(saved);
+            dataCopies.Add(data);
             Set(data, "maxHealth", -10); Set(data, "moveSpeed", -1f);
             Set(data, "attackMultiplier", float.NaN); Set(data, "attackSpeed", float.PositiveInfinity);
             Check(data.MaxHealth == 1 && data.MoveSpeed == 0f && data.AttackMultiplier == 0f && data.AttackSpeed == 0.01f,
@@ -587,40 +659,52 @@ namespace ProjectU.Editor
             GameObject second = Instantiate(prefab, new Vector3(110f, 0f, 94f), Quaternion.identity, group.transform);
             foreach (GameObject unit in new[] { first, second })
             {
-                Set(unit.GetComponent<EnemyStat>(), "unitData", unitData);
+                Set(unit.GetComponent<UnitDataContainer>(), "unitData", data);
                 unit.GetComponent<EnemySensor>().enabled = false;
                 // Conflicting component values prove the asset is authoritative on activation.
                 Set(unit.GetComponent<Mortal>(), "hp", 17);
                 unit.GetComponent<NavMeshAgent>().speed = 9f;
             }
             group.SetActive(true);
-            EnemyStat stat = first.GetComponent<EnemyStat>();
             Mortal health = first.GetComponent<Mortal>();
             EnemyAI brain = first.GetComponent<EnemyAI>();
             EnemyAttackAction action = first.GetComponent<EnemyAttackAction>();
             NavMeshAgent agent = first.GetComponent<NavMeshAgent>();
-            Check(stat.IsInitialized && brain.enabled && stat.MaxHealth == 240 && health.HP == 240,
+            Check(brain.IsInitialized && brain.enabled && first.GetComponent<UnitDataContainer>().UnitData == data && health.HP == 240,
                 "custom health data overrides Mortal before AI activation");
-            Check(agent.speed == 2f && action.SpeedMultiplier == 2f && stat.AttackMultiplier == 2f,
+            Check(agent.speed == 2f && action.SpeedMultiplier == 2f && action.AttackMultiplier == 2f,
                 "custom data configures movement and attack multipliers before first request");
             health.TakeDamage(30, null);
             Check(health.HP == 210 && second.GetComponent<Mortal>().HP == 240 && data.MaxHealth == 240,
                 "shared data keeps current HP independent per enemy");
             group.SetActive(false); group.SetActive(true);
-            stat.enabled = false; stat.enabled = true;
-            Check(health.HP == 210 && stat.MaxHealth == 240 && second.GetComponent<Mortal>().HP == 240,
-                "object and stat reactivation do not refill health");
-            Set(data, "maxHealth", 480); Set(data, "moveSpeed", 1f);
-            Set(data, "attackMultiplier", 3f); Set(data, "attackSpeed", 4f);
-            Check(stat.MaxHealth == 240 && stat.MoveSpeed == 2f && stat.AttackMultiplier == 2f && stat.AttackSpeed == 2f,
-                "live units keep their spawn snapshot when shared data changes");
+            brain.enabled = false; brain.enabled = true;
+            Check(health.HP == 210 && brain.IsInitialized && second.GetComponent<Mortal>().HP == 240,
+                "object and AI reactivation do not refill health");
+            Set(data, "maxHealth", 480); Set(data, "moveSpeed", 1.5f);
+            Set(data, "viewDistance", 17f); Set(data, "viewAngle", 90f);
+            Set(data, "attackMultiplier", 3f); Set(data, "attackSpeed", 3f);
+            Set(data.Attacks[0], "windupTime", 0.6f); Set(data.Attacks[0], "recoveryTime", 0.9f);
+            Set(data.Attacks[0], "cooldown", 1.5f);
+            Check(health.HP == 210 && second.GetComponent<Mortal>().HP == 240 &&
+                action.AttackMultiplier == 3f && action.SpeedMultiplier == 3f &&
+                action.WindupTime == 0.6f && action.RecoveryTime == 0.9f && action.Cooldown == 1.5f &&
+                brain.Sensor.ViewDistance == 17f && brain.Sensor.ViewAngle == 90f,
+                "live units read updated attack, timing and sight data without resetting current HP");
+            yield return null;
+            Check(agent.speed == 2f && agent.acceleration == 16f && agent.angularSpeed == 540f &&
+                agent.stoppingDistance == 1.6f && second.GetComponent<NavMeshAgent>().speed == 2f,
+                "existing navigation agents keep their initialized speed and shared prefab settings");
             var laterGroup = new GameObject("Later Stat Fixture"); fixtures.Add(laterGroup); laterGroup.SetActive(false);
             GameObject later = Instantiate(prefab, new Vector3(110f, 0f, 98f), Quaternion.identity, laterGroup.transform);
-            Set(later.GetComponent<EnemyStat>(), "unitData", unitData);
+            Set(later.GetComponent<UnitDataContainer>(), "unitData", data);
             later.GetComponent<EnemySensor>().enabled = false;
             laterGroup.SetActive(true);
-            Check(later.GetComponent<Mortal>().HP == 480 && later.GetComponent<NavMeshAgent>().speed == 1f &&
-                later.GetComponent<EnemyAttackAction>().SpeedMultiplier == 4f, "later spawns use the changed data");
+            EnemyAttackAction laterAction = later.GetComponent<EnemyAttackAction>();
+            NavMeshAgent laterAgent = later.GetComponent<NavMeshAgent>();
+            Check(later.GetComponent<Mortal>().HP == 480 && laterAgent.speed == 1.5f && laterAgent.acceleration == 16f &&
+                laterAgent.angularSpeed == 540f && laterAgent.stoppingDistance == 1.6f &&
+                laterAction.AttackMultiplier == 3f && laterAction.SpeedMultiplier == 3f, "later spawns use the changed data");
 
             yield return null;
             Vector3 start = first.transform.position;
@@ -644,14 +728,14 @@ namespace ProjectU.Editor
             Check(target.Mortal.HP == before && action.Phase == ActionPhase.Windup, "scaled windup still delays damage");
             for (int frame = 0; frame < 60 && target.Mortal.HP == before; frame++) yield return null;
             double elapsed = Time.timeAsDouble - acceptedAt;
-            Check(target.Mortal.HP == before - 2, "attack multiplier sets damage when base damage is 1");
-            Check(elapsed >= 0.24d && elapsed < 0.35d, "attack speed halves 0.5 second windup");
-            Check(action.Phase == ActionPhase.Recovery && action.RecoveryRemaining > 0.3f && action.RecoveryRemaining <= 0.401f,
-                "attack speed halves 0.8 second recovery");
-            Check(action.CooldownRemaining > 0.5f && action.CooldownRemaining <= 0.601f,
-                "attack speed halves 1.2 second cooldown");
+            Check(target.Mortal.HP == before - 3, "updated attack multiplier sets damage when base damage is 1");
+            Check(elapsed >= 0.19d && elapsed < 0.3d, "updated windup and attack speed yield 0.2 seconds");
+            Check(action.Phase == ActionPhase.Recovery && action.RecoveryRemaining > 0.23f && action.RecoveryRemaining <= 0.301f,
+                "updated recovery and attack speed yield 0.3 seconds");
+            Check(action.CooldownRemaining > 0.42f && action.CooldownRemaining <= 0.501f,
+                "updated cooldown and attack speed yield 0.5 seconds");
             yield return new WaitForSeconds(0.65f);
-            Check(target.Mortal.HP == before - 2 && action.Phase == ActionPhase.Ready,
+            Check(target.Mortal.HP == before - 3 && action.Phase == ActionPhase.Ready,
                 "scaled recovery completes without duplicate damage");
             int deaths = 0; health.OnDead += source => deaths++;
             health.TakeDamage(999, null);

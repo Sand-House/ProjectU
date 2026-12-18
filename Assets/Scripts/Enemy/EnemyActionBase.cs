@@ -8,11 +8,9 @@ namespace ProjectU
         private EnemyMotor motor;
         private EnemyCombat combat;
         private EnemyAI brain;
-        private Combatant target;
         protected EnemyMotor Motor => motor != null ? motor : (motor = GetComponent<EnemyMotor>());
         protected EnemyCombat Combat => combat != null ? combat : (combat = GetComponent<EnemyCombat>());
         protected EnemyAI Brain => brain != null ? brain : (brain = GetComponent<EnemyAI>());
-        protected Combatant Target => target;
         protected override bool IsGrounded => Motor != null && Motor.IsGrounded;
         protected override bool CanRequest => (Combat == null || Combat.isActiveAndEnabled) &&
             (Brain == null || (Brain.isActiveAndEnabled && Brain.State != EnemyState.Dead));
@@ -23,11 +21,10 @@ namespace ProjectU
         protected bool IsValidTarget(Combatant candidate)
             => candidate != null && candidate.Faction == Faction.Player && Owner != null && Owner.CanTarget(candidate);
         protected override bool CheckRequirements(in ActionContext request) => IsValidTarget(request.Target);
-        protected override void OnAccepted(in ActionContext request) => target = request.Target;
 
         protected virtual void LateUpdate()
         {
-            if (IsActive && (!CanRequest || !IsValidTarget(target)))
+            if (IsActive && (!CanRequest || !IsValidTarget(Target)))
             {
                 CancelAndClear(ActionCancelReason.TargetLost);
                 return;

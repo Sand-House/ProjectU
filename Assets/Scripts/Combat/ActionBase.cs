@@ -3,6 +3,15 @@ using UnityEngine;
 
 namespace ProjectU
 {
+    public interface IActionSettings
+    {
+        float WindupTime { get; }
+        float RecoveryTime { get; }
+        float Cooldown { get; }
+        bool RequiresGrounded { get; }
+        bool CanMove { get; }
+    }
+
     // Only actions own request timing. Attack is a synchronous effect executor.
     [DefaultExecutionOrder(110)]
     [RequireComponent(typeof(Combatant))]
@@ -23,16 +32,18 @@ namespace ProjectU
         private float executionRecovery;
         private int lastBlockingFrame = -1, lastTickFrame = -1;
         private ActionContext context;
+        private IActionSettings actionSettings;
 
         public virtual bool IsAttackAction => false;
         protected virtual bool UsesDelayLock => true;
         protected virtual bool WaitForRecoveryTick => false;
         public Combatant Owner => owner != null ? owner : (owner = GetComponent<Combatant>());
-        public float WindupTime => AttackDataBase.FiniteAtLeast(windupTime, 0f);
-        public float RecoveryTime => AttackDataBase.FiniteAtLeast(recoveryTime, 0f);
-        public float Cooldown => AttackDataBase.FiniteAtLeast(cooldown, 0f);
-        public bool RequiresGrounded => requiresGrounded;
-        public bool CanMove => canMove;
+        protected Combatant Target => context.Target;
+        public float WindupTime => AttackDataBase.FiniteAtLeast(actionSettings?.WindupTime ?? windupTime, 0f);
+        public float RecoveryTime => AttackDataBase.FiniteAtLeast(actionSettings?.RecoveryTime ?? recoveryTime, 0f);
+        public float Cooldown => AttackDataBase.FiniteAtLeast(actionSettings?.Cooldown ?? cooldown, 0f);
+        public bool RequiresGrounded => actionSettings?.RequiresGrounded ?? requiresGrounded;
+        public bool CanMove => actionSettings?.CanMove ?? canMove;
         public bool BlocksMovement => !CanMove && HasActionLock;
         public virtual float SpeedMultiplier => 1f;
         public ActionPhase Phase => pending ? ActionPhase.Windup :
@@ -58,13 +69,9 @@ namespace ProjectU
         public event Action OnFailed;
         public event Action<ActionCancelReason> OnCancelled;
 
-        protected void ConfigureAction(float windup, float recovery, float cooldown, bool requiresGrounded, bool canMove)
+        protected void ConfigureAction(IActionSettings settings)
         {
-            windupTime = windup;
-            recoveryTime = recovery;
-            this.cooldown = cooldown;
-            this.requiresGrounded = requiresGrounded;
-            this.canMove = canMove;
+            actionSettings = settings;
         }
 
         public bool Blocks(ActionBase requested) => HasActionLock && BlocksCore(requested);
@@ -226,7 +233,9 @@ namespace ProjectU
 
         protected virtual void OnValidate()
         {
-            windupTime = WindupTime; recoveryTime = RecoveryTime; cooldown = Cooldown;
+            windupTime = AttackDataBase.FiniteAtLeast(windupTime, 0f);
+            recoveryTime = AttackDataBase.FiniteAtLeast(recoveryTime, 0f);
+            cooldown = AttackDataBase.FiniteAtLeast(cooldown, 0f);
         }
     }
 }

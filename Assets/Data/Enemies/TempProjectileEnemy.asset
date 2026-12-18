@@ -12,16 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b2935e0d7c7488eac01f96430b64362, type: 3}
   m_Name: TempProjectileEnemy
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyUnitData
-  stats:
-    maxHealth: 80
-    moveSpeed: 3
-    acceleration: 16
-    turnSpeed: 540
-    stoppingDistance: 1.6
-    repathInterval: 0.2
-    sampleDistance: 2
-    attackMultiplier: 10
-    attackSpeed: 1
+  maxHealth: 80
+  moveSpeed: 3
+  attackMultiplier: 10
+  attackSpeed: 1
   viewDistance: 30
   viewAngle: 150
   eyeOffset: {x: 0, y: 1.5, z: 0}

@@ -80,7 +80,7 @@ namespace ProjectU
                         action.BindPool(projectilePool);
                 }
                 foreach (EnemyAI enemy in created)
-                    if (enemy == null || !enemy.isActiveAndEnabled || !enemy.GetComponent<EnemyStat>().IsInitialized ||
+                    if (enemy == null || !enemy.isActiveAndEnabled || !enemy.IsInitialized ||
                         enemy.GetComponent<Mortal>().isDead || !enemy.Motor.IsGrounded)
                         throw new InvalidOperationException("An enemy failed to initialize on its reserved NavMesh position.");
                 Physics.SyncTransforms();
@@ -179,7 +179,7 @@ namespace ProjectU
                     if (!seen.Add(prefab))
                     { error = $"Duplicate prefab {prefab.name} in a spawn group."; return false; }
                     requests[group][index] = new EnemySpawner.PrefabRequest(prefab, entry.Value);
-                    EnemyUnitData unit = prefab.GetComponent<EnemyStat>().UnitData;
+                    EnemyUnitData unit = prefab.GetComponent<UnitDataContainer>().UnitData;
                     if (unit == null) continue;
                     if (!unit.TryValidate(out ProjectileBase projectile))
                     { error = $"Invalid attack settings on {prefab.name}."; return false; }

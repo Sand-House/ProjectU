@@ -27,7 +27,6 @@ namespace ProjectU
             var projectile = GetComponent<ProjectileAttack>();
             projectile.SetData((ProjectileAttackData)settings.Data);
             ConfigureAttack(projectile, settings);
-            ConfigureRange(unit);
             enabled = true;
         }
     }

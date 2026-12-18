@@ -5,12 +5,13 @@ namespace ProjectU
 {
     [DefaultExecutionOrder(80), DisallowMultipleComponent]
     [RequireComponent(typeof(Combatant), typeof(EnemySensor), typeof(EnemyMotor))]
-    [RequireComponent(typeof(EnemyCombat), typeof(EnemyStat))]
+    [RequireComponent(typeof(EnemyCombat), typeof(UnitDataContainer))]
     public sealed class EnemyAI : MonoBehaviour
     {
         private Combatant owner;
         private EnemyStateBase[] states;
         private EnemyStateBase current;
+        public bool IsInitialized { get; private set; }
         public EnemySensor Sensor { get; private set; }
         public EnemyMotor Motor { get; private set; }
         public EnemyCombat Combat { get; private set; }
@@ -28,10 +29,21 @@ namespace ProjectU
             states = new EnemyStateBase[] { new EnemyIdleState(this), new EnemyChaseState(this), new EnemyCombatState(this), new EnemyDeadState(this) };
             // Death must also dispose an enemy whose AI component was temporarily disabled.
             owner.Mortal.OnDead += HandleDeath;
+            if (!TryGetComponent(out UnitDataContainer container) || container.UnitData == null)
+            {
+                Debug.LogError("Enemy requires valid unit data.", this);
+                return;
+            }
+            if (!owner.Mortal.TryInitializeHealth(container.UnitData.MaxHealth))
+            {
+                Debug.LogError("Enemy health must initialize before the first damage or death.", this);
+                return;
+            }
+            IsInitialized = true;
         }
         private void OnEnable()
         {
-            if (!GetComponent<EnemyStat>().IsInitialized || !Combat.IsInitialized)
+            if (!IsInitialized || !Combat.IsInitialized)
             {
                 enabled = false;
                 return;
