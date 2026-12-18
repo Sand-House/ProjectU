@@ -13,7 +13,7 @@ namespace ProjectU
         protected EnemyAI Brain => brain != null ? brain : (brain = GetComponent<EnemyAI>());
         protected override bool IsGrounded => Motor != null && Motor.IsGrounded;
         protected override bool CanRequest => (Combat == null || Combat.isActiveAndEnabled) &&
-            (Brain == null || (Brain.isActiveAndEnabled && Brain.State != EnemyState.Dead));
+            (Brain == null || Brain.CanAct);
 
         public bool CanStartFor(Combatant candidate) => CanStartWithContext(ActionContext.Targeting(candidate));
         public bool TryStartFor(Combatant candidate) => TryStart(ActionContext.Targeting(candidate));

@@ -229,6 +229,7 @@ GameObject:
   - component: {fileID: 7217356059225624575}
   - component: {fileID: 663030913175872997}
   - component: {fileID: 7741458857360556725}
+  - component: {fileID: 9081000000000000041}
   - component: {fileID: 79099383443391987}
   - component: {fileID: 5628145004118917587}
   - component: {fileID: 3140736492947184815}
@@ -316,6 +317,18 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.Combatant
   faction: 1
+--- !u!114 &9081000000000000041
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2314816022844680712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c198e4142b642ebbba3729a4109d33a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.CrowdControl
 --- !u!195 &79099383443391987
 NavMeshAgent:
   m_ObjectHideFlags: 0

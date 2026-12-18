@@ -68,7 +68,7 @@ namespace ProjectU
         public bool IsDashPostDelay => DashAction != null && DashAction.Phase == ActionPhase.Recovery;
         // Keep every consumer blocked on the last frame containing dash/recovery time.
         public bool IsDashActionLocked => DashAction != null && DashAction.Blocks(PlayerActionSlot.PrimaryFire);
-        public bool CanPerformActions => combatant == null || !combatant.IsActionDelayLocked;
+        public bool CanPerformActions => combatant == null || (!combatant.IsStunned && !combatant.IsActionDelayLocked);
         public bool CanMove => combatant == null ||
             (!combatant.IsGameplayBlocked && !combatant.IsMovementLocked);
         // Jump requests ignore attack/dash recovery locks. Grounding is checked when moving.
@@ -137,7 +137,7 @@ namespace ProjectU
             DashAction?.Process(PlayerActionStage.BeforeMotor);
             Vector3 velocity = CanMove ? moveDirection * MoveSpeed : Vector3.zero;
             bool shouldJump = jumpRequested && CanJump;
-            bool shouldRotate = hasMoveCommand;
+            bool shouldRotate = hasMoveCommand && (combatant == null || !combatant.IsStunned);
             ClearCommands();
             if (Time.deltaTime <= 0f)
             {

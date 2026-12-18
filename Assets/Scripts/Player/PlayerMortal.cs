@@ -41,12 +41,14 @@ namespace ProjectU
         {
             if (protectionApplied) base.IsInvincible = previousInvincibility;
             protectionApplied = false;
+            if (TryGetComponent(out CrowdControl crowdControl)) crowdControl.Clear();
         }
 
         private void HandleStageStateChanged(StageState state)
         {
             if (!StageEvents.IsCurrent(state)) return;
             ApplyStageProtection(state);
+            if (state != StageState.OnStage && TryGetComponent(out CrowdControl crowdControl)) crowdControl.Clear();
             if (state == StageState.AfterStage && IsAlive)
             {
                 PlayerStat stat = GetComponent<PlayerStat>();

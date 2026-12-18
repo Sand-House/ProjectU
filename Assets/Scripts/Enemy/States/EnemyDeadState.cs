@@ -12,6 +12,5 @@ namespace ProjectU
             Enemy.Motor.Stop();
             foreach (Collider collider in Enemy.GetComponentsInChildren<Collider>()) collider.enabled = false;
         }
-        public override void Tick() { }
     }
 }

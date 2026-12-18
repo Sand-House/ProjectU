@@ -30,6 +30,7 @@ namespace ProjectU
         private bool executing;
         private double windupStartedAt, executeAt, recoveryEndsAt, cooldownEndsAt;
         private float executionRecovery;
+        private float crowdControlAttackSpeed = 1f;
         private int lastBlockingFrame = -1, lastTickFrame = -1;
         private ActionContext context;
         private IActionSettings actionSettings;
@@ -45,7 +46,8 @@ namespace ProjectU
         public bool RequiresGrounded => actionSettings?.RequiresGrounded ?? requiresGrounded;
         public bool CanMove => actionSettings?.CanMove ?? canMove;
         public bool BlocksMovement => !CanMove && HasActionLock;
-        public virtual float SpeedMultiplier => 1f;
+        public virtual float SpeedMultiplier => IsAttackAction && Owner != null ? Owner.AttackSpeedMultiplier : 1f;
+        public float TimingSpeedMultiplier { get; private set; } = 1f;
         public ActionPhase Phase => pending ? ActionPhase.Windup :
             active ? ActionPhase.Active :
             recoveryPending && (WaitForRecoveryTick || Time.timeAsDouble < recoveryEndsAt)
@@ -81,7 +83,7 @@ namespace ProjectU
         protected bool Evaluate(in ActionContext request, bool ignoreDelay)
             => isActiveAndEnabled && CanRequest &&
                 Time.timeScale > 0f && Time.deltaTime > 0f &&
-                Owner != null && Owner.IsAlive && !Owner.IsGameplayBlocked && CooldownRemaining <= 0f &&
+                Owner != null && Owner.IsAlive && !Owner.IsGameplayBlocked && !Owner.IsStunned && CooldownRemaining <= 0f &&
                 (ignoreDelay ? (UsesDelayLock || (!pending && !active)) :
                     (!IsActive && lastBlockingFrame != Time.frameCount)) &&
                 MeetsGroundRequirement && CheckRequirements(request) && !Owner.BlocksAction(this, ignoreDelay);
@@ -100,7 +102,8 @@ namespace ProjectU
             pending = true;
             completionPending = true;
             windupStartedAt = Time.timeAsDouble;
-            executeAt = windupStartedAt + WindupTime / SpeedMultiplier;
+            TimingSpeedMultiplier = SpeedMultiplier;
+            executeAt = windupStartedAt + WindupTime / TimingSpeedMultiplier;
             OnAccepted(request);
             OnStarted?.Invoke();
             // Dash must enter before Motor.Update; public reload requests start immediately.
@@ -121,6 +124,7 @@ namespace ProjectU
             if (!isActiveAndEnabled) return;
             if (Owner == null || !Owner.IsAlive) { Cancel(ActionCancelReason.Death); return; }
             if (Owner.IsGameplayBlocked) { CancelAndClear(ActionCancelReason.StageTransition); return; }
+            if (Owner.IsStunned) return;
             if (Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
             if (lastTickFrame == Time.frameCount) return;
             lastTickFrame = Time.frameCount;
@@ -141,7 +145,7 @@ namespace ProjectU
                 Time.timeAsDouble < executeAt) return;
             pending = false;
             lastBlockingFrame = Time.frameCount;
-            if (Owner == null || !Owner.IsAlive || Owner.IsGameplayBlocked || !MeetsGroundRequirement || !CheckExecutionRequirements(context) ||
+            if (Owner == null || !Owner.IsAlive || Owner.IsGameplayBlocked || Owner.IsStunned || !MeetsGroundRequirement || !CheckExecutionRequirements(context) ||
                 Owner.BlocksAction(this, false, this))
             {
                 completionPending = false;
@@ -150,6 +154,7 @@ namespace ProjectU
             }
             executing = true;
             float executionSpeed = SpeedMultiplier;
+            float previousCrowdControlSpeed = crowdControlAttackSpeed;
             ActionResult result;
             try { result = ExecuteCore(context); }
             finally { executing = false; }
@@ -159,12 +164,15 @@ namespace ProjectU
                 OnFailed?.Invoke();
                 return;
             }
+            executionSpeed *= crowdControlAttackSpeed / previousCrowdControlSpeed;
+            TimingSpeedMultiplier = executionSpeed;
             executionRecovery = RecoveryTime / executionSpeed;
             cooldownEndsAt = Time.timeAsDouble + Cooldown / executionSpeed;
             active = result == ActionResult.Running;
             if (!active) BeginRecovery(Time.timeAsDouble);
             OnExecutionSucceeded();
             OnExecuted?.Invoke();
+            if (Owner.IsStunned) CancelAndClear(ActionCancelReason.Stunned);
         }
 
         protected void FinishActive() => FinishActive(Time.timeAsDouble);
@@ -208,7 +216,33 @@ namespace ProjectU
 
         protected virtual void OnEnable()
         {
-            if (Owner != null) Owner.Mortal.OnDead += HandleDeath;
+            if (Owner == null) return;
+            Owner.Mortal.OnDead += HandleDeath;
+            Owner.CrowdControl.OnChanged += HandleCrowdControlChanged;
+            HandleCrowdControlChanged();
+        }
+
+        private void HandleCrowdControlChanged()
+        {
+            float speed = IsAttackAction ? Owner.AttackSpeedMultiplier : 1f;
+            if (speed != crowdControlAttackSpeed)
+            {
+                // Preserve elapsed work and scale the remaining work at the new speed.
+                double now = Time.timeAsDouble;
+                float ratio = crowdControlAttackSpeed / speed;
+                if (pending && executeAt > now)
+                {
+                    windupStartedAt = now - (now - windupStartedAt) * ratio;
+                    executeAt = now + (executeAt - now) * ratio;
+                }
+                if (recoveryPending && recoveryEndsAt > now)
+                    recoveryEndsAt = now + (recoveryEndsAt - now) * ratio;
+                if (cooldownEndsAt > now) cooldownEndsAt = now + (cooldownEndsAt - now) * ratio;
+                executionRecovery *= ratio;
+                TimingSpeedMultiplier /= ratio;
+                crowdControlAttackSpeed = speed;
+            }
+            if (Owner.IsStunned) CancelAndClear(ActionCancelReason.Stunned);
         }
         private void HandleDeath(GameObject attacker) => CancelAndClear(ActionCancelReason.Death);
         internal void CancelAndClear(ActionCancelReason reason)
@@ -227,7 +261,11 @@ namespace ProjectU
         }
         protected virtual void OnDisable()
         {
-            if (Owner != null) Owner.Mortal.OnDead -= HandleDeath;
+            if (Owner != null)
+            {
+                Owner.Mortal.OnDead -= HandleDeath;
+                Owner.CrowdControl.OnChanged -= HandleCrowdControlChanged;
+            }
             CancelAndClear(ActionCancelReason.Disabled);
         }
 

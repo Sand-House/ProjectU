@@ -16,6 +16,9 @@ namespace ProjectU
         private static readonly int RifleAim = Animator.StringToHash("Upper Body.Rifle Aim");
         private static readonly int DashRoll = Animator.StringToHash("Base Layer.Dash Roll");
         private static readonly int Locomotion = Animator.StringToHash("Base Layer.Locomotion");
+        private static readonly int StunState = Animator.StringToHash("Base Layer.Stun");
+        private static readonly int MoveSpeedMultiplier = Animator.StringToHash("MoveSpeedMultiplier");
+        private static readonly int AttackSpeedMultiplier = Animator.StringToHash("AttackSpeedMultiplier");
         private static readonly int DashX = Animator.StringToHash("DashX");
         private static readonly int DashZ = Animator.StringToHash("DashZ");
         private static readonly int DashProgress = Animator.StringToHash("DashProgress");
@@ -41,6 +44,8 @@ namespace ProjectU
         private bool hasFirstAidState;
         private bool hasOverclockState;
         private bool hasDashState;
+        private bool hasStunState;
+        private bool stunVisualActive;
         private bool dashVisualPending;
         private bool dashVisualActive;
         private float dashBlendOutRemaining;
@@ -53,7 +58,7 @@ namespace ProjectU
             (AnimatorComponent.GetCurrentAnimatorStateInfo(UpperBodyLayer).shortNameHash == TossGrenade ||
              (AnimatorComponent.IsInTransition(UpperBodyLayer) &&
               AnimatorComponent.GetNextAnimatorStateInfo(UpperBodyLayer).shortNameHash == TossGrenade));
-        public override bool CanApplyAimPose => !dashVisualActive && dashBlendOutRemaining <= 0f &&
+        public override bool CanApplyAimPose => base.CanApplyAimPose && !dashVisualActive && dashBlendOutRemaining <= 0f &&
             !IsReloading && !IsThrowingGrenade && activeCastState == 0;
 
         protected override bool InitializeCharacterAnimation()
@@ -65,6 +70,7 @@ namespace ProjectU
                 hasFirstAidState = AnimatorComponent.HasState(UpperBodyLayer, firstAidState);
                 hasOverclockState = AnimatorComponent.HasState(UpperBodyLayer, overclockState);
                 hasDashState = AnimatorComponent.HasState(0, DashRoll);
+                hasStunState = AnimatorComponent.HasState(0, StunState);
                 upperBodyWeight = AnimatorComponent.GetLayerWeight(UpperBodyLayer);
                 return true;
             }
@@ -89,12 +95,31 @@ namespace ProjectU
             Combat.OnReloadCompleted -= OnReloadCompleted;
             Motor.OnDashExecuted -= OnDashExecuted;
             if (mortal != null) mortal.OnDead -= OnDeath;
+            ResetStunVisual();
             ResetDashVisual();
             if (reloadVisualActive || activeCastState != 0) ReturnToRifleAim();
         }
 
         protected override void UpdateCharacterAnimation()
         {
+            AnimatorComponent.SetFloat(MoveSpeedMultiplier, Owner != null ? Owner.CrowdControl.MoveSpeedMultiplier : 1f);
+            AnimatorComponent.SetFloat(AttackSpeedMultiplier, Owner != null ? Owner.AttackSpeedMultiplier : 1f);
+            if (Owner != null && Owner.IsStunned)
+            {
+                if (!stunVisualActive)
+                {
+                    ResetDashVisual();
+                    ReturnToRifleAim();
+                    if (hasStunState)
+                    {
+                        AnimatorComponent.SetLayerWeight(UpperBodyLayer, 0f);
+                        AnimatorComponent.Play(StunState, 0, 0f);
+                    }
+                    stunVisualActive = true;
+                }
+                return;
+            }
+            if (stunVisualActive) ResetStunVisual();
             AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier));
             if (Combat.GetAction(PlayerActionSlot.Reload) is SoilderReloadAction reload && reload.IsReloading)
             {
@@ -222,6 +247,7 @@ namespace ProjectU
 
         protected override void ResetCharacterAnimation()
         {
+            ResetStunVisual();
             ResetDashVisual();
             ReturnToRifleAim();
         }
@@ -242,8 +268,20 @@ namespace ProjectU
 
         private void OnDeath(GameObject attacker)
         {
+            ResetStunVisual();
             ResetDashVisual();
             if (reloadVisualActive || activeCastState != 0) ReturnToRifleAim();
+        }
+
+        private void ResetStunVisual()
+        {
+            if (!stunVisualActive) return;
+            stunVisualActive = false;
+            if (hasStunState)
+            {
+                AnimatorComponent.Play(Locomotion, 0, 0f);
+                AnimatorComponent.SetLayerWeight(UpperBodyLayer, upperBodyWeight);
+            }
         }
 
         private void ReturnToRifleAim()

@@ -87,6 +87,50 @@ namespace ProjectU.Editor
             foreach (EnemyAI enemy in enemies) enemy.enabled = false;
             var enemyCombatant = enemies[0].GetComponent<Combatant>();
             var playerCombatant = mortal.GetComponent<Combatant>();
+            CrowdControl cc = playerCombatant.CrowdControl;
+            Check(cc != null && cc.ApplySlow(1.1f, 0.5f) == null && cc.ApplyStun(float.NaN) == null,
+                "saved crowd control rejects invalid effects");
+            float normalMove = motor.MoveSpeed, normalAttack = primary.SpeedMultiplier;
+            CrowdControl.Effect timedSlow = cc.ApplySlow(0.7f, 0.7f, 0.15f);
+            CrowdControl.Effect zoneSlow = cc.ApplySlow(0.5f, 0.5f);
+            Check(timedSlow != null && zoneSlow != null && Near(motor.MoveSpeed, normalMove * 0.5f) &&
+                Near(primary.SpeedMultiplier, normalAttack * 0.5f) && !enemyCombatant.CrowdControl.Remove(zoneSlow),
+                "overlapping slow uses strongest multipliers and handles belong to their target");
+            Check(cc.Remove(zoneSlow) && Near(motor.MoveSpeed, normalMove * 0.7f) &&
+                Near(primary.SpeedMultiplier, normalAttack * 0.7f), "zone exit leaves the timed slow intact");
+            Time.timeScale = 0f;
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            Check(Near(motor.MoveSpeed, normalMove * 0.7f), "pause preserves timed slow");
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(0.2f);
+            Check(Near(motor.MoveSpeed, normalMove) && Near(primary.SpeedMultiplier, normalAttack), "timed slow expires and restores player speed");
+            float savedWindup = primary.WindupTime;
+            PlayerActionValidationUtility.Set(primary, "windupTime", 0.4f);
+            int ammoBeforeStun = combat.CurrentAmmo;
+            Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "player attack begins before stun");
+            yield return new WaitForSeconds(0.05f);
+            CrowdControl.Effect attackSlow = cc.ApplySlow(1f, 0.5f);
+            Check(Near(primary.TimingSpeedMultiplier, normalAttack * 0.5f), "slow rescales the ongoing windup");
+            yield return new WaitForSeconds(0.4f);
+            Check(primary.Phase == ActionPhase.Windup && combat.CurrentAmmo == ammoBeforeStun, "slowed windup has not executed at its original deadline");
+            cc.ApplyStun(0.12f);
+            Check(!primary.IsActive && !combat.TryStartAction(PlayerActionSlot.PrimaryFire) && !motor.CanMove && !motor.CanJump && !motor.CanDash &&
+                playerCombatant.IsInteractionBlocked && combat.CurrentAmmo == ammoBeforeStun, "stun cancels attack and prevents movement, jump, dash and interaction");
+            yield return new WaitForSeconds(0.15f);
+            Check(!cc.IsStunned && motor.CanMove && Near(primary.SpeedMultiplier, normalAttack * 0.5f), "stun expires while independent slow remains");
+            cc.Remove(attackSlow);
+            PlayerActionValidationUtility.Set(primary, "windupTime", savedWindup);
+            Check(Near(primary.SpeedMultiplier, normalAttack) && combat.CurrentAmmo == ammoBeforeStun, "cancelled attack spends no ammo and restored speed allows action");
+            PlayerStamina stamina = mortal.GetComponent<PlayerStamina>();
+            float staminaBeforeDash = stamina.Current;
+            Check(motor.TryDash(mortal.transform.forward) && motor.IsDashing, "player can start a dash before stun");
+            float staminaAfterDash = stamina.Current;
+            cc.ApplyStun(0.1f);
+            Check(!motor.IsDashing && !motor.CanDash && staminaAfterDash < staminaBeforeDash && Near(stamina.Current, staminaAfterDash),
+                "stun cancels dash movement and retains the consumed stamina");
+            yield return new WaitForSeconds(0.13f);
+            Check(!cc.IsStunned && motor.CanMove, "stun after dash releases movement lock");
+            stamina.Recover(stamina.Max);
             IEnumerator gaugeAttacks = ValidateGaugeAttacks(combat, primary, hitscan, playerCombatant, gauge);
             while (gaugeAttacks.MoveNext()) yield return gaugeAttacks.Current;
             ValidateGaugeCapacity(stat, gauge);
@@ -184,11 +228,13 @@ namespace ProjectU.Editor
 
             mortal.TakeDamage(10, null);
             Check(buffs.TryApply(30f, extraHealth: 20), "extra health is active before clearance");
+            cc.ApplySlow(0.5f, 0.5f);
             bool clearedBeforeReward = false;
             int expectedChargeOnClear = gauge.Current;
             var finishingHit = new DamageContext(playerCombatant, shotData, flatDamage: 100000f);
             game.OnRewardRequested += _ => clearedBeforeReward = buffs.ExtraHealth == 0 &&
                 buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f && primary.SpeedMultiplier == stat.AttackSpeed &&
+                cc.MoveSpeedMultiplier == 1f && cc.AttackSpeedMultiplier == 1f &&
                 mortal.HP == stat.MaxHealth && combat.CurrentAmmo == combat.MaxAmmo && gauge.Current == expectedChargeOnClear;
             for (int i = 0; i < 30 && game.State == StageState.OnStage; i++)
             {

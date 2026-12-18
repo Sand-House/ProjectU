@@ -103,7 +103,8 @@ namespace ProjectU.Editor
             }
             Check(FindFirstObjectByType<NavMeshSurface>().navMeshData != null, "saved NavMesh is connected");
             Check(typeof(PlayerActionBase).BaseType == typeof(ActionBase) && typeof(EnemyActionBase).BaseType == typeof(ActionBase), "both actor action families share ActionBase");
-            foreach (Type state in new[] { typeof(EnemyIdleState), typeof(EnemyChaseState), typeof(EnemyCombatState), typeof(EnemyDeadState) })
+            foreach (Type state in new[] { typeof(EnemyIdleState), typeof(EnemyChaseState), typeof(EnemyCombatState), typeof(EnemyDeadState),
+                typeof(EnemyLandState), typeof(EnemyStunState) })
                 Check(state.BaseType == typeof(EnemyStateBase), state.Name + " derives from EnemyStateBase");
             foreach (EnemyAI enemy in demo)
             {
@@ -115,6 +116,8 @@ namespace ProjectU.Editor
                     Mathf.Approximately(enemy.GetComponent<NavMeshAgent>().speed, demoData.MoveSpeed), enemy.name + " initialized data and navigation speed");
                 Check(enemy.GetComponent<EnemyAttackAction>().Attack is MeleeAttack && enemy.GetComponent<EnemyAttackAction>().RequiresGrounded &&
                     !enemy.GetComponent<EnemyAttackAction>().CanMove, enemy.name + " saved melee action configuration");
+                Check(enemy.State == EnemyState.Land && !enemy.CanAct &&
+                    enemy.GetComponent<Combatant>().CrowdControl != null, enemy.name + " enters Land with a CC component");
             }
             PlayerInputReader input = FindFirstObjectByType<PlayerInputReader>();
             input.enabled = false; input.GetComponent<PlayerController>().enabled = false;
@@ -125,6 +128,7 @@ namespace ProjectU.Editor
             playerHealth.OnDamaged += (amount, attacker) => { if (attacker != null && attacker.GetComponent<EnemyAI>() != null) sceneHits++; };
             yield return null;
             Check(demo.All(enemy => enemy.Motor.IsGrounded), "all combat fixtures are on NavMesh");
+            Check(demo.All(enemy => enemy.State == EnemyState.Land && enemy.Motor.Agent.isStopped), "landing fixtures stop on NavMesh");
             Vector3[] initial = demo.Select(enemy => enemy.transform.position).ToArray();
             for (int frame = 0; frame < 420 && sceneHits == 0; frame++) yield return null;
             Check(sceneHits > 0 && playerHealth.HP < 1000, "scene combat fixtures sense chase and damage actual player");
@@ -211,6 +215,8 @@ namespace ProjectU.Editor
             Check(hybridBrain.Motor.Agent.Warp(Vector3.ProjectOnPlane(input.transform.position, Vector3.up) + Vector3.left * 7f),
                 "hybrid enemy starts on NavMesh at ranged distance");
             hybrid.transform.rotation = Quaternion.LookRotation(Vector3.right);
+            hybridBrain.Sensor.enabled = false;
+            while (hybridBrain.State == EnemyState.Land) yield return null;
             Physics.SyncTransforms();
             var invalidAttack = Instantiate((ProjectileAttackData)rangedSettings.Data);
             dataCopies.Add(invalidAttack);
@@ -251,8 +257,25 @@ namespace ProjectU.Editor
             EnemySensor sensor = brain.Sensor;
             sensor.SetPlayer(target);
             Physics.SyncTransforms();
-            yield return null;
+            Check(brain.State == EnemyState.Land && !brain.CanAct, "new unit starts in Land");
+            Time.timeScale = 0f;
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            Check(brain.State == EnemyState.Land, "pause freezes landing time");
+            Time.timeScale = 1f;
+            while (brain.State == EnemyState.Land) yield return null;
             Check(brain.State == EnemyState.Idle && !sensor.CanSee(target), "wall occludes initial sight");
+            CrowdControl cc = unit.GetComponent<Combatant>().CrowdControl;
+            CrowdControl.Effect slow = cc.ApplySlow(0.5f, 0.5f);
+            yield return null;
+            Check(Mathf.Approximately(brain.Motor.Agent.speed, arenaData.MoveSpeed * 0.5f) &&
+                Mathf.Approximately(action.SpeedMultiplier, arenaData.AttackSpeed * 0.5f), "enemy slow scales navigation and attack");
+            Check(cc.Remove(slow), "zone-owned slow is removable");
+            cc.ApplyStun(0.08f);
+            Check(brain.State == EnemyState.Stun && !brain.CanAct && brain.Motor.Agent.isStopped,
+                "stun interrupts idle without requiring a target");
+            yield return new WaitForSeconds(0.12f);
+            Check(brain.State == EnemyState.Idle && Mathf.Approximately(brain.Motor.Agent.speed, arenaData.MoveSpeed),
+                "stun expires to Idle and slow removal restores navigation speed");
             target.transform.position = new Vector3(100f, 1f, 97f); Physics.SyncTransforms();
             Check(sensor.CanSee(target), "front player is visible");
             target.transform.position = new Vector3(100f, 1f, 91f); Physics.SyncTransforms();
@@ -285,8 +308,25 @@ namespace ProjectU.Editor
             fixtures.Add(unit); brain = unit.GetComponent<EnemyAI>(); action = unit.GetComponent<EnemyAttackAction>();
             brain.Sensor.SetPlayer(target);
             Physics.SyncTransforms();
-            for (int frame = 0; frame < 30 && action.Phase != ActionPhase.Windup; frame++) yield return null;
+            for (int frame = 0; frame < 90 && action.Phase != ActionPhase.Windup; frame++) yield return null;
             Check(action.Phase == ActionPhase.Windup, "combat starts with windup");
+            cc = unit.GetComponent<Combatant>().CrowdControl;
+            int beforeStun = target.Mortal.HP;
+            var stunCancellations = new List<ActionCancelReason>();
+            action.OnCancelled += stunCancellations.Add;
+            CrowdControl.Effect shortStun = cc.ApplyStun(0.1f);
+            cc.ApplyStun(0.2f);
+            Check(brain.State == EnemyState.Stun && !action.IsActive && !action.TryStartFor(target) &&
+                brain.Motor.Agent.isStopped, "stun immediately cancels committed enemy windup and blocks direct requests");
+            Check(cc.Remove(shortStun) && cc.IsStunned, "removing one stun preserves another stun");
+            yield return new WaitForSeconds(0.12f);
+            Check(brain.State == EnemyState.Stun && target.Mortal.HP == beforeStun, "remaining stun prevents attack damage");
+            Check(stunCancellations.SequenceEqual(new[] { ActionCancelReason.Stunned }),
+                "overlapping stun cancels the running action exactly once");
+            action.OnCancelled -= stunCancellations.Add;
+            for (int frame = 0; frame < 90 && action.Phase != ActionPhase.Windup; frame++) yield return null;
+            Check(action.Phase == ActionPhase.Windup && brain.Target == target && target.Mortal.HP == beforeStun,
+                "stun expiry resumes target pursuit and a fresh attack");
             int beforeStrike = target.Mortal.HP;
             Vector3 frozen = unit.transform.position;
             Time.timeScale = 0f;
@@ -705,6 +745,12 @@ namespace ProjectU.Editor
             Check(later.GetComponent<Mortal>().HP == 480 && laterAgent.speed == 1.5f && laterAgent.acceleration == 16f &&
                 laterAgent.angularSpeed == 540f && laterAgent.stoppingDistance == 1.6f &&
                 laterAction.AttackMultiplier == 3f && laterAction.SpeedMultiplier == 3f, "later spawns use the changed data");
+            EnemyAI laterBrain = later.GetComponent<EnemyAI>();
+            Check(laterBrain.State == EnemyState.Land, "new instance lands after the shared data changes");
+            later.GetComponent<CrowdControl>().ApplyStun(0.05f);
+            Check(laterBrain.State == EnemyState.Stun && !laterBrain.CanAct, "stun can interrupt a landing immediately");
+            yield return new WaitForSeconds(0.1f);
+            Check(laterBrain.State == EnemyState.Idle && laterBrain.CanAct, "interrupted landing does not replay after stun");
 
             yield return null;
             Vector3 start = first.transform.position;
@@ -737,9 +783,27 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.65f);
             Check(target.Mortal.HP == before - 3 && action.Phase == ActionPhase.Ready,
                 "scaled recovery completes without duplicate damage");
+            CrowdControl crowdControl = first.GetComponent<CrowdControl>();
+            double slowedAt = Time.timeAsDouble;
+            Check(action.TryStartFor(target), "another attack starts before timed slow");
+            crowdControl.ApplySlow(1f, 0.5f, 0.1f);
+            for (int frame = 0; frame < 60 && target.Mortal.HP == before - 3; frame++) yield return null;
+            double slowedElapsed = Time.timeAsDouble - slowedAt;
+            Check(target.Mortal.HP == before - 6 && slowedElapsed >= 0.23d && slowedElapsed < 0.31d &&
+                Mathf.Approximately(action.TimingSpeedMultiplier, 3f), "timed slow expires during windup and preserves accumulated attack work");
+            float remainingRecovery = action.RecoveryRemaining, remainingCooldown = action.CooldownRemaining;
+            CrowdControl.Effect recoverySlow = crowdControl.ApplySlow(1f, 0.5f);
+            Check(Mathf.Approximately(action.RecoveryRemaining, remainingRecovery * 2f) &&
+                Mathf.Approximately(action.CooldownRemaining, remainingCooldown * 2f), "slow scales remaining recovery and earned cooldown");
+            crowdControl.Remove(recoverySlow);
+            Check(Mathf.Approximately(action.RecoveryRemaining, remainingRecovery) &&
+                Mathf.Approximately(action.CooldownRemaining, remainingCooldown), "removing slow restores remaining recovery and cooldown");
+            crowdControl.ApplyStun(0.3f);
+            Check(brain.State == EnemyState.Stun && action.Phase == ActionPhase.Ready && action.CooldownRemaining > 0f,
+                "stun interrupts recovery without resetting earned cooldown");
             int deaths = 0; health.OnDead += source => deaths++;
             health.TakeDamage(999, null);
-            Check(health.HP == 0 && health.isDead && deaths == 1 && brain.State == EnemyState.Dead,
+            Check(health.HP == 0 && health.isDead && deaths == 1 && brain.State == EnemyState.Dead && !crowdControl.IsStunned,
                 "data initialized health retains death state and event behavior");
             yield return null;
             Check(first == null && second.GetComponent<Mortal>().HP == 240, "one shared-data enemy dies without changing another");

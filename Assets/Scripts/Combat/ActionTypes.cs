@@ -4,7 +4,7 @@ namespace ProjectU
 {
     public enum ActionPhase { Ready, Windup, Active, Recovery }
     public enum ActionResult { Failed, Completed, Running }
-    public enum ActionCancelReason { Explicit, Released, InputInterrupted, Disabled, Death, TargetLost, StageTransition }
+    public enum ActionCancelReason { Explicit, Released, InputInterrupted, Disabled, Death, TargetLost, StageTransition, Stunned }
 
     public interface IMovementSpeedModifier
     {

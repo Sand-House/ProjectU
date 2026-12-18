@@ -17,6 +17,8 @@ namespace ProjectU
         public EnemyCombat Combat { get; private set; }
         public Combatant Target { get; private set; }
         public EnemyState State => current != null ? current.Kind : EnemyState.Idle;
+        public bool CanAct => isActiveAndEnabled && owner != null && owner.IsAlive && !owner.IsStunned &&
+            State != EnemyState.Land && State != EnemyState.Stun && State != EnemyState.Dead;
         public bool HasTarget => Target != null && Target.Faction == Faction.Player && owner.CanTarget(Target);
         public event Action<EnemyState> OnStateChanged;
         // Destruction is distinct from temporary disablement, including destruction of this component.
@@ -26,15 +28,17 @@ namespace ProjectU
         {
             owner = GetComponent<Combatant>();
             Sensor = GetComponent<EnemySensor>(); Motor = GetComponent<EnemyMotor>(); Combat = GetComponent<EnemyCombat>();
-            states = new EnemyStateBase[] { new EnemyIdleState(this), new EnemyChaseState(this), new EnemyCombatState(this), new EnemyDeadState(this) };
+            EnemyUnitData unitData = TryGetComponent(out UnitDataContainer container) ? container.UnitData : null;
+            states = new EnemyStateBase[] { new EnemyIdleState(this), new EnemyChaseState(this), new EnemyCombatState(this),
+                new EnemyDeadState(this), new EnemyLandState(this, unitData), new EnemyStunState(this) };
             // Death must also dispose an enemy whose AI component was temporarily disabled.
             owner.Mortal.OnDead += HandleDeath;
-            if (!TryGetComponent(out UnitDataContainer container) || container.UnitData == null)
+            if (unitData == null)
             {
                 Debug.LogError("Enemy requires valid unit data.", this);
                 return;
             }
-            if (!owner.Mortal.TryInitializeHealth(container.UnitData.MaxHealth))
+            if (!owner.Mortal.TryInitializeHealth(unitData.MaxHealth))
             {
                 Debug.LogError("Enemy health must initialize before the first damage or death.", this);
                 return;
@@ -50,13 +54,14 @@ namespace ProjectU
             }
             owner.Mortal.OnDamaged += HandleDamaged;
             if (owner.Mortal.isDead) { HandleDeath(null); return; }
+            owner.CrowdControl.OnChanged += HandleCrowdControlChanged;
             Target = null;
-            ChangeState(EnemyState.Idle);
+            ChangeState(owner.IsStunned ? EnemyState.Stun : current == null ? EnemyState.Land : EnemyState.Idle);
         }
         private void Update()
         {
             if (State == EnemyState.Dead || Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
-            if (State != EnemyState.Idle && !HasTarget)
+            if ((State == EnemyState.Chase || State == EnemyState.Combat) && !HasTarget)
             {
                 Target = null;
                 Combat.CancelAll(ActionCancelReason.TargetLost);
@@ -64,12 +69,23 @@ namespace ProjectU
             }
             current?.Tick();
         }
+
+        private void HandleCrowdControlChanged()
+        {
+            if (!owner.IsAlive) return;
+            if (owner.IsStunned) ChangeState(EnemyState.Stun);
+            else if (State == EnemyState.Stun)
+            {
+                if (!HasTarget) Target = null;
+                ChangeState(HasTarget ? EnemyState.Chase : EnemyState.Idle);
+            }
+        }
         public bool AcquireTarget(Combatant candidate)
         {
             if (!isActiveAndEnabled || State == EnemyState.Dead || owner.Mortal.HP <= 0 || candidate == null ||
                 candidate.Faction != Faction.Player || !owner.CanTarget(candidate)) return false;
             Target = candidate;
-            if (State == EnemyState.Idle) ChangeState(EnemyState.Chase);
+            if (State == EnemyState.Idle && CanAct) ChangeState(EnemyState.Chase);
             return true;
         }
         internal void ChangeState(EnemyState next)
@@ -92,7 +108,11 @@ namespace ProjectU
         }
         private void OnDisable()
         {
-            if (owner != null) owner.Mortal.OnDamaged -= HandleDamaged;
+            if (owner != null)
+            {
+                owner.Mortal.OnDamaged -= HandleDamaged;
+                owner.CrowdControl.OnChanged -= HandleCrowdControlChanged;
+            }
             if (Combat != null) Combat.CancelAll(ActionCancelReason.Disabled);
             if (Motor != null) Motor.Stop();
         }

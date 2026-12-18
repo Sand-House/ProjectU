@@ -36,6 +36,8 @@ namespace ProjectU
         private float attackMultiplier = 1f;
         [SerializeField, Min(0.01f), Tooltip("Divides attack windup, recovery and cooldown. 1 uses the action's base timings.")]
         private float attackSpeed = 1f;
+        [Header("Spawn")]
+        [SerializeField, Min(0f)] private float landDuration = 0.6f;
         [Header("Sight")]
         [SerializeField, Min(0f)] private float viewDistance = 12f;
         [SerializeField, Range(0f, 360f)] private float viewAngle = 120f;
@@ -52,6 +54,7 @@ namespace ProjectU
         public float MoveSpeed => AttackDataBase.FiniteAtLeast(moveSpeed, 0f);
         public float AttackMultiplier => AttackDataBase.FiniteAtLeast(attackMultiplier, 0f);
         public float AttackSpeed => AttackDataBase.FiniteAtLeast(attackSpeed, 0.01f);
+        public float LandDuration => AttackDataBase.FiniteAtLeast(landDuration, 0f);
         public float ViewDistance => viewDistance;
         public float ViewAngle => viewAngle;
         public Vector3 EyeOffset => eyeOffset;

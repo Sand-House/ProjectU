@@ -8,32 +8,40 @@ namespace ProjectU
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
         private static readonly int ChaseState = Animator.StringToHash("Base Layer.Chase");
         private static readonly int CombatState = Animator.StringToHash("Base Layer.Combat");
+        private static readonly int LandState = Animator.StringToHash("Base Layer.Land");
+        private static readonly int StunState = Animator.StringToHash("Base Layer.Stun");
         private static readonly int AttackSpeed = Animator.StringToHash("AttackSpeed");
+        private static readonly int MoveSpeedMultiplier = Animator.StringToHash("MoveSpeedMultiplier");
 
         [SerializeField] private GameObject visual;
         [SerializeField] private AnimationClip attackClip;
         [SerializeField] private Animator animator;
+        [SerializeField] private ParticleSystem landEffect;
 
         private EnemyCombat combat;
         private EnemyAI brain;
+        private Combatant owner;
         private bool playing;
 
         private void Awake()
         {
             combat = GetComponent<EnemyCombat>();
-            if (animator != null) brain = GetComponent<EnemyAI>();
+            brain = GetComponent<EnemyAI>();
+            owner = GetComponent<Combatant>();
         }
 
         private void OnEnable()
         {
             if (brain == null) return;
             brain.OnStateChanged += PlayState;
-            SetAttackSubscriptions(true);
+            if (animator != null) SetAttackSubscriptions(true);
             PlayState(brain.State);
         }
 
         private void PlayState(EnemyState state)
         {
+            if (state == EnemyState.Land && landEffect != null) landEffect.Play();
+            if (animator == null) { ResetPose(); return; }
             switch (state)
             {
                 case EnemyState.Idle:
@@ -41,6 +49,12 @@ namespace ProjectU
                     break;
                 case EnemyState.Chase:
                     animator.Play(ChaseState, 0, 0f);
+                    break;
+                case EnemyState.Land:
+                    animator.Play(animator.HasState(0, LandState) ? LandState : IdleState, 0, 0f);
+                    break;
+                case EnemyState.Stun:
+                    animator.Play(animator.HasState(0, StunState) ? StunState : IdleState, 0, 0f);
                     break;
             }
         }
@@ -70,7 +84,7 @@ namespace ProjectU
             foreach (EnemyActionBase action in combat.Actions)
             {
                 if (action == null || !action.IsAttackAction || action.Phase != ActionPhase.Windup) continue;
-                animator.SetFloat(AttackSpeed, action.SpeedMultiplier);
+                animator.SetFloat(AttackSpeed, action.TimingSpeedMultiplier);
                 animator.Play(CombatState, 0, 0f);
                 return;
             }
@@ -82,7 +96,23 @@ namespace ProjectU
             else PlayState(brain.State);
         }
 
-        private void CancelAttack(ActionCancelReason reason) => EndAttack();
+        private void CancelAttack(ActionCancelReason reason)
+        {
+            if (reason != ActionCancelReason.Stunned) EndAttack();
+        }
+
+        private void Update()
+        {
+            if (animator == null) return;
+            if (owner != null)
+                animator.SetFloat(MoveSpeedMultiplier, owner.CrowdControl.MoveSpeedMultiplier);
+            foreach (EnemyActionBase action in combat.Actions)
+                if (action != null && action.IsAttackAction && action.IsActive)
+                {
+                    animator.SetFloat(AttackSpeed, action.TimingSpeedMultiplier);
+                    break;
+                }
+        }
 
         private void LateUpdate()
         {
@@ -106,7 +136,7 @@ namespace ProjectU
             if (brain != null)
             {
                 brain.OnStateChanged -= PlayState;
-                SetAttackSubscriptions(false);
+                if (animator != null) SetAttackSubscriptions(false);
             }
             ResetPose();
         }

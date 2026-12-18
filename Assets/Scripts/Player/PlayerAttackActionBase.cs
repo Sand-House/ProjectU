@@ -23,7 +23,7 @@ namespace ProjectU
         public override bool IsAttackAction => true;
         protected PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
         public float DamageMultiplier => Stat?.GetEffectiveValue(PlayerStatType.AttackMultiplier) ?? 1f;
-        public override float SpeedMultiplier => Stat?.GetEffectiveValue(PlayerStatType.AttackSpeed) ?? base.SpeedMultiplier;
+        public override float SpeedMultiplier => (Stat?.GetEffectiveValue(PlayerStatType.AttackSpeed) ?? 1f) * base.SpeedMultiplier;
 
         public bool TryStart(Transform anchor, Vector3 point) => TryStart(ActionContext.Aim(anchor, point));
         public bool TryStart(Vector3 position, Vector3 point) => TryStart(ActionContext.Aim(position, point));

@@ -16,7 +16,7 @@ namespace ProjectU
         public AttackBase Attack => attack;
         public float AttackMultiplier => unitData != null ? unitData.AttackMultiplier : 1f;
         public override bool IsAttackAction => true;
-        public override float SpeedMultiplier => unitData != null ? unitData.AttackSpeed : base.SpeedMultiplier;
+        public override float SpeedMultiplier => (unitData != null ? unitData.AttackSpeed : 1f) * base.SpeedMultiplier;
         private bool HasConfiguredAttack => attack != null && attack.gameObject == gameObject &&
             attack.IsConfiguredForExecution && attack.Origin != null &&
             (UnitData == null || attack.Data.Damage == EnemyUnitData.BaseAttackDamage);

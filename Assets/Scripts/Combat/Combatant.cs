@@ -8,11 +8,12 @@ namespace ProjectU
     public enum AttackTargetRule { Hostile, Friendly, Any }
 
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(Mortal))]
+    [RequireComponent(typeof(Mortal), typeof(CrowdControl))]
     public sealed class Combatant : MonoBehaviour
     {
         [SerializeField] private Faction faction = Faction.Enemy;
         private Mortal mortal;
+        private CrowdControl crowdControl;
         private readonly List<ActionBase> actions = new List<ActionBase>();
         private readonly List<MonoBehaviour> modifiers = new List<MonoBehaviour>();
 
@@ -26,6 +27,9 @@ namespace ProjectU
             }
         }
         public bool IsAlive => isActiveAndEnabled && Mortal != null && !Mortal.isDead;
+        public CrowdControl CrowdControl => crowdControl != null ? crowdControl : (crowdControl = GetComponent<CrowdControl>());
+        public bool IsStunned => CrowdControl.IsStunned;
+        public float AttackSpeedMultiplier => CrowdControl.AttackSpeedMultiplier;
         internal event Action<bool> OnHitConfirmed;
         internal void ConfirmHit(bool critical) => OnHitConfirmed?.Invoke(critical);
         public bool IsGameplayBlocked { get; private set; }
@@ -35,7 +39,7 @@ namespace ProjectU
             get
             {
                 GetComponents(modifiers);
-                double multiplier = 1d;
+                double multiplier = CrowdControl.MoveSpeedMultiplier;
                 foreach (MonoBehaviour component in modifiers)
                     if (component != null && component.isActiveAndEnabled && component is IMovementSpeedModifier modifier)
                         multiplier = System.Math.Min(float.MaxValue,
@@ -48,6 +52,7 @@ namespace ProjectU
         {
             get
             {
+                if (IsStunned) return true;
                 GetComponents(modifiers);
                 foreach (MonoBehaviour component in modifiers)
                     if (component != null && component.isActiveAndEnabled && component is IInteractionBlocker blocker && blocker.BlocksInteraction)
@@ -81,6 +86,7 @@ namespace ProjectU
         {
             get
             {
+                if (IsStunned) return true;
                 GetComponents(actions);
                 foreach (ActionBase action in actions)
                     if (action.BlocksMovement) return true;

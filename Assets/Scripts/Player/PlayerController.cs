@@ -31,7 +31,20 @@ namespace ProjectU
             stageEvents?.Unbind(manager);
             if (game == manager) game = null;
         }
-        private void OnEnable() => stageEvents?.Enable();
+        private void OnEnable()
+        {
+            stageEvents?.Enable();
+            if (combatant != null)
+                combatant.CrowdControl.OnChanged += HandleCrowdControlChanged;
+        }
+
+        private void HandleCrowdControlChanged()
+        {
+            if (!combatant.IsStunned) return;
+            ClearBuffer();
+            interaction?.CancelInteraction();
+            combat?.ClearRequests();
+        }
         private void HandleStageStateChanged(StageState state) { if (StageEvents.IsCurrent(state)) ClearBuffer(); }
         private void HandleGameplayEnabledChanged(bool enabled) => ClearBuffer();
 
@@ -56,7 +69,7 @@ namespace ProjectU
         private void Update()
         {
             if (!input.isActiveAndEnabled || !input.IsGameplayInputEnabled || Time.timeScale <= 0f ||
-                (combatant != null && (!combatant.IsAlive || combatant.IsGameplayBlocked)))
+                (combatant != null && (!combatant.IsAlive || combatant.IsGameplayBlocked || combatant.IsStunned)))
             {
                 ClearActions();
                 return;
@@ -201,7 +214,13 @@ namespace ProjectU
             if (combat != null) combat.InterruptInput();
         }
         public void ClearBufferedInput() => ClearActions();
-        private void OnDisable() { stageEvents?.Disable(); ClearActions(); }
+        private void OnDisable()
+        {
+            stageEvents?.Disable();
+            if (combatant != null)
+                combatant.CrowdControl.OnChanged -= HandleCrowdControlChanged;
+            ClearActions();
+        }
         private void OnApplicationFocus(bool focused) { if (!focused) ClearActions(); }
 
         private void OnValidate() => maxInputBufferTime = AttackDataBase.FiniteAtLeast(maxInputBufferTime, 0f);

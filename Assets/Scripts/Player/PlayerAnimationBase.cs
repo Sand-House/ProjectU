@@ -22,7 +22,8 @@ namespace ProjectU
         protected Animator AnimatorComponent => animator;
         protected PlayerMotor Motor { get; private set; }
         protected PlayerCombat Combat { get; private set; }
-        public virtual bool CanApplyAimPose => true;
+        protected Combatant Owner { get; private set; }
+        public virtual bool CanApplyAimPose => Owner == null || !Owner.IsStunned;
 
         private PlayerStageSubscription StageEvents => stageEvents ?? (stageEvents = new PlayerStageSubscription(
             this, HandleStageStateChanged, synchronize: SynchronizeStageReset));
@@ -46,6 +47,7 @@ namespace ProjectU
         {
             Motor = GetComponent<PlayerMotor>();
             Combat = GetComponent<PlayerCombat>();
+            Owner = GetComponent<Combatant>();
             if (animator == null || animator.runtimeAnimatorController == null)
             {
                 Debug.LogError(GetType().Name + " requires a configured Animator.", this);

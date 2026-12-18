@@ -12,6 +12,8 @@ namespace ProjectU
         private const float SampleDistance = 2f;
         private NavMeshAgent agent;
         private Combatant owner;
+        private EnemyAI brain;
+        private float baseMoveSpeed;
         private Vector3 destination, facing;
         private bool wantsMove, wantsFace;
         private double nextRepath;
@@ -22,6 +24,7 @@ namespace ProjectU
         private void Awake()
         {
             owner = GetComponent<Combatant>();
+            brain = GetComponent<EnemyAI>();
             NavMeshAgent navigation = Agent;
             navigation.updateRotation = false;
             if (!TryGetComponent(out UnitDataContainer container) || container.UnitData == null)
@@ -30,7 +33,22 @@ namespace ProjectU
                 return;
             }
 
-            navigation.speed = container.UnitData.MoveSpeed;
+            baseMoveSpeed = container.UnitData.MoveSpeed;
+            navigation.speed = baseMoveSpeed;
+        }
+
+        private void OnEnable()
+        {
+            if (owner != null)
+            {
+                owner.CrowdControl.OnChanged += UpdateCrowdControlSpeed;
+                UpdateCrowdControlSpeed();
+            }
+        }
+
+        private void UpdateCrowdControlSpeed()
+        {
+            Agent.speed = baseMoveSpeed * owner.CrowdControl.MoveSpeedMultiplier;
         }
 
         public void Chase(Vector3 point)
@@ -43,13 +61,14 @@ namespace ProjectU
         public void Stop()
         {
             wantsMove = wantsFace = false;
-            if (Agent.enabled && Agent.isOnNavMesh) { Agent.isStopped = true; Agent.ResetPath(); }
+            if (Agent.enabled && Agent.isOnNavMesh) { Agent.ResetPath(); Agent.isStopped = true; }
         }
 
         private void Update()
         {
             if (!Agent.enabled || !Agent.isOnNavMesh) return;
-            bool locked = owner == null || !owner.IsAlive || owner.IsMovementLocked || Time.timeScale <= 0f;
+            bool locked = owner == null || !owner.IsAlive || owner.IsMovementLocked ||
+                (brain != null && !brain.CanAct) || Time.timeScale <= 0f;
             Agent.isStopped = locked || !wantsMove;
             if (locked) return;
             if (wantsFace)
@@ -67,6 +86,11 @@ namespace ProjectU
             else { Agent.ResetPath(); Agent.isStopped = true; }
         }
 
-        private void OnDisable() => Stop();
+        private void OnDisable()
+        {
+            if (owner != null)
+                owner.CrowdControl.OnChanged -= UpdateCrowdControlSpeed;
+            Stop();
+        }
     }
 }
