@@ -16,7 +16,7 @@ MonoBehaviour:
   moveSpeed: 3.5
   attackMultiplier: 15
   attackSpeed: 1
-  landDuration: 1.3
+  landDuration: 1.5
   viewDistance: 26
   viewAngle: 120
   eyeOffset: {x: 0, y: 1.5, z: 0}

@@ -1,6 +1,6 @@
 # ProjectU 개발 기록
 
-기준일 **2026-12-18**. 저장된 `SampleScene`의 상태, 이전 개발 작업의 검증 결과, 남은 구현을 기록한다. 검증 수는 각 작업 당시의 결과이며 반복 실행한 검사를 포함한다. 작업별 수를 합산하지 않는다.
+기준일 **2026-12-19**. 저장된 `SampleScene`의 상태, 이전 개발 작업의 검증 결과, 남은 구현을 기록한다. 검증 수는 각 작업 당시의 결과이며 반복 실행한 검사를 포함한다. 작업별 수를 합산하지 않는다.
 
 ## 현재 구현
 
@@ -9,7 +9,7 @@
 - `SampleScene`의 `Soldier Visual`은 `Modeling/newsoldier_tripo`에서 가져온 `Soldier Tripo.fbx`의 Humanoid Avatar와 `Soldier.controller`를 사용한다.
 - Common 6장, Rare 10장, Epic 3장이 카탈로그에 등록되어 있다. 보상은 별도 [강화 카드 기획서](강화%20카드%20기획.md)의 효과와 설명을 따른다.
 - `SampleScene`의 `Soldier Rifle`은 Tripo 라이플을 사용한다. 장전 중 왼손으로 탄창을 빼고 다시 끼운다. 적은 공통 `EnemyBase`를 상속한 근접형 `Striker`와 투사체형 `TempProjectileEnemy` 두 종류다.
-- `Striker`는 Humanoid Animator로 `Land`에서 1.3초짜리 `hero_landing`을 재생한 뒤, `Idle`의 `striker_idle`, `Chase`의 `striker_run`, `Combat`의 `striker_slash`로 행동한다.
+- `Striker`는 Humanoid Animator로 `Land`에서 1.5초짜리 `hero_landing`을 재생한 뒤, `Idle`의 `striker_idle`, `Chase`의 `striker_run`, `Combat`의 `striker_slash`로 행동한다.
 - 적은 생성 직후 `Land` 상태에서 행동이 제한된다. 임시 적의 착지 시간은 0.6초다. `CrowdControl`은 플레이어와 적의 지속형·외부 해제형 Slow와 Stun을 관리한다. Stun 전용 클립과 착지 VFX, CC를 부여할 공격·장판 스킬의 연결은 다음 작업으로 남아 있다.
 - `Striker`의 오른쪽 아래팔 플라즈마 발사기에는 Tripo 플라즈마 세이버 날과 HDR Emission을 적용한 전용 URP Lit 머티리얼을 연결했다. `SampleScene`의 Bloom으로 주황색 광륜이 나타난다.
 
@@ -78,6 +78,7 @@
 | 12-18 적 Land·Stun과 공통 CC | `EnemyLandState` 및 `EnemyStunState`를 추가하고 적 데이터의 `LandDuration`을 0.6초로 설정했다. `PlayerBuff`와 독립된 `CrowdControl`을 `SampleScene`의 Soldier와 `EnemyBase`에 연결했다. `ApplySlow()`는 지정 시간 후 만료하거나 반환된 `Effect`를 `Remove()`로 해제할 수 있고, 겹치는 Slow는 이동·공격 배율 각각의 최솟값을 적용한다. Stun은 하나라도 유지될 때 행동을 제한하고 기존 액션을 취소한다. 이미 실행된 공격의 탄약·쿨타임과 대시 스태미나 소비는 유효하다. Slow 변경 시 진행 중인 공격의 남은 선딜·후딜·쿨타임과 재생 배율을 조정하고 적 Agent의 이동 속도는 CC 변경 이벤트로 갱신한다. 애니메이션과 착지 이펙트는 연결 가능한 상태로 준비했다. 이번 Unity 6000.3.25f1의 `SampleScene`에서 적 전투 163개, 플레이어 버프 87개, 스폰 93개, 저장된 스테이지 진행 34개, 플레이어 액션 제한 66개, 실제 씬 재로드 2회를 포함한 재시작 62개 및 사격 20회를 포함한 플레이어 애니메이션 검증을 통과했다. 착지와 스턴 중 이동·공격 제한, 착지 중 스턴 전환, 효과 중첩·해제·일시정지, 공격 진행률 유지, 대시 및 선딜 취소, 스테이지 클리어와 사망 시 정리를 확인했다. 액션·능력치·적 AI·클래스 관계 PDF의 변경 페이지를 렌더링하고 한글 텍스트 검색 및 README 링크를 확인했다. 실행 기록은 `Logs/CrowdControlLand_20261218/`에 있다. |
 | 12-18 CC 처리 정리 | 공격 속도의 CC 배율 계산을 기존 `ActionBase.SpeedMultiplier`에 통합했다. Stun 적용 시 공통 액션의 CC 변경 구독자가 액션을 한 번 취소하고, 스턴 중 `ProcessAction()`은 실행을 차단한다. `EnemyStunState`는 이동 정지를 담당하고 모터의 속도 변경 구독자는 Agent 속도만 갱신한다. 스턴 취소 시 적 애니메이션이 상태 전이와 중복 재생하는 경로, Dead·Stun의 빈 `Tick()` 재정의, 필수 CC 참조의 중복 검사와 저장된 Animator의 속도 파라미터 탐색을 정리했다. 이번 Unity 6000.3.25f1의 `SampleScene`에서 적 전투 164개, 플레이어 버프 87개, 액션 지연 110개, 액션 제한 66개, 스폰 93개, 저장된 스테이지 진행 34개, 실제 씬 재로드 2회를 포함한 재시작 62개 및 사격 20회를 포함한 플레이어 애니메이션 검증을 통과했다. 겹친 Stun의 취소 이벤트가 한 번만 발생하고, 이전 공격 타이밍·CC 해제·자원 소비·상태 전이가 정상적으로 작동하는 것을 확인했다. 실행 기록은 `Logs/CrowdControlCleanup_20261218/`에 있다. |
 | 12-18 Striker 히어로 랜딩 | `Assets/Characters/Animations/hero_landing.anim`을 60fps, 1.3초 길이의 Humanoid 전신 클립으로 제작했다. 낙하 후 왼발을 디디고 왼손으로 지면을 짚으며 오른쪽 무릎을 낮춘 뒤 기존 대기 자세로 복귀한다. 오른팔 세이버는 몸 바깥으로 뻗는다. `HumanPoseHandler`로 루트 위치·회전 및 95개 근육 채널을 굽고 `Striker.controller`의 `Land`에 연결했다. Striker의 `LandDuration`을 클립 길이와 일치시켰다. 메시 미리보기에서 착지 시 왼손 표면은 바닥에서 약 0.6cm, 오른쪽 무릎 표면은 약 4cm 위이며 세이버 날은 지면에서 떨어져 있는 것을 확인했다. 이번 Unity 6000.3.25f1의 `SampleScene` 적 전투 175개, 스폰 93개와 저장된 스테이지 진행 34개 검증을 통과했다. 실제 스폰 시 고정된 NavMesh 루트, 착지 동작 재생, 일시정지, Idle 복귀와 X Bot·Soldier Tripo의 동일 클립 리타게팅을 확인했다. 적 AI와 스폰 PDF의 변경 페이지 한글 렌더링·텍스트 검색을 확인했다. 제작 스크립트, 재생 GIF, 자세 측정과 실행 기록은 `Logs/StrikerHeroLanding_20261218/`에 있다. |
+| 12-19 Striker 히어로 랜딩 자세 개선 | 참고 이미지에 맞춰 오른발을 앞에 디디고 왼쪽 무릎과 왼손을 지면에 내리며 오른쪽 세이버 팔을 뒤쪽 대각선 위로 들어 올리는 자세로 수정했다. 착지 후 상체와 시선을 들어 올리고 왼발을 앞으로 옮긴 뒤 오른발을 뒤로 보내 기존 대기 자세와 연결한다. 기존 Humanoid 클립을 60fps, 1.5초로 다시 굽고 `Striker.asset`의 `LandDuration`을 일치시켰다. 메시 미리보기의 0.38초 자세에서 오른발·왼손·왼쪽 무릎 표면이 각각 바닥에서 약 0.1cm, 0.6cm, 0.3cm 위이며 세이버가 지면에 닿지 않는 것을 확인했다. 이번 Unity 6000.3.25f1의 `SampleScene` 적 전투 175개, 스폰 93개, 저장된 스테이지 진행 34개 검증을 통과했다. Striker의 실제 착지 자세와 고정된 NavMesh 루트, 일시정지와 Idle 복귀, X Bot·Soldier Tripo의 동일 자세 리타게팅을 확인했다. 적 AI와 스폰 PDF의 착지 시간 설명, 한글 렌더링과 텍스트 검색을 확인했다. 제작 스크립트, 재생 GIF, 자세 측정과 실행 기록은 `Logs/StrikerHeroLandingPolish_20261219/`에 있다. |
 
 ## 과거 검증 기록
 

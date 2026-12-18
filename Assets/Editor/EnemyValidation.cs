@@ -482,8 +482,13 @@ namespace ProjectU.Editor
                 animator.GetCurrentAnimatorClipInfo(0).Any(info => info.clip == landing), "Striker actually plays hero_landing on spawn");
             Vector3 spawnPosition = striker.transform.position;
             Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
             Transform hand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-            Transform knee = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            Transform knee = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            Transform leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            Transform rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            Transform rightArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
             float launchHeight = hips.position.y - spawnPosition.y;
             Time.timeScale = 0f;
             yield return null;
@@ -502,10 +507,15 @@ namespace ProjectU.Editor
                 float progress = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
                 if (progress >= .27f && progress <= .43f)
                     crouched |= hips.position.y - spawnPosition.y < .80f && hand.position.y - spawnPosition.y < .35f &&
-                        knee.position.y - spawnPosition.y < .35f && blade.bounds.min.y - spawnPosition.y > .15f;
+                        knee.position.y - spawnPosition.y < .35f && blade.bounds.min.y - spawnPosition.y > .15f &&
+                        head.position.y - hips.position.y > .30f &&
+                        Vector3.Dot(rightFoot.position - leftFoot.position, striker.transform.forward) > .65f &&
+                        rightHand.position.y - rightArm.position.y > .15f &&
+                        Vector3.Dot(rightHand.position - rightArm.position, striker.transform.forward) < -.15f;
                 yield return null;
             }
-            Check(launchHeight > 1.6f && crouched && stopped, "Striker descends into a low hand-and-knee landing while the NavMesh root and saber remain clear");
+            Check(launchHeight > 1.6f && crouched && stopped,
+                "Striker lands with its right foot forward, left hand and knee low, raised saber arm and stationary NavMesh root");
             double elapsed = Time.timeAsDouble - startedAt;
             Check(brain.State == EnemyState.Idle && elapsed >= duration - .001d && elapsed <= duration + 2d * Time.deltaTime + .001d,
                 "Striker landing finishes at the authored animation duration");
@@ -534,11 +544,16 @@ namespace ProjectU.Editor
                 humanoid.Update(0f);
                 float landingHip = modelHips.position.y - humanoid.transform.position.y;
                 float landingHand = modelHand.position.y - humanoid.transform.position.y;
+                Vector3 footSeparation = humanoid.GetBoneTransform(HumanBodyBones.RightFoot).position -
+                    humanoid.GetBoneTransform(HumanBodyBones.LeftFoot).position;
+                float raisedHand = humanoid.GetBoneTransform(HumanBodyBones.RightHand).position.y -
+                    humanoid.GetBoneTransform(HumanBodyBones.RightUpperArm).position.y;
                 humanoid.Play("Base Layer.Land", 0, 1f);
                 humanoid.Update(0f);
                 float standingHip = modelHips.position.y - humanoid.transform.position.y;
                 Check(humanoid.GetCurrentAnimatorClipInfo(0).Any(info => info.clip == landing) && fallingHip > 1.2f * standingHip &&
-                    landingHip < .75f * standingHip && landingHand < .5f * standingHip,
+                    landingHip < .75f * standingHip && landingHand < .5f * standingHip &&
+                    Vector3.Dot(footSeparation, humanoid.transform.forward) > .25f * standingHip && raisedHand > .08f * standingHip,
                     model.name + " retargets the same landing clip into a falling, braced and standing pose");
                 model.SetActive(false);
             }
