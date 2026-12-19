@@ -416,10 +416,10 @@ namespace ProjectU.Editor
             var speed = common.Cards.Single(card => card.Id == "rare_attack_speed");
             RewardCardValidation.Check(speed.Title == "합성 아드레날린", "attack speed card uses the Synthetic Adrenaline display title");
             var penetration = soilder.Cards.Single(card => card.Id == "rare_primary_fire_penetration");
-            const int cardCount = 19;
-            RewardCardValidation.Check(common.Cards.Count == 10 && soilder.Cards.Count == 9 &&
+            const int cardCount = 21;
+            RewardCardValidation.Check(common.Cards.Count == 10 && soilder.Cards.Count == 11 &&
                 common.Cards.Concat(soilder.Cards).All(card => card.name == card.Id),
-                "saved scene catalogs contain nineteen cards, with matching asset names and IDs");
+                "saved scene catalogs contain twenty-one cards, with matching asset names and IDs");
 
             var stats = player.GetComponent<PlayerStat>();
             foreach (var (stat, maximum) in new (PlayerStatType, double)[]
@@ -448,7 +448,7 @@ namespace ProjectU.Editor
                 .GetMethod("DrawRewards", BindingFlags.Instance | BindingFlags.NonPublic)
                 .CreateDelegate(typeof(Func<RewardRarityChances, int, AugmentationBase[]>), augmentation);
             var chances = new RewardRarityChances();
-            RewardCardValidation.Check(draw(chances, cardCount).Length == cardCount, "all nineteen saved cards are initially eligible for Soilder");
+            RewardCardValidation.Check(draw(chances, cardCount).Length == cardCount, "all twenty-one saved cards are initially eligible for Soilder");
             foreach (var (card, purchases) in new[] { (reload, 5), (dash, 4), (health, 8), (speed, 5) })
             {
                 RewardCardValidation.Check(card.MaxAcquisitions == 0 && card.CanApply(player.gameObject), "saved stat card has no acquisition limit: " + card.Id);
@@ -506,6 +506,15 @@ namespace ProjectU.Editor
 
             IEnumerator newCards = VerifyNewCards(game, player, combat, common, soilder, tryApply, () => draw(chances, cardCount));
             while (newCards.MoveNext()) yield return newCards.Current;
+            var debugInvincibility = typeof(PlayerMortal).GetProperty("DebugInvincibility", BindingFlags.Instance | BindingFlags.NonPublic);
+            bool previousInvincibility = (bool)debugInvincibility.GetValue(player);
+            debugInvincibility.SetValue(player, true);
+            try
+            {
+                IEnumerator empChecks = VerifyEmpGrenade(game, combat, soilder, tryApply, () => draw(chances, cardCount));
+                while (empChecks.MoveNext()) yield return empChecks.Current;
+            }
+            finally { debugInvincibility.SetValue(player, previousInvincibility); }
             VerifyAdditionalStatCards(player, combat, common, soilder, tryApply, () => draw(chances, cardCount));
             game.StopGame();
             RewardCardValidation.Check(game.TryStartStage() && stats.MaxMagazine == 30 && stats.MaxStamina == 100f &&
@@ -632,7 +641,7 @@ namespace ProjectU.Editor
 
             var attackData = (ProjectileAttackData)attack.Data;
             float baseDamage = attackData.Damage, baseRadiusMultiplier = attackData.ExplosionRadiusMultiplier;
-            foreach (var (selected, excluded, radius, flatDamage) in new[] { (wide, focused, 6f, -25f), (focused, wide, 3f, 30f) })
+            foreach (var (selected, excluded, radius, multiplier) in new[] { (wide, focused, 6f, 0.75f), (focused, wide, 3f, 1.3f) })
             {
                 offered = draw();
                 RewardCardValidation.Check(offered.Contains(selected) && offered.Contains(excluded) && tryApply(selected),
@@ -643,7 +652,7 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(offered.Contains(fuse) && tryApply(fuse) && !tryApply(fuse) && !draw().Contains(fuse),
                     "short fuse can be picked once with this variant: " + selected.Id);
                 yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
-                int damage = (int)Math.Round(baseDamage * stats.AttackMultiplier + flatDamage, MidpointRounding.AwayFromZero);
+                float damage = baseDamage * stats.AttackMultiplier * multiplier;
                 IEnumerator blast = VerifyGrenadeBlast(combat, attack, radius, damage);
                 while (blast.MoveNext()) yield return blast.Current;
                 RewardCardValidation.Check(attackData.Damage == baseDamage && attackData.ExplosionRadiusMultiplier == baseRadiusMultiplier,
@@ -667,39 +676,148 @@ namespace ProjectU.Editor
             grenade.Despawn();
         }
 
-        private static IEnumerator VerifyGrenadeBlast(PlayerCombat combat, ProjectileAttack attack, float radius, int damage)
+        private static IEnumerator VerifyEmpGrenade(GameManager game, PlayerCombat combat,
+            AugmentationCatalog soilder, Func<AugmentationBase, bool> tryApply, Func<AugmentationBase[]> draw)
+        {
+            var emp = soilder.Cards.Single(card => card.Id == "epic_grenade_emp");
+            var wide = soilder.Cards.Single(card => card.Id == "epic_grenade_explosion_radius");
+            var focused = soilder.Cards.Single(card => card.Id == "epic_grenade_focused_blast");
+            var fuse = soilder.Cards.Single(card => card.Id == "epic_grenade_short_fuse");
+            var damageCard = soilder.Cards.Single(card => card.Id == "rare_grenade_damage");
+            var skill = (SoilderSkill1Action)combat.GetAction(PlayerActionSlot.Skill1);
+            var attack = (ProjectileAttack)skill.Attack;
+            var tacticalData = attack.Data;
+            var augmentation = combat.GetComponent<PlayerAugmentation>();
+            var stats = combat.GetComponent<PlayerStat>();
+            RewardCardValidation.Check(emp is SoilderEmpGrenadeAugmentation && emp.Rarity == RewardRarity.Epic &&
+                emp.Character == AugmentationCharacter.Soilder && emp.MaxAcquisitions == 1 &&
+                emp.ExclusiveGroup == "skill1_grenade_change", "EMP uses the saved card metadata");
+            RewardCardValidation.Check(damageCard is ActionDamageAugmentation && damageCard.Rarity == RewardRarity.Rare &&
+                damageCard.Character == AugmentationCharacter.Soilder && damageCard.MaxAcquisitions == 3 &&
+                string.IsNullOrEmpty(damageCard.ExclusiveGroup), "grenade damage card uses the saved Rare metadata and three-purchase limit");
+            skill.enabled = false;
+            RewardCardValidation.Check(!draw().Contains(emp) && !tryApply(emp), "EMP requires an enabled grenade action");
+            RewardCardValidation.Check(!draw().Contains(damageCard) && !tryApply(damageCard), "grenade damage requires an enabled attack action");
+            skill.enabled = true;
+            RewardCardValidation.Check(draw().Contains(emp) && tryApply(emp) && !tryApply(emp) && !draw().Contains(emp),
+                "EMP is offered and can be acquired once per run");
+            RewardCardValidation.Check(attack.Data.Damage == 30f && attack.Data.StunDuration == 1.5f &&
+                tacticalData.Damage == 60f && tacticalData.StunDuration == 0f,
+                "EMP switches attack data to lower damage and stun without editing the tactical asset");
+            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+            IEnumerator blast = VerifyGrenadeBlast(combat, attack, 4f, 30, 2.5f, 1.5f);
+            while (blast.MoveNext()) yield return blast.Current;
+
+            RewardCardValidation.Check(tryApply(wide) && tryApply(fuse), "explosion and fuse cards can follow EMP");
+            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+            blast = VerifyGrenadeBlast(combat, attack, 6f, 22.5f, 1.5f, 1.5f);
+            while (blast.MoveNext()) yield return blast.Current;
+            for (int count = 1; count <= 3; count++)
+                RewardCardValidation.Check(draw().Contains(damageCard) && tryApply(damageCard) &&
+                    augmentation.GetAcquisitionCount(damageCard.Id) == count, "the grenade damage card is available after EMP: " + count);
+            RewardCardValidation.Check(!draw().Contains(damageCard) && !tryApply(damageCard),
+                "the grenade damage card cannot be acquired a fourth time");
+            stats.AttackMultiplier = 1.5f;
+            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+            blast = VerifyGrenadeBlast(combat, attack, 6f, 78.75f, 1.5f, 1.5f);
+            while (blast.MoveNext()) yield return blast.Current;
+
+            game.StopGame();
+            RewardCardValidation.Check(game.TryStartStage() && attack.Data == tacticalData && draw().Contains(emp) &&
+                draw().Contains(damageCard) && augmentation.GetAcquisitionCount(damageCard.Id) == 0,
+                "a new run restores tactical data and card eligibility");
+            RewardCardValidation.Check(tryApply(focused) && tryApply(fuse) && tryApply(damageCard),
+                "the damage card is compatible with tactical grenade core upgrades");
+            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+            blast = VerifyGrenadeBlast(combat, attack, 3f, 93, 1.5f);
+            while (blast.MoveNext()) yield return blast.Current;
+            RewardCardValidation.Check(tryApply(emp), "previous explosion, fuse and damage cards remain compatible with EMP");
+            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+            blast = VerifyGrenadeBlast(combat, attack, 3f, 54, 1.5f, 1.5f);
+            while (blast.MoveNext()) yield return blast.Current;
+
+            game.StopGame();
+            RewardCardValidation.Check(game.TryStartStage() && tryApply(focused) && tryApply(emp),
+                "focused EMP can be acquired without a fixed damage card");
+            stats.AttackMultiplier = 1.5f;
+            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+            blast = VerifyGrenadeBlast(combat, attack, 3f, 58.5f, 2.5f, 1.5f);
+            while (blast.MoveNext()) yield return blast.Current;
+
+            game.StopGame();
+            RewardCardValidation.Check(game.TryStartStage() && attack.Data == tacticalData,
+                "the next run restores the original attack again");
+            yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
+            blast = VerifyGrenadeBlast(combat, attack, 4f, 60, 2.5f);
+            while (blast.MoveNext()) yield return blast.Current;
+        }
+
+        private static IEnumerator VerifyGrenadeBlast(PlayerCombat combat, ProjectileAttack attack, float radius, float damage,
+            float fuse = 1.5f, float stunDuration = 0f)
         {
             RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.Skill1), "the upgraded Skill1 launches a grenade");
             yield return null;
             var grenade = (ProjectileGrenade)attack.LastProjectile;
             RewardCardValidation.Check(grenade != null && grenade.IsActive && Mathf.Approximately(grenade.ExplosionRadius, radius) &&
-                grenade.AttackInfo.Damage.Damage == damage && Mathf.Approximately(grenade.EffectiveLifeTime, 1.5f) &&
+                Mathf.Approximately(grenade.AttackInfo.Damage.Damage, damage) && Mathf.Approximately(grenade.EffectiveLifeTime, fuse) &&
+                Mathf.Approximately(grenade.AttackInfo.Damage.StunDuration, stunDuration) &&
                 grenade.MaxLifeTime == 2.5f && grenade.AttackInfo.Damage.UltimateChargeOnHit == attack.Data.UltimateChargeOnHit,
-                $"the shot has radius {radius} m, damage {damage}, a 1.5 second fuse and the saved hit charge");
+                $"the shot has radius {radius} m, damage {damage}, fuse {fuse}, stun {stunDuration} and the saved hit charge");
 
             var body = grenade.GetComponent<Rigidbody>();
             body.linearVelocity = Vector3.zero;
             body.isKinematic = true;
             Vector3 center = new Vector3(1000f, 1000f, 1000f);
             body.position = center;
-            var targets = new Combatant[2];
+            var targets = new Combatant[4];
             const int targetHealth = 200;
             try
             {
                 for (int index = 0; index < targets.Length; index++)
                 {
                     var target = new GameObject("Grenade Radius Validation Target");
-                    target.transform.position = center + Vector3.right * (radius - 1f + 2f * index);
+                    target.transform.position = index < 2
+                        ? center + Vector3.right * (radius - 1f + 2f * index)
+                        : center + Vector3.forward * (index == 2 ? 1f : -1f);
                     target.AddComponent<BoxCollider>();
                     targets[index] = target.AddComponent<Combatant>();
                     targets[index].Mortal.TryRestoreHealth(targetHealth);
                 }
+                targets[0].gameObject.AddComponent<SphereCollider>();
+                targets[2].Faction = Faction.Player;
                 Physics.SyncTransforms();
                 yield return new WaitForSeconds(1f);
-                RewardCardValidation.Check(targets[0].Mortal.HP == targetHealth, "the grenade has not exploded after one second");
-                yield return new WaitForSeconds(0.65f);
-                RewardCardValidation.Check(targets[0].Mortal.HP == targetHealth - damage && targets[1].Mortal.HP == targetHealth,
-                    $"the {radius} meter blast deals exactly {damage} damage only within its radius");
+                RewardCardValidation.Check(targets.All(target => target.Mortal.HP == targetHealth && !target.IsStunned),
+                    "the grenade has not exploded after one second");
+                double deadline = Time.timeAsDouble + fuse;
+                while (targets[0].Mortal.HP == targetHealth && Time.timeAsDouble < deadline) yield return null;
+                int appliedDamage = (int)Math.Round(damage, MidpointRounding.AwayFromZero);
+                RewardCardValidation.Check(targets[0].Mortal.HP == targetHealth - appliedDamage &&
+                    targets[3].Mortal.HP == targetHealth - appliedDamage &&
+                    targets[1].Mortal.HP == targetHealth && targets[2].Mortal.HP == targetHealth,
+                    $"the {radius} meter blast deals exactly {appliedDamage} damage once to each hostile unit in range");
+                RewardCardValidation.Check(targets[0].IsStunned == (stunDuration > 0f) &&
+                    targets[3].IsStunned == (stunDuration > 0f) && !targets[1].IsStunned && !targets[2].IsStunned,
+                    "only surviving hostile targets in range receive the configured stun");
+                if (stunDuration > 0f)
+                {
+                    double stunnedAt = Time.timeAsDouble;
+                    yield return new WaitForSeconds(stunDuration * 0.5f);
+                    float previousScale = Time.timeScale;
+                    Time.timeScale = 0f;
+                    try
+                    {
+                        yield return new WaitForSecondsRealtime(0.2f);
+                        RewardCardValidation.Check(targets[0].IsStunned && targets[3].IsStunned,
+                            "EMP stun persists while game time is paused");
+                    }
+                    finally { Time.timeScale = previousScale; }
+                    double end = stunnedAt + stunDuration + 0.25f;
+                    while (targets[0].IsStunned && Time.timeAsDouble < end) yield return null;
+                    RewardCardValidation.Check(!targets[0].IsStunned && !targets[3].IsStunned &&
+                        Math.Abs(Time.timeAsDouble - stunnedAt - stunDuration) <= 2 * Time.deltaTime + 0.01f,
+                        "EMP stun expires at the configured game-time duration");
+                }
             }
             finally
             {

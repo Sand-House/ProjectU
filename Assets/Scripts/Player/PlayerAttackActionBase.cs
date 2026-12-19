@@ -22,7 +22,7 @@ namespace ProjectU
             pendingOrigin != null ? pendingOrigin.position : Origin != null ? Origin.position : transform.position;
         public override bool IsAttackAction => true;
         protected PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
-        public float DamageMultiplier => Stat?.GetEffectiveValue(PlayerStatType.AttackMultiplier) ?? 1f;
+        public virtual float DamageMultiplier => Stat?.GetEffectiveValue(PlayerStatType.AttackMultiplier) ?? 1f;
         public override float SpeedMultiplier => (Stat?.GetEffectiveValue(PlayerStatType.AttackSpeed) ?? 1f) * base.SpeedMultiplier;
 
         public bool TryStart(Transform anchor, Vector3 point) => TryStart(ActionContext.Aim(anchor, point));

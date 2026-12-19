@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderGrenadeExplosionAugmentation
   id: epic_grenade_focused_blast
   title: "\uC9D1\uC911 \uD3ED\uBC1C \uCF54\uC5B4"
-  description: "\uC804\uC220 \uC218\uB958\uD0C4 \uD3ED\uBC1C \uBC18\uACBD - 25%, \uD53C\uD574 + 30"
+  description: "\uc218\ub958\ud0c4 \ud3ed\ubc1c \ubc18\uacbd - 25%, \ud53c\ud574 + 30%"
   rarity: 2
   character: 1
   maxAcquisitions: 1
@@ -22,4 +22,4 @@ MonoBehaviour:
   statRequirements: []
   actionSlot: 2
   radiusMultiplier: 0.75
-  flatDamage: 30
+  damageMultiplier: 1.3

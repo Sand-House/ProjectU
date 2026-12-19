@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderGrenadeFuseAugmentation
   id: epic_grenade_short_fuse
   title: "\uC2E0\uC18D \uAE30\uD3ED \uCF54\uC5B4"
-  description: "\uC804\uC220 \uC218\uB958\uD0C4 \uD3ED\uBC1C \uB300\uAE30 \uC2DC\uAC04 - 40%"
+  description: "\uc218\ub958\ud0c4 \ud3ed\ubc1c \ub300\uae30 \uc2dc\uac04 - 40%"
   rarity: 2
   character: 1
   maxAcquisitions: 1

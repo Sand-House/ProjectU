@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c1f26de59c46e7900f214259ab2d5d, type: 3}
+  m_Name: epic_grenade_emp
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderEmpGrenadeAugmentation
+  id: epic_grenade_emp
+  title: "EMP \uC218\uB958\uD0C4"
+  description: "\uC804\uC220 \uC218\uB958\uD0C4\uC774 EMP \uC218\uB958\uD0C4\uC73C\uB85C \uBCC0\uACBD (\uAE30\uBCF8 \uD53C\uD574 30, \uC801 1.5\uCD08 \uAE30\uC808)"
+  rarity: 2
+  character: 1
+  maxAcquisitions: 1
+  exclusiveGroup: skill1_grenade_change
+  statRequirements: []
+  actionSlot: 2
+  empAttack: {fileID: 11400000, guid: 8ecefac4f11244f5b59775eee9f841d5, type: 2}
