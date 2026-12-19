@@ -1,4 +1,8 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ProjectU
 {
@@ -10,17 +14,22 @@ namespace ProjectU
         private static readonly int CombatState = Animator.StringToHash("Base Layer.Combat");
         private static readonly int LandState = Animator.StringToHash("Base Layer.Land");
         private static readonly int StunState = Animator.StringToHash("Base Layer.Stun");
+        private static readonly int DeadState = Animator.StringToHash("Base Layer.Dead");
         private static readonly int AttackSpeed = Animator.StringToHash("AttackSpeed");
         private static readonly int MoveSpeedMultiplier = Animator.StringToHash("MoveSpeedMultiplier");
 
         [SerializeField] private GameObject visual;
         [SerializeField] private AnimationClip attackClip;
         [SerializeField] private Animator animator;
+        [SerializeField, Min(0.01f)] private float deathFadeDuration = 0.75f;
 
         private EnemyCombat combat;
         private EnemyAI brain;
         private Combatant owner;
         private bool playing;
+        private bool playingDeath;
+        private Action deathCompleted;
+        private readonly List<(Material Material, Color InitialColor)> fadeMaterials = new List<(Material, Color)>();
 
         private void Awake()
         {
@@ -31,7 +40,7 @@ namespace ProjectU
 
         private void OnEnable()
         {
-            if (brain == null) return;
+            if (brain == null || brain.PreventDeadActivation()) return;
             brain.OnStateChanged += PlayState;
             if (animator != null) SetAttackSubscriptions(true);
             PlayState(brain.State);
@@ -101,7 +110,7 @@ namespace ProjectU
 
         private void Update()
         {
-            if (animator == null) return;
+            if (animator == null || playingDeath) return;
             if (owner != null)
                 animator.SetFloat(MoveSpeedMultiplier, owner.CrowdControl.MoveSpeedMultiplier);
             foreach (EnemyActionBase action in combat.Actions)
@@ -114,7 +123,7 @@ namespace ProjectU
 
         private void LateUpdate()
         {
-            if (animator != null || visual == null || attackClip == null) return;
+            if (playingDeath || animator != null || visual == null || attackClip == null) return;
             for (int index = 0; index < combat.Actions.Count; index++)
             {
                 EnemyActionBase action = combat.Actions[index];
@@ -129,6 +138,80 @@ namespace ProjectU
             ResetPose();
         }
 
+        internal void PlayDeath(Action onCompleted)
+        {
+            if (playingDeath) return;
+            playingDeath = true;
+            deathCompleted = onCompleted;
+            ResetPose();
+            StartCoroutine(DeathSequence());
+        }
+
+        private IEnumerator DeathSequence()
+        {
+            if (animator != null && animator.isActiveAndEnabled && animator.HasState(0, DeadState))
+            {
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                animator.Play(DeadState, 0, 0f);
+                yield return null;
+                // A death requested in LateUpdate may still be waiting for the next Animator evaluation.
+                while (animator != null && animator.isActiveAndEnabled && animator.GetCurrentAnimatorStateInfo(0).fullPathHash != DeadState)
+                    yield return null;
+                while (animator != null && animator.isActiveAndEnabled && animator.GetCurrentAnimatorStateInfo(0).fullPathHash == DeadState &&
+                    animator.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f)
+                    yield return null;
+            }
+
+            PrepareFadeMaterials();
+            float elapsed = 0f;
+            while (elapsed < deathFadeDuration)
+            {
+                yield return null;
+                if (Time.timeScale <= 0f) continue;
+                elapsed += Time.deltaTime;
+                float opacity = 1f - Mathf.Clamp01(elapsed / deathFadeDuration);
+                foreach (var fadeMaterial in fadeMaterials)
+                {
+                    Color color = fadeMaterial.InitialColor;
+                    color.a *= opacity;
+                    fadeMaterial.Material.SetColor("_BaseColor", color);
+                }
+            }
+            CompleteDeathPresentation();
+        }
+
+        private void PrepareFadeMaterials()
+        {
+            foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
+            {
+                if (!renderer.enabled || !(renderer is MeshRenderer || renderer is SkinnedMeshRenderer)) continue;
+                Material[] materials = renderer.sharedMaterials;
+                for (int index = 0; index < materials.Length; index++)
+                {
+                    Material source = materials[index];
+                    if (source == null || !source.HasProperty("_BaseColor") || !source.HasProperty("_Surface")) continue;
+                    Material material = new Material(source);
+                    material.SetFloat("_Surface", 1f);
+                    material.SetFloat("_Blend", 0f);
+                    material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                    material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                    material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+                    material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+                    material.SetFloat("_ZWrite", 0f);
+                    material.SetFloat("_BlendModePreserveSpecular", 0f);
+                    material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                    material.DisableKeyword("_ALPHAMODULATE_ON");
+                    material.SetOverrideTag("RenderType", "Transparent");
+                    material.renderQueue = (int)RenderQueue.Transparent;
+                    material.SetShaderPassEnabled("ShadowCaster", false);
+                    fadeMaterials.Add((material, material.GetColor("_BaseColor")));
+                    materials[index] = material;
+                }
+                renderer.sharedMaterials = materials;
+            }
+        }
+
         private void OnDisable()
         {
             if (brain != null)
@@ -137,6 +220,24 @@ namespace ProjectU
                 if (animator != null) SetAttackSubscriptions(false);
             }
             ResetPose();
+            if (deathCompleted == null) return;
+            StopAllCoroutines();
+            if (gameObject.activeInHierarchy)
+                CompleteDeathPresentation();
+            else
+                deathCompleted = null;
+        }
+
+        private void CompleteDeathPresentation()
+        {
+            Action onCompleted = deathCompleted;
+            deathCompleted = null;
+            onCompleted?.Invoke();
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var fadeMaterial in fadeMaterials) Destroy(fadeMaterial.Material);
         }
 
         private void ResetPose()

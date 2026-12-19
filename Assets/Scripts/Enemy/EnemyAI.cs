@@ -23,8 +23,6 @@ namespace ProjectU
             State != EnemyState.Land && State != EnemyState.Stun && State != EnemyState.Dead;
         public bool HasTarget => Target != null && Target.Faction == Faction.Player && owner.CanTarget(Target);
         public event Action<EnemyState> OnStateChanged;
-        // Destruction is distinct from temporary disablement, including destruction of this component.
-        public event Action<EnemyAI> OnRemoved;
 
         private void Awake()
         {
@@ -36,7 +34,7 @@ namespace ProjectU
             EnemyUnitData unitData = TryGetComponent(out UnitDataContainer container) ? container.UnitData : null;
             states = new EnemyStateBase[] { new EnemyIdleState(this), new EnemyChaseState(this), new EnemyCombatState(this),
                 new EnemyDeadState(this), new EnemyLandState(this, unitData), new EnemyStunState(this) };
-            // Death must also dispose an enemy whose AI component was temporarily disabled.
+            // Death must also stop an enemy whose AI component was temporarily disabled.
             owner.Mortal.OnDead += HandleDeath;
             if (unitData == null)
             {
@@ -52,17 +50,25 @@ namespace ProjectU
         }
         private void OnEnable()
         {
+            if (PreventDeadActivation()) return;
             if (!IsInitialized || !Combat.IsInitialized)
             {
                 enabled = false;
                 return;
             }
             owner.Mortal.OnDamaged += HandleDamaged;
-            if (owner.Mortal.isDead) { HandleDeath(null); return; }
             owner.CrowdControl.OnChanged += HandleCrowdControlChanged;
             Target = null;
             ChangeState(owner.IsStunned ? EnemyState.Stun : current == null ? EnemyState.Land : EnemyState.Idle);
         }
+
+        internal bool PreventDeadActivation()
+        {
+            if (!owner.Mortal.isDead) return false;
+            gameObject.SetActive(false);
+            return true;
+        }
+
         private void Update()
         {
             if (State == EnemyState.Dead || Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
@@ -116,8 +122,13 @@ namespace ProjectU
         }
         private void HandleDeath(GameObject attacker)
         {
+            Target = null;
             try { ChangeState(EnemyState.Dead); }
-            finally { Destroy(gameObject); }
+            catch
+            {
+                gameObject.SetActive(false);
+                throw;
+            }
         }
         private void OnDisable()
         {
@@ -127,13 +138,13 @@ namespace ProjectU
                 owner.CrowdControl.OnChanged -= HandleCrowdControlChanged;
             }
             ExitCurrentState();
+            if (State == EnemyState.Dead) return;
             if (Combat != null) Combat.CancelAll(ActionCancelReason.Disabled);
             if (Motor != null) Motor.Stop();
         }
         private void OnDestroy()
         {
             if (owner != null) owner.Mortal.OnDead -= HandleDeath;
-            OnRemoved?.Invoke(this);
         }
     }
 }

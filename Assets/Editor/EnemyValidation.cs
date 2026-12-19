@@ -357,8 +357,8 @@ namespace ProjectU.Editor
             Check(brain.State == EnemyState.Dead && transitions.SequenceEqual(new[] { EnemyState.Dead }) && deaths == 1,
                 "lethal hit enters Dead directly and raises one death");
             Check(!unit.GetComponent<CapsuleCollider>().enabled && !brain.Combat.IsBusy, "Dead clears collision and action");
-            yield return null;
-            Check(unit == null, "OnDead destroys enemy at end of frame");
+            for (int frame = 0; frame < 90 && unit.activeSelf; frame++) yield return null;
+            Check(unit != null && !unit.activeSelf && brain.State == EnemyState.Dead, "OnDead fades and deactivates the enemy without destroying it");
 
             // Prove wall checks apply equally to player adapters and to both melee shapes.
             GameObject caster = new GameObject("Common Melee Caster"); fixtures.Add(caster);
@@ -454,7 +454,27 @@ namespace ProjectU.Editor
                 Check(shotAction.TryStart(shooter.transform, victimUnit.transform.position + Vector3.up), "follow-up shot " + shot + " accepted");
                 yield return null; yield return null;
             }
-            Check(victimUnit == null, "player attacks destroy TempEnemy even when its AI is disabled");
+            for (int frame = 0; frame < 90 && victimUnit.activeSelf; frame++) yield return null;
+            Check(victimUnit != null && !victimUnit.activeSelf && victimBrain.State == EnemyState.Dead,
+                "player attacks deactivate TempEnemy even when its AI is disabled");
+
+            victimUnit.SetActive(true);
+            Check(!victimUnit.activeSelf, "a dead enemy cannot reactivate through its animation component while AI is disabled");
+
+            GameObject interruptedUnit = Instantiate(prefab, new Vector3(106f, 0f, 96f), Quaternion.identity);
+            fixtures.Add(interruptedUnit);
+            interruptedUnit.GetComponent<Mortal>().Dead();
+            Check(interruptedUnit.activeSelf && interruptedUnit.GetComponent<EnemyAI>().State == EnemyState.Dead,
+                "a capsule enemy stays active during its fade");
+            interruptedUnit.GetComponent<EnemyAnimation>().enabled = false;
+            Check(!interruptedUnit.activeSelf, "disabling the death presentation completes the Dead state instead of leaving an active corpse");
+
+            GameObject noPresentationUnit = Instantiate(prefab, new Vector3(106f, 0f, 96f), Quaternion.identity);
+            fixtures.Add(noPresentationUnit);
+            noPresentationUnit.GetComponent<EnemyAnimation>().enabled = false;
+            noPresentationUnit.GetComponent<Mortal>().Dead();
+            Check(!noPresentationUnit.activeSelf && noPresentationUnit.GetComponent<EnemyAI>().State == EnemyState.Dead,
+                "the Dead state deactivates immediately if no death presentation can run");
 
             IEnumerator statTests = ValidateStats(prefab);
             while (statTests.MoveNext()) yield return statTests.Current;
@@ -666,6 +686,14 @@ namespace ProjectU.Editor
                     Quaternion.Angle(firstHeadRotation, modelHead.rotation) > 25f &&
                     feet.Select((foot, index) => Vector3.Distance(foot.position, planted[index])).Max() < .12f * standingHip,
                     model.name + " retargets the same stun clip with limp arms, swaying head and planted feet");
+                humanoid.Play("Base Layer.Dead", 0, 0f);
+                humanoid.Update(0f);
+                Vector3 initialHead = modelHead.position;
+                humanoid.Play("Base Layer.Dead", 0, 1f);
+                humanoid.Update(0f);
+                Check(humanoid.GetCurrentAnimatorClipInfo(0).Any(info => info.clip.humanMotion && info.clip.name == "Sword And Shield Death") &&
+                    initialHead.y - modelHead.position.y > .3f,
+                    model.name + " retargets the common humanoid death animation");
                 model.SetActive(false);
             }
         }
@@ -696,9 +724,10 @@ namespace ProjectU.Editor
             AnimationClip slash = clips.Single(clip => clip.name == "striker_slash");
             AnimationClip landing = clips.Single(clip => clip.name == "hero_landing");
             AnimationClip stun = clips.Single(clip => clip.name == "stun");
-            Check(clips.Length == 5 && clips.Any(clip => clip.name == "striker_idle") &&
-                clips.Any(clip => clip.name == "striker_run") && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash && clip != landing)),
-                "Striker uses looping Idle, Chase and Stun plus its non-looping Slash and hero landing Humanoid clips");
+            AnimationClip death = clips.Single(clip => clip.name == "Sword And Shield Death");
+            Check(clips.Length == 6 && clips.Any(clip => clip.name == "striker_idle") &&
+                clips.Any(clip => clip.name == "striker_run") && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash && clip != landing && clip != death)),
+                "Striker uses looping Idle, Chase and Stun and non-looping Slash, Land and Dead Humanoid clips");
 
             Vector3 start = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 5f;
             Check(striker.Motor.Agent.Warp(start), "spawned Striker can reach a test position on the saved NavMesh");
@@ -785,7 +814,47 @@ namespace ProjectU.Editor
             Check(shot.TryStart(shooter.transform, head.position), "rifle head shot requested from player height");
             yield return null; yield return null;
             Check(health.HP == 40, "Striker head takes double rifle damage before the body collider");
-            striker.gameObject.SetActive(false);
+            Material bodyMaterial = skin.sharedMaterial;
+            double diedAt = -1d;
+            health.OnDead += _ => diedAt = Time.timeAsDouble;
+            Check(shot.TryStart(shooter.transform, head.position), "lethal rifle head shot requested through the actual attack action");
+            for (int frame = 0; frame < 5 && !health.isDead; frame++) yield return null;
+            Check(health.isDead && diedAt >= 0d && striker.State == EnemyState.Dead && striker.gameObject.activeSelf && !striker.CanAct &&
+                !striker.Motor.Agent.enabled && striker.GetComponentsInChildren<Collider>(true).All(collider => !collider.enabled),
+                "lethal rifle damage immediately disables combat and navigation");
+            for (int frame = 0; frame < 5 && !animator.GetCurrentAnimatorStateInfo(0).IsName("Dead"); frame++) yield return null;
+            Check(animator.GetCurrentAnimatorClipInfo(0).Any(info => info.clip == death) && skin.sharedMaterial == bodyMaterial &&
+                blade.sharedMaterial == saberMaterial,
+                "a lethal LateUpdate rifle hit enters the common death motion before starting any fade");
+            Time.timeScale = 0f;
+            yield return null;
+            float paused = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            Check(Mathf.Abs(animator.GetCurrentAnimatorStateInfo(0).normalizedTime - paused) < .001f && skin.sharedMaterial == bodyMaterial,
+                "pause freezes the death motion before the fade");
+            Time.timeScale = 1f;
+            for (int frame = 0; frame < 180 && skin.sharedMaterial == bodyMaterial; frame++) yield return null;
+            Check(striker.gameObject.activeSelf && animator.GetCurrentAnimatorStateInfo(0).normalizedTime >= 1f &&
+                skin.sharedMaterial != bodyMaterial && blade.sharedMaterial != saberMaterial,
+                "death motion finishes before body and saber begin fading with instance materials");
+            double deathDuration = Time.timeAsDouble - diedAt;
+            Check(deathDuration >= death.length - Time.deltaTime && deathDuration <= death.length + 4d * Time.deltaTime,
+                "death motion plays for its full authored duration in game time before fading");
+            Debug.Log($"STRIKER DEATH: fade begins after {deathDuration:F4}s; clip duration={death.length:F4}s, normalized time={animator.GetCurrentAnimatorStateInfo(0).normalizedTime:F4}");
+            for (int frame = 0; frame < 20; frame++) yield return null;
+            float opacity = skin.sharedMaterial.GetColor("_BaseColor").a;
+            Check(opacity > 0f && opacity < 1f && Mathf.Abs(blade.sharedMaterial.GetColor("_BaseColor").a - opacity) < .001f &&
+                bodyMaterial.GetColor("_BaseColor").a == 1f && saberMaterial.GetColor("_BaseColor").a == 1f &&
+                skin.sharedMaterial.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"),
+                "body and glowing blade fade gradually without changing shared materials");
+            Time.timeScale = 0f;
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            Check(Mathf.Abs(skin.sharedMaterial.GetColor("_BaseColor").a - opacity) < .001f, "pause freezes death fade");
+            Time.timeScale = 1f;
+            for (int frame = 0; frame < 90 && striker.gameObject.activeSelf; frame++) yield return null;
+            Check(striker != null && !striker.gameObject.activeSelf && !animator.isActiveAndEnabled &&
+                !attack.isActiveAndEnabled && !striker.Motor.isActiveAndEnabled && health.TakeDamage(100, shooter) == 0,
+                "finished death retains a fully inactive enemy with no further combat callbacks");
         }
 
         private IEnumerator ValidateStrikerStun(EnemyAI striker, Animator animator, AnimationClip stun)
@@ -1066,8 +1135,8 @@ namespace ProjectU.Editor
             health.TakeDamage(999, null);
             Check(health.HP == 0 && health.isDead && deaths == 1 && brain.State == EnemyState.Dead && !crowdControl.IsStunned,
                 "data initialized health retains death state and event behavior");
-            yield return null;
-            Check(first == null && second.GetComponent<Mortal>().HP == 240, "one shared-data enemy dies without changing another");
+            for (int frame = 0; frame < 90 && first.activeSelf; frame++) yield return null;
+            Check(first != null && !first.activeSelf && second.GetComponent<Mortal>().HP == 240, "one shared-data enemy dies without changing another");
             Check(saved.MaxHealth == 100 && saved.MoveSpeed == 3.5f && saved.AttackMultiplier == 15f && saved.AttackSpeed == 1f,
                 "stat tests never mutate the stats in the saved unit asset");
         }

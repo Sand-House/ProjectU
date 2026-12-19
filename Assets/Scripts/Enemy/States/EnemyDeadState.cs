@@ -15,8 +15,19 @@ namespace ProjectU
         {
             Enemy.Combat.CancelAll(ActionCancelReason.Death);
             Enemy.Motor.Stop();
+            Enemy.Motor.Agent.enabled = false;
             foreach (Collider collider in colliders)
                 if (collider != null) collider.enabled = false;
+
+            if (Enemy.TryGetComponent(out EnemyAnimation animation) && animation.isActiveAndEnabled)
+                animation.PlayDeath(Deactivate);
+            else
+                Deactivate();
+        }
+
+        private void Deactivate()
+        {
+            Enemy.gameObject.SetActive(false);
         }
     }
 }

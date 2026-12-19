@@ -228,6 +228,9 @@ namespace ProjectU.Editor
             Check(runner.CurrentWaveIndex == 0 && runner.RemainingEnemyCount == 1, "death callbacks do not spawn reentrantly");
             for (int frame = 0; frame < 3; frame++) yield return null;
             Check(runner.CurrentWaveIndex == 1 && runner.RemainingEnemyCount == 3, "threshold equality starts next wave including carryover");
+            for (int frame = 0; frame < 240 && first[0].gameObject.activeSelf; frame++) yield return null;
+            Check(first[0] != null && !first[0].gameObject.activeSelf && runner.IsRunning && runner.RemainingEnemyCount == 3,
+                "dead enemies remain inactive and owned until the stage ends");
             foreach (EnemyAI enemy in Enemies()) enemy.GetComponent<Mortal>().Dead();
             for (int frame = 0; frame < 3; frame++) yield return null;
             Check(runner.CurrentWaveIndex == 2 && runner.RemainingEnemyCount == 1, "zero threshold advances with no survivors");
@@ -240,6 +243,9 @@ namespace ProjectU.Editor
             Destroy(final.gameObject);
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(runner.IsComplete && cleared == 1 && runner.RemainingEnemyCount == 0, "external destruction clears final wave once");
+            for (int frame = 0; frame < 240 && first[0] != null; frame++) yield return null;
+            Check(first.Take(3).All(enemy => enemy == null) && FindObjectsByType<EnemyAI>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0,
+                "stage clearance destroys the whole corpse batch after outstanding death fades");
             for (int frame = 0; frame < 3; frame++) yield return null;
             Check(cleared == 1 && countNotifications >= 4, "clear is idempotent and count changes are published");
 
@@ -264,6 +270,8 @@ namespace ProjectU.Editor
             Check(!runner.IsRunning && !runner.IsComplete && runner.RemainingEnemyCount == 0 && cleared == 1, "abort cleans ownership without clearing a stage");
             for (int frame = 0; frame < 3; frame++) yield return null;
             Check(Enemies().Length == 0, "abort destroys only its owned surviving objects");
+            Check(FindObjectsByType<EnemyAI>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0,
+                "abort also destroys the stage's dead and inactive enemies");
             runner.OnStageCleared -= clearListener;
             runner.OnRemainingEnemyCountChanged -= countListener;
 

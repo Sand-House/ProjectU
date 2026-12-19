@@ -15,6 +15,8 @@ namespace ProjectU
             public Action<GameObject> OnDead;
         }
         private readonly Dictionary<EnemyAI, Subscription> trackedEnemies = new Dictionary<EnemyAI, Subscription>();
+        private readonly List<EnemyAI> stageEnemies = new List<EnemyAI>();
+        private readonly List<EnemyAI[]> completedStages = new List<EnemyAI[]>();
         private readonly List<EnemyAI> removedEnemies = new List<EnemyAI>();
         private int pendingWaveIndex = -1;
         private int lastSpawnFrame = -1;
@@ -66,8 +68,8 @@ namespace ProjectU
                     Mortal health = enemy.GetComponent<Mortal>();
                     Action<GameObject> onDead = attacker => RemoveEnemy(enemy);
                     trackedEnemies.Add(enemy, new Subscription { Health = health, OnDead = onDead });
+                    stageEnemies.Add(enemy);
                     health.OnDead += onDead;
-                    enemy.OnRemoved += RemoveEnemy;
                 }
                 CurrentWaveIndex = pendingWaveIndex;
                 pendingWaveIndex = -1;
@@ -90,20 +92,20 @@ namespace ProjectU
         private void RemoveEnemy(EnemyAI enemy)
         {
             if (!trackedEnemies.Remove(enemy, out Subscription subscription)) return;
-            Unsubscribe(enemy, subscription);
+            Unsubscribe(subscription);
             countChanged = true;
         }
 
-        private void Unsubscribe(EnemyAI enemy, Subscription subscription)
+        private void Unsubscribe(Subscription subscription)
         {
             if (subscription.Health != null) subscription.Health.OnDead -= subscription.OnDead;
-            if (enemy != null) enemy.OnRemoved -= RemoveEnemy;
         }
 
         private void LateUpdate()
         {
+            RemoveCompletedStages();
             if (!IsRunning) return;
-            // Also repair missed death notifications (e.g. an earlier listener threw).
+            // Also handle externally destroyed enemies and missed death notifications.
             removedEnemies.Clear();
             foreach (var entry in trackedEnemies)
                 if (entry.Key == null || entry.Value.Health == null || entry.Value.Health.isDead)
@@ -132,7 +134,22 @@ namespace ProjectU
         {
             IsRunning = false;
             IsComplete = true;
+            completedStages.Add(stageEnemies.ToArray());
+            stageEnemies.Clear();
+            RemoveCompletedStages();
             OnStageCleared?.Invoke();
+        }
+
+        private void RemoveCompletedStages()
+        {
+            for (int index = completedStages.Count - 1; index >= 0; index--)
+            {
+                EnemyAI[] enemies = completedStages[index];
+                // Clearance follows death events. Allow the last death presentations to finish before disposal.
+                if (Array.Exists(enemies, enemy => enemy != null && enemy.gameObject.activeInHierarchy)) continue;
+                completedStages.RemoveAt(index);
+                DestroyEnemies(enemies);
+            }
         }
 
 #if UNITY_EDITOR
@@ -160,22 +177,31 @@ namespace ProjectU
 
         private void RemoveStageEnemies()
         {
-            var enemies = new List<KeyValuePair<EnemyAI, Subscription>>(trackedEnemies);
+            var subscriptions = new List<Subscription>(trackedEnemies.Values);
             trackedEnemies.Clear();
             countChanged = false;
             pendingWaveIndex = -1;
             LastError = null;
-            foreach (var entry in enemies) Unsubscribe(entry.Key, entry.Value);
-            foreach (var entry in enemies)
+            foreach (Subscription subscription in subscriptions) Unsubscribe(subscription);
+            EnemyAI[] currentEnemies = stageEnemies.ToArray();
+            stageEnemies.Clear();
+            EnemyAI[][] finishedStages = completedStages.ToArray();
+            completedStages.Clear();
+            DestroyEnemies(currentEnemies);
+            foreach (EnemyAI[] completedStage in finishedStages) DestroyEnemies(completedStage);
+            if (subscriptions.Count > 0) OnRemainingEnemyCountChanged?.Invoke(0);
+        }
+
+        private void DestroyEnemies(IEnumerable<EnemyAI> enemies)
+        {
+            foreach (EnemyAI enemy in enemies)
             {
-                EnemyAI enemy = entry.Key;
                 if (enemy != null)
                 {
                     enemy.gameObject.SetActive(false);
                     Destroy(enemy.gameObject);
                 }
             }
-            if (enemies.Count > 0) OnRemainingEnemyCountChanged?.Invoke(0);
         }
 
         private void OnDisable() => AbortStage();
