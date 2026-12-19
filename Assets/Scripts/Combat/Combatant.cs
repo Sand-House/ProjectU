@@ -8,7 +8,7 @@ namespace ProjectU
     public enum AttackTargetRule { Hostile, Friendly, Any }
 
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(Mortal), typeof(CrowdControl))]
+    [RequireComponent(typeof(Mortal), typeof(CrowdControl), typeof(EffectActivator))]
     public sealed class Combatant : MonoBehaviour
     {
         [SerializeField] private Faction faction = Faction.Enemy;

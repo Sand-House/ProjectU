@@ -11,10 +11,12 @@ namespace ProjectU
         private Combatant owner;
         private EnemyStateBase[] states;
         private EnemyStateBase current;
+        private bool stateEntered;
         public bool IsInitialized { get; private set; }
         public EnemySensor Sensor { get; private set; }
         public EnemyMotor Motor { get; private set; }
         public EnemyCombat Combat { get; private set; }
+        public EffectActivator Effects { get; private set; }
         public Combatant Target { get; private set; }
         public EnemyState State => current != null ? current.Kind : EnemyState.Idle;
         public bool CanAct => isActiveAndEnabled && owner != null && owner.IsAlive && !owner.IsStunned &&
@@ -27,7 +29,10 @@ namespace ProjectU
         private void Awake()
         {
             owner = GetComponent<Combatant>();
-            Sensor = GetComponent<EnemySensor>(); Motor = GetComponent<EnemyMotor>(); Combat = GetComponent<EnemyCombat>();
+            Sensor = GetComponent<EnemySensor>();
+            Motor = GetComponent<EnemyMotor>();
+            Combat = GetComponent<EnemyCombat>();
+            Effects = GetComponent<EffectActivator>();
             EnemyUnitData unitData = TryGetComponent(out UnitDataContainer container) ? container.UnitData : null;
             states = new EnemyStateBase[] { new EnemyIdleState(this), new EnemyChaseState(this), new EnemyCombatState(this),
                 new EnemyDeadState(this), new EnemyLandState(this, unitData), new EnemyStunState(this) };
@@ -90,11 +95,19 @@ namespace ProjectU
         }
         internal void ChangeState(EnemyState next)
         {
-            if (current != null && (current.Kind == next || current.Kind == EnemyState.Dead)) return;
-            current?.Exit();
+            if (current != null && (current.Kind == EnemyState.Dead || (stateEntered && current.Kind == next))) return;
+            ExitCurrentState();
             current = states[(int)next];
+            stateEntered = true;
             current.Enter();
             OnStateChanged?.Invoke(next);
+        }
+
+        private void ExitCurrentState()
+        {
+            if (!stateEntered) return;
+            stateEntered = false;
+            current.Exit();
         }
         private void HandleDamaged(int amount, GameObject attacker)
         {
@@ -113,6 +126,7 @@ namespace ProjectU
                 owner.Mortal.OnDamaged -= HandleDamaged;
                 owner.CrowdControl.OnChanged -= HandleCrowdControlChanged;
             }
+            ExitCurrentState();
             if (Combat != null) Combat.CancelAll(ActionCancelReason.Disabled);
             if (Motor != null) Motor.Stop();
         }

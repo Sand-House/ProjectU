@@ -16,7 +16,6 @@ namespace ProjectU
         [SerializeField] private GameObject visual;
         [SerializeField] private AnimationClip attackClip;
         [SerializeField] private Animator animator;
-        [SerializeField] private ParticleSystem landEffect;
 
         private EnemyCombat combat;
         private EnemyAI brain;
@@ -40,7 +39,6 @@ namespace ProjectU
 
         private void PlayState(EnemyState state)
         {
-            if (state == EnemyState.Land && landEffect != null) landEffect.Play();
             if (animator == null) { ResetPose(); return; }
             switch (state)
             {

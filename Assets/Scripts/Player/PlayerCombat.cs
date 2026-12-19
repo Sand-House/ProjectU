@@ -13,6 +13,7 @@ namespace ProjectU
         [SerializeField, Min(1f)] private float aimDistance = 100f;
         private PlayerStat stat;
         private Combatant owner;
+        private EffectActivator effects;
         private int currentAmmo;
         private PlayerActionSlot requestedAction = PlayerActionSlot.None;
         private int requestFrame = -1;
@@ -73,6 +74,7 @@ namespace ProjectU
         {
             stat = GetComponent<PlayerStat>();
             owner = GetComponent<Combatant>();
+            effects = GetComponent<EffectActivator>();
             currentAmmo = MaxAmmo;
         }
 
@@ -81,7 +83,19 @@ namespace ProjectU
             if (!ValidateBindings()) { enabled = false; return; }
             foreach (PlayerActionBinding binding in actionBindings)
                 SubscribeToAction(binding);
+            if (owner != null)
+            {
+                owner.CrowdControl.OnChanged += HandleCrowdControlChanged;
+                HandleCrowdControlChanged();
+            }
             stageEvents?.Enable();
+        }
+
+        private void HandleCrowdControlChanged()
+        {
+            if (effects == null) return;
+            if (owner.IsAlive && owner.IsStunned) effects.PlayEffect(EffectType.StunStars);
+            else effects.Stop(EffectType.StunStars);
         }
 
         private void SubscribeToAction(PlayerActionBinding binding)
@@ -280,6 +294,8 @@ namespace ProjectU
         private void OnDisable()
         {
             stageEvents?.Disable();
+            if (owner != null) owner.CrowdControl.OnChanged -= HandleCrowdControlChanged;
+            if (effects != null) effects.Stop(EffectType.StunStars);
             ClearRequests();
             foreach (PlayerActionBinding binding in actionBindings)
                 if (binding?.Action != null) binding.Action.Cancel(ActionCancelReason.Disabled);

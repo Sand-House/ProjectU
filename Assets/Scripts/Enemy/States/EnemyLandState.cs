@@ -14,6 +14,7 @@ namespace ProjectU
         {
             Enemy.Motor.Stop();
             endsAt = Time.timeAsDouble + unitData.LandDuration;
+            Enemy.Effects?.PlayEffectAtOnce(EffectType.LandingPlasma);
         }
 
         public override void Tick()

@@ -86,6 +86,7 @@ namespace ProjectU
             healthInitialized = true;
             hp = 0;
             isDead = true;
+            if (TryGetComponent(out EffectActivator effects)) effects.StopAll();
             OnDead?.Invoke(attacker);
         }
 

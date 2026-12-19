@@ -1,0 +1,346 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace ProjectU.Editor
+{
+    [InitializeOnLoad]
+    public static class EffectActivatorValidation
+    {
+        private const string Running = "ProjectU.EffectActivatorValidation";
+
+        static EffectActivatorValidation()
+        {
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(Running, false))
+                    new GameObject("Effect Activator Validation").AddComponent<EffectActivatorValidationDriver>();
+            };
+        }
+
+        [MenuItem("ProjectU/Validation/Validate Effect Activator")]
+        public static void Run()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+            GameFlowValidationUtility.DisableAutomaticGameFlow();
+            SessionState.SetBool(Running, true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        internal static void Finish(int code)
+        {
+            SessionState.SetBool(Running, false);
+            Time.timeScale = 1f;
+            Time.captureDeltaTime = 0f;
+            if (Application.isBatchMode) EditorApplication.Exit(code);
+            else EditorApplication.ExitPlaymode();
+        }
+    }
+
+    public sealed class EffectActivatorValidationDriver : MonoBehaviour
+    {
+        private const string Output = "Logs/EffectActivatorValidation";
+        private int checks;
+        private Camera preview;
+        private RenderTexture target;
+        private Texture2D pixels;
+
+        private IEnumerator Start()
+        {
+            Time.captureDeltaTime = 1f / 60f;
+            IEnumerator test = Validate();
+            while (true)
+            {
+                bool more;
+                object current;
+                try
+                {
+                    more = test.MoveNext();
+                    current = test.Current;
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                    EffectActivatorValidation.Finish(1);
+                    yield break;
+                }
+                if (!more) break;
+                yield return current;
+            }
+            Debug.Log($"EFFECT ACTIVATOR VALIDATION PASSED: {checks} checks");
+            EffectActivatorValidation.Finish(0);
+        }
+
+        private IEnumerator Validate()
+        {
+            EffectCatalog catalog = Resources.Load<EffectCatalog>("EffectCatalog");
+            Check(catalog != null && catalog.TryGetPrefab(EffectType.LandingPlasma, out EffectBase landingPrefab) &&
+                landingPrefab is LandingPlasmaEffect && Mathf.Approximately(landingPrefab.CycleDuration, 0.85f) &&
+                AssetDatabase.Contains(landingPrefab), "LandingPlasma enum maps to a prefab with a 0.85 second cycle");
+            Check(catalog.TryGetPrefab(EffectType.StunStars, out EffectBase stunPrefab) &&
+                stunPrefab is StunStarsEffect && Mathf.Approximately(stunPrefab.CycleDuration, 2f) &&
+                AssetDatabase.Contains(stunPrefab), "StunStars enum maps to a prefab with a two second cycle");
+
+            var effectOnly = new GameObject("Explicit Effect Probe");
+            EffectActivator output = effectOnly.AddComponent<EffectActivator>();
+            Check(effectOnly.GetComponent<CrowdControl>() == null && effectOnly.GetComponent<Mortal>() == null,
+                "effect output requires no gameplay components");
+            output.PlayEffect(EffectType.StunStars);
+            MeshRenderer explicitStars = FindEffect(effectOnly, "Stun Stars");
+            Check(explicitStars != null && IsVisible(explicitStars), "explicit request starts stun stars without CC");
+            output.enabled = false;
+            Check(!IsVisible(explicitStars), "disabling output hides requested stars");
+            output.enabled = true;
+            Check(IsVisible(explicitStars), "re-enabling output restores the active visual request");
+            output.PlayEffectAtOnce(EffectType.LandingPlasma);
+            MeshRenderer explicitLanding = FindEffect(effectOnly, "Landing Plasma");
+            Check(IsVisible(explicitLanding) && IsVisible(explicitStars), "different enum effects play concurrently");
+            yield return new WaitForSeconds(0.95f);
+            Check(!IsVisible(explicitLanding) && IsVisible(explicitStars), "one-shot expiry leaves the looping effect active");
+
+            output.PlayEffect(EffectType.LandingPlasma, 1.2f);
+            yield return new WaitForSeconds(0.95f);
+            Check(IsVisible(explicitLanding) && ReadProperty(explicitLanding, "_Progress") < 0.3f,
+                "timed playback repeats an asset cycle until its requested deadline");
+            yield return new WaitForSeconds(0.35f);
+            Check(!IsVisible(explicitLanding) && IsVisible(explicitStars), "timed playback expires independently");
+
+            output.PlayEffect(EffectType.LandingPlasma, 0f);
+            yield return new WaitForSeconds(0.95f);
+            Check(IsVisible(explicitLanding) && IsVisible(explicitStars), "zero seconds repeats both effects beyond their asset cycles");
+            output.Stop(EffectType.LandingPlasma);
+            Check(!IsVisible(explicitLanding) && IsVisible(explicitStars), "Stop disables only the requested enum");
+
+            output.PlayEffect(EffectType.StunStars, 0.3f);
+            yield return new WaitForSeconds(0.18f);
+            float beforeRefresh = ReadProperty(explicitStars, "_Elapsed");
+            output.PlayEffect(EffectType.StunStars, 0.3f);
+            Check(Mathf.Abs(ReadProperty(explicitStars, "_Elapsed") - beforeRefresh) < 0.04f,
+                "refreshing an active effect preserves its animation phase");
+            yield return new WaitForSeconds(0.18f);
+            Check(IsVisible(explicitStars), "refresh renews a finite deadline");
+            yield return new WaitForSeconds(0.2f);
+            Check(!IsVisible(explicitStars), "renewed deadline eventually stops the effect");
+
+            output.PlayEffectAtOnce(EffectType.StunStars);
+            output.PlayEffectAtOnce(EffectType.LandingPlasma);
+            yield return new WaitForSeconds(0.25f);
+            output.PlayEffectAtOnce(EffectType.LandingPlasma);
+            Check(IsVisible(explicitLanding) && ReadProperty(explicitLanding, "_Progress") < 0.01f &&
+                FindEffect(effectOnly, "Landing Plasma") == explicitLanding, "one-shot replay restarts and reuses the same instance");
+            yield return new WaitForSeconds(0.7f);
+            Check(IsVisible(explicitLanding) && IsVisible(explicitStars), "restarted one-shot gets its full duration");
+            yield return new WaitForSeconds(1.2f);
+            Check(!IsVisible(explicitLanding) && !IsVisible(explicitStars), "one-shot stars stop after their own configured cycle");
+
+            output.PlayEffect(EffectType.StunStars, -1f);
+            output.PlayEffect(EffectType.StunStars, float.NaN);
+            Check(!IsVisible(explicitStars), "invalid durations do not start playback");
+            output.PlayEffect(EffectType.StunStars);
+            output.PlayEffect(EffectType.LandingPlasma);
+            output.StopAll();
+            Check(!IsVisible(explicitLanding) && !IsVisible(explicitStars), "StopAll clears simultaneous requests");
+            Destroy(effectOnly);
+
+            PlayerMotor motor = FindFirstObjectByType<PlayerMotor>();
+            motor.GetComponent<PlayerInputReader>().enabled = false;
+            motor.GetComponent<PlayerController>().enabled = false;
+            Combatant player = motor.GetComponent<Combatant>();
+            player.SetGameplayBlocked(false);
+            Check(player.GetComponent<EffectActivator>() != null, "saved Soldier has shared EffectActivator");
+            yield return new WaitForSeconds(0.2f);
+            Check(motor.IsGrounded && FindEffect(player.gameObject, "Landing Plasma") == null,
+                "initial grounded player does not play a landing effect");
+            motor.RequestJump();
+            yield return null;
+            Check(!motor.IsGrounded && FindEffect(player.gameObject, "Landing Plasma") == null,
+                "jump takeoff does not play landing");
+            for (int frame = 0; frame < 150 && !motor.IsGrounded; frame++) yield return null;
+            MeshRenderer playerLanding = FindEffect(player.gameObject, "Landing Plasma");
+            Check(motor.IsGrounded && playerLanding != null && IsVisible(playerLanding), "player touchdown plays shared landing plasma");
+            yield return new WaitForSeconds(0.15f);
+            Vector3 impact = playerLanding.transform.position;
+            player.transform.position += Vector3.right;
+            yield return null;
+            yield return null;
+            Check(Vector3.Distance(impact, playerLanding.transform.position) < 0.01f, "plasma stays at the point of landing");
+            yield return new WaitForSeconds(0.85f);
+            Check(!IsVisible(playerLanding), "landing plasma expires");
+
+            GameObject[] enemies = new GameObject[3];
+            string[] prefabs = { "Striker", "TempEnemy", "TempProjectileEnemy" };
+            for (int i = 0; i < enemies.Length; i++)
+            {
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/{prefabs[i]}.prefab");
+                GameObject enemy = Instantiate(prefab, new Vector3(8f + i * 4f, 0f, 8f), Quaternion.identity);
+                enemies[i] = enemy;
+                enemy.GetComponent<EnemySensor>().enabled = false;
+                MeshRenderer plasma = FindEffect(enemy, "Landing Plasma");
+                EnemyAI enemyAI = enemy.GetComponent<EnemyAI>();
+                Check(enemyAI.Effects != null && enemyAI.Effects == enemy.GetComponent<EffectActivator>() && enemyAI.State == EnemyState.Land &&
+                    plasma != null && IsVisible(plasma), prefab.name + " plays shared plasma on Land");
+            }
+            GameObject striker = enemies[0];
+            MeshRenderer landing = FindEffect(striker, "Landing Plasma");
+            Check(landing.GetComponent<Collider>() == null && landing.sharedMaterial == playerLanding.sharedMaterial,
+                "landing uses shared material and no collision");
+            yield return new WaitForSeconds(0.16f);
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                Capture(striker, landing, "landing", true);
+            Time.timeScale = 0f;
+            yield return null;
+            float progress = ReadProperty(landing, "_Progress");
+            yield return null;
+            Check(Mathf.Approximately(progress, ReadProperty(landing, "_Progress")), "pause freezes landing plasma");
+            Time.timeScale = 1f;
+
+            CrowdControl.Effect first = player.CrowdControl.ApplyStun(0.3f);
+            player.CrowdControl.ApplyStun(1.2f);
+            MeshRenderer playerStars = FindEffect(player.gameObject, "Stun Stars");
+            Check(playerStars != null && IsVisible(playerStars) &&
+                player.CrowdControl.Remove(first) && IsVisible(playerStars), "overlapping player stun keeps one star effect");
+            foreach (GameObject enemy in enemies)
+            {
+                CrowdControl cc = enemy.GetComponent<CrowdControl>();
+                cc.ApplyStun(1.2f);
+                MeshRenderer stars = FindEffect(enemy, "Stun Stars");
+                Check(stars != null && IsVisible(stars) && stars.sharedMaterial == playerStars.sharedMaterial &&
+                    stars.GetComponent<Collider>() == null, enemy.name + " uses common non-colliding stun stars");
+            }
+            yield return null;
+            yield return new WaitForSeconds(0.25f);
+            MeshRenderer strikerStars = FindEffect(striker, "Stun Stars");
+            Transform head = striker.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Head);
+            Check(Vector3.Distance(Vector3.ProjectOnPlane(strikerStars.transform.position - head.position, Vector3.up), Vector3.zero) < 0.01f &&
+                strikerStars.transform.position.y > head.position.y, "stars follow the animated humanoid head");
+            Check(FindEffect(enemies[1], "Stun Stars").transform.position.y > enemies[1].transform.position.y + 1.6f,
+                "non-humanoid stars sit above the head");
+            Check(ReadProperty(strikerStars, "_Elapsed") > 0.1f, "star orbit advances in game time");
+            Time.timeScale = 0f;
+            yield return null;
+            float elapsed = ReadProperty(strikerStars, "_Elapsed");
+            yield return null;
+            Check(Mathf.Approximately(elapsed, ReadProperty(strikerStars, "_Elapsed")) && IsVisible(playerStars),
+                "pause freezes star orbit while stun remains active");
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(0.5f);
+            Check(!IsVisible(landing) && IsVisible(strikerStars), "stars remain visible after landing plasma dissipates");
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                Capture(striker, strikerStars, "stun", false);
+            yield return new WaitForSeconds(1.3f);
+            Check(!IsVisible(playerStars) && !IsVisible(strikerStars) && !IsVisible(landing), "stun expiry and interrupted landing clean up");
+            player.CrowdControl.ApplyStun(1f);
+            Check(IsVisible(playerStars) && FindEffect(player.gameObject, "Stun Stars") == playerStars, "stun reuses its renderer");
+            player.CrowdControl.Clear();
+            Check(!IsVisible(playerStars), "clearing CC immediately hides stars");
+
+            EnemyAI brain = striker.GetComponent<EnemyAI>();
+            CrowdControl strikerControl = striker.GetComponent<CrowdControl>();
+            brain.enabled = false;
+            strikerControl.ApplyStun(5f);
+            Check(!IsVisible(strikerStars), "CC alone does not play enemy stars with its state machine disabled");
+            brain.enabled = true;
+            Check(brain.State == EnemyState.Stun && IsVisible(strikerStars), "entering Stun starts stars");
+            brain.enabled = false;
+            Check(!IsVisible(strikerStars), "exiting the active state on AI disable stops stars");
+            brain.enabled = true;
+            Check(IsVisible(strikerStars) && brain.State == EnemyState.Stun, "re-entering an ongoing Stun restores stars");
+            strikerControl.Clear();
+            Check(!IsVisible(strikerStars) && brain.State != EnemyState.Stun, "leaving Stun explicitly stops stars");
+
+            strikerControl.ApplyStun(5f);
+            striker.SetActive(false);
+            Check(!IsVisible(strikerStars) && !IsVisible(landing), "disabling a unit hides both effects");
+            striker.SetActive(true);
+            Check(!IsVisible(strikerStars) && !IsVisible(landing), "reactivation does not replay stale visuals");
+            player.CrowdControl.ApplyStun(5f);
+            player.GetComponent<EffectActivator>().PlayEffectAtOnce(EffectType.LandingPlasma);
+            Check(IsVisible(playerStars) && IsVisible(playerLanding), "both effects are active before death");
+            player.Mortal.Dead();
+            Check(!IsVisible(playerStars) && !IsVisible(playerLanding), "death hides both effects");
+        }
+
+        private static MeshRenderer FindEffect(GameObject unit, string effectName)
+        {
+            Transform child = unit.transform.Find(effectName);
+            return child != null ? child.GetComponent<MeshRenderer>() : null;
+        }
+
+        private static bool IsVisible(MeshRenderer renderer)
+        {
+            return renderer != null && renderer.enabled && renderer.gameObject.activeInHierarchy;
+        }
+
+        private static float ReadProperty(Renderer renderer, string property)
+        {
+            var block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block);
+            return block.GetFloat(property);
+        }
+
+        private void Capture(GameObject unit, MeshRenderer effect, string name, bool blue)
+        {
+            if (preview == null)
+            {
+                preview = new GameObject("Effects Preview Camera").AddComponent<Camera>();
+                preview.enabled = false;
+                preview.orthographic = true;
+                preview.orthographicSize = 1.65f;
+                preview.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+                target = new RenderTexture(720, 720, 24, RenderTextureFormat.ARGB32);
+                pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+                preview.targetTexture = target;
+            }
+            Vector3 center = unit.transform.position + Vector3.up * 1.15f;
+            preview.transform.position = center + new Vector3(2f, 1.6f, 5f);
+            preview.transform.LookAt(center);
+            effect.enabled = false;
+            Color32[] baseline = Render();
+            effect.enabled = true;
+            Color32[] visible = Render();
+            int colored = 0;
+            for (int i = 0; i < visible.Length; i++)
+            {
+                Color32 color = visible[i];
+                if (blue
+                    ? color.b > color.r + 20 && color.b > baseline[i].b + 20
+                    : color.r > color.b + 30 && color.g > color.b + 20 && color.r > baseline[i].r + 20)
+                    colored++;
+            }
+            Directory.CreateDirectory(Output);
+            File.WriteAllBytes(Path.Combine(Output, name + ".png"), pixels.EncodeToPNG());
+            Check(!ShaderUtil.ShaderHasError(effect.sharedMaterial.shader) && colored > 120,
+                $"{name} shader renders visible colored pixels ({colored})");
+        }
+
+        private Color32[] Render()
+        {
+            preview.Render();
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            pixels.Apply();
+            RenderTexture.active = previous;
+            return pixels.GetPixels32();
+        }
+
+        private void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+            checks++;
+            Debug.Log("EFFECT ACTIVATOR: " + message);
+        }
+
+        private void OnDestroy()
+        {
+            if (preview != null) Destroy(preview.gameObject);
+            if (target != null) Destroy(target);
+            if (pixels != null) Destroy(pixels);
+        }
+    }
+}
