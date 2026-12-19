@@ -648,6 +648,24 @@ namespace ProjectU.Editor
                     landingHip < .75f * standingHip && landingHand < .5f * standingHip &&
                     Vector3.Dot(footSeparation, humanoid.transform.forward) > .25f * standingHip && raisedHand > .08f * standingHip,
                     model.name + " retargets the same landing clip into a falling, braced and standing pose");
+
+                AnimationClip stun = AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Characters/Animations/stun.anim");
+                Transform modelHead = humanoid.GetBoneTransform(HumanBodyBones.Head);
+                Transform[] feet = { humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), humanoid.GetBoneTransform(HumanBodyBones.RightFoot) };
+                Transform[] hands = { modelHand, humanoid.GetBoneTransform(HumanBodyBones.RightHand) };
+                Transform[] elbows = { humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm) };
+                humanoid.Play("Base Layer.Stun", 0, .25f);
+                humanoid.Update(0f);
+                Vector3[] planted = feet.Select(foot => foot.position).ToArray();
+                Quaternion firstHeadRotation = modelHead.rotation;
+                bool armsHang = hands.Select((hand, index) => elbows[index].position.y - hand.position.y > .08f * standingHip).All(hangs => hangs);
+                humanoid.Play("Base Layer.Stun", 0, .75f);
+                humanoid.Update(0f);
+                Check(humanoid.GetCurrentAnimatorClipInfo(0).Any(info => info.clip == stun) && armsHang &&
+                    hands.Select((hand, index) => elbows[index].position.y - hand.position.y > .08f * standingHip).All(hangs => hangs) &&
+                    Quaternion.Angle(firstHeadRotation, modelHead.rotation) > 25f &&
+                    feet.Select((foot, index) => Vector3.Distance(foot.position, planted[index])).Max() < .12f * standingHip,
+                    model.name + " retargets the same stun clip with limp arms, swaying head and planted feet");
                 model.SetActive(false);
             }
         }
@@ -677,9 +695,10 @@ namespace ProjectU.Editor
             AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
             AnimationClip slash = clips.Single(clip => clip.name == "striker_slash");
             AnimationClip landing = clips.Single(clip => clip.name == "hero_landing");
-            Check(clips.Length == 4 && clips.Any(clip => clip.name == "striker_idle") &&
+            AnimationClip stun = clips.Single(clip => clip.name == "stun");
+            Check(clips.Length == 5 && clips.Any(clip => clip.name == "striker_idle") &&
                 clips.Any(clip => clip.name == "striker_run") && clips.All(clip => clip.humanMotion && clip.isLooping == (clip != slash && clip != landing)),
-                "Striker uses looping Idle and Chase plus its non-looping Slash and hero landing Humanoid clips");
+                "Striker uses looping Idle, Chase and Stun plus its non-looping Slash and hero landing Humanoid clips");
 
             Vector3 start = Vector3.ProjectOnPlane(player.transform.position, Vector3.up) + Vector3.left * 5f;
             Check(striker.Motor.Agent.Warp(start), "spawned Striker can reach a test position on the saved NavMesh");
@@ -690,6 +709,9 @@ namespace ProjectU.Editor
             Check(striker.State == EnemyState.Idle && animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") &&
                 Vector3.Distance(handBeforeIdle, striker.transform.InverseTransformPoint(hand.position)) > 0.05f,
                 "Striker moves its rig in Idle while the player is outside its view");
+
+            IEnumerator stunTests = ValidateStrikerStun(striker, animator, stun);
+            while (stunTests.MoveNext()) yield return stunTests.Current;
 
             EnemyActionBase attack = striker.Combat.Actions.Single();
             const float strikeFrame = 18f;
@@ -764,6 +786,50 @@ namespace ProjectU.Editor
             yield return null; yield return null;
             Check(health.HP == 40, "Striker head takes double rifle damage before the body collider");
             striker.gameObject.SetActive(false);
+        }
+
+        private IEnumerator ValidateStrikerStun(EnemyAI striker, Animator animator, AnimationClip stun)
+        {
+            CrowdControl cc = striker.GetComponent<CrowdControl>();
+            Vector3 start = striker.transform.position;
+            Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
+            Transform[] feet = { animator.GetBoneTransform(HumanBodyBones.LeftFoot), animator.GetBoneTransform(HumanBodyBones.RightFoot) };
+            Transform[] hands = { animator.GetBoneTransform(HumanBodyBones.LeftHand), animator.GetBoneTransform(HumanBodyBones.RightHand) };
+            Transform[] elbows = { animator.GetBoneTransform(HumanBodyBones.LeftLowerArm), animator.GetBoneTransform(HumanBodyBones.RightLowerArm) };
+            cc.ApplyStun(stun.length + .25f);
+            yield return null;
+            Check(striker.State == EnemyState.Stun && !striker.CanAct && animator.GetCurrentAnimatorStateInfo(0).IsName("Stun") &&
+                animator.GetCurrentAnimatorClipInfo(0).Any(info => info.clip == stun),
+                "applying Stun to a spawned Striker plays the reusable stun clip and blocks actions");
+            Time.timeScale = 0f;
+            yield return null;
+            float pausedProgress = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+            Quaternion pausedHead = head.rotation;
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            Check(striker.State == EnemyState.Stun && Quaternion.Angle(pausedHead, head.rotation) < .1f &&
+                Mathf.Abs(animator.GetCurrentAnimatorStateInfo(0).normalizedTime - pausedProgress) < .001f,
+                "pausing preserves Striker stun pose and animation time");
+            Time.timeScale = 1f;
+            Vector3[] planted = feet.Select(foot => foot.position).ToArray();
+            Quaternion firstHead = head.rotation;
+            bool stopped = true, armsHang = true, looped = false;
+            float maxHeadAngle = 0f, maxFootDrift = 0f;
+            for (int frame = 0; frame < 150 && striker.State == EnemyState.Stun; frame++)
+            {
+                stopped &= striker.Motor.Agent.isStopped && Vector3.Distance(start, striker.transform.position) < .025f && !striker.CanAct;
+                armsHang &= hands.Select((hand, index) => elbows[index].position.y - hand.position.y > .15f).All(hangs => hangs);
+                maxHeadAngle = Mathf.Max(maxHeadAngle, Quaternion.Angle(firstHead, head.rotation));
+                maxFootDrift = Mathf.Max(maxFootDrift, feet.Select((foot, index) => Vector3.Distance(foot.position, planted[index])).Max());
+                AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
+                looped |= state.IsName("Stun") && state.normalizedTime > 1.05f;
+                yield return null;
+            }
+            Check(stopped && armsHang && maxHeadAngle > 25f && maxFootDrift < .035f && looped,
+                "Striker sways its head with arms hanging and feet planted across repeated stun playback");
+            Debug.Log($"STRIKER STUN: head rotation excursion={maxHeadAngle:F2} degrees, foot drift={maxFootDrift:F4} meters");
+            yield return null;
+            Check(!cc.IsStunned && striker.State == EnemyState.Idle && striker.CanAct && animator.GetCurrentAnimatorStateInfo(0).IsName("Idle"),
+                "Striker returns to Idle and can act when stun expires");
         }
 
         private IEnumerator ValidateProjectileAttackSpeed(Combatant player, ProjectilePool pool)
