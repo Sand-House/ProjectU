@@ -83,18 +83,18 @@ namespace ProjectU.Editor
             Time.timeScale = 0f; // Explicit requests may prepare a stage while gameplay is paused.
             EnemyAI prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath).GetComponent<EnemyAI>();
             EnemyAI strikerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath).GetComponent<EnemyAI>();
-            EnemyAI projectilePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.ProjectilePrefabPath).GetComponent<EnemyAI>();
+            EnemyAI gunnerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.GunnerPrefabPath).GetComponent<EnemyAI>();
             EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
             Check(savedManager != null && savedManager.Entries.Count == 2 && savedManager.Spawners.Count == 4 &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.Striker && entry.Prefab == strikerPrefab) &&
-                savedManager.Entries.Any(entry => entry.Type == EnemyType.TempProjectileEnemy && entry.Prefab == projectilePrefab),
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.Gunner && entry.Prefab == gunnerPrefab),
                 "one saved manager registers both enemy prefabs and four spawners");
             Combatant player = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
             Check(!player.GetComponentsInChildren<Hitbox>(true).Any(hitbox => hitbox.IsCritical) &&
                 Hitbox.TryResolve(player.GetComponent<Collider>(), out Combatant playerTarget, out bool playerCritical) &&
                 playerTarget == player && !playerCritical, "saved player body resolves to a normal hit and has no weak point");
             WaveData mixedWave = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath).Waves[0];
-            EnemySpawnManager mixedManager = NewManager(spawners, strikerPrefab, projectilePrefab, EnemyType.Striker);
+            EnemySpawnManager mixedManager = NewManager(spawners, strikerPrefab, gunnerPrefab, EnemyType.Striker, EnemyType.Gunner);
             Check(!mixedManager.TrySpawnWave(mixedWave, out _) && EnemyCount() == 0 &&
                 mixedManager.LastError.Contains("projectile pool"), "missing pool rejects the whole wave");
             var emptyPool = mixedManager.gameObject.AddComponent<ProjectilePool>();
@@ -273,7 +273,7 @@ namespace ProjectU.Editor
         }
 
         private EnemySpawnManager NewManager(EnemySpawner[] spawners, EnemyAI prefab, EnemyAI second = null,
-            EnemyType firstType = EnemyType.TempEnemy)
+            EnemyType firstType = EnemyType.TempEnemy, EnemyType secondType = EnemyType.TempProjectileEnemy)
         {
             GameObject root = new GameObject("Test Spawn Manager"); fixtures.Add(root); root.transform.position = spawners[0].transform.position;
             EnemySpawnManager manager = root.AddComponent<EnemySpawnManager>();
@@ -286,7 +286,7 @@ namespace ProjectU.Editor
             entries.GetArrayElementAtIndex(0).FindPropertyRelative("prefab").objectReferenceValue = prefab;
             if (second != null)
             {
-                entries.GetArrayElementAtIndex(1).FindPropertyRelative("type").intValue = (int)EnemyType.TempProjectileEnemy;
+                entries.GetArrayElementAtIndex(1).FindPropertyRelative("type").intValue = (int)secondType;
                 entries.GetArrayElementAtIndex(1).FindPropertyRelative("prefab").objectReferenceValue = second;
             }
             settings.ApplyModifiedPropertiesWithoutUndo(); return manager;

@@ -18,13 +18,13 @@ MonoBehaviour:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     - enemies:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     nextWaveRemainingEnemyThreshold: 1
   - spawnGroups:
@@ -32,19 +32,19 @@ MonoBehaviour:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     - enemies:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     - enemies:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     nextWaveRemainingEnemyThreshold: 1
   - spawnGroups:
@@ -52,24 +52,24 @@ MonoBehaviour:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     - enemies:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     - enemies:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     - enemies:
         _serializedList:
         - Key: 5
           Value: 1
-        - Key: 4
+        - Key: 6
           Value: 1
     nextWaveRemainingEnemyThreshold: 0

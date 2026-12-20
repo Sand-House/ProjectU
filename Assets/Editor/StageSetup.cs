@@ -13,10 +13,11 @@ namespace ProjectU.Editor
     {
         public const string StagePath = "Assets/Data/Stages/TempStage.asset";
         internal const string StrikerPrefabPath = "Assets/Prefabs/Enemies/Striker.prefab";
+        internal const string GunnerPrefabPath = "Assets/Prefabs/Enemies/Gunner.prefab";
         private static readonly (EnemyType Type, string PrefabPath)[] stageEnemies =
         {
             (EnemyType.Striker, StrikerPrefabPath),
-            (EnemyType.TempProjectileEnemy, TempEnemySetup.ProjectilePrefabPath)
+            (EnemyType.Gunner, GunnerPrefabPath)
         };
 
         [MenuItem("ProjectU/Setup/Prepare Stage Arena")]

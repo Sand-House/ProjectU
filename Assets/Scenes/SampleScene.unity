@@ -6984,8 +6984,8 @@ MonoBehaviour:
   entries:
   - type: 5
     prefab: {fileID: 1626502900456722800, guid: cef48ae678381074d81216136d9a9a92, type: 3}
-  - type: 4
-    prefab: {fileID: 6763728159930809864, guid: 751f36ec933cc3549a1320fafdfab3d4, type: 3}
+  - type: 6
+    prefab: {fileID: 8486913631144630849, guid: 3720bb3d2fdce93468b76a4690edb5fc, type: 3}
   spawners:
   - {fileID: 754218011}
   - {fileID: 924368633}

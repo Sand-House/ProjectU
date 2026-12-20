@@ -162,6 +162,11 @@ namespace ProjectU.Editor
             }
             var rangedActionComponent = shooterAI.GetComponent<EnemyProjectileAttack>();
             var launcher = shooterAI.GetComponent<ProjectileAttack>();
+            Animator gunnerAnimator = shooterAI.GetComponentInChildren<Animator>();
+            Transform cannonArm = gunnerAnimator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            Check(gunnerAnimator.isHuman && launcher.Origin.IsChildOf(cannonArm) &&
+                shooterAI.GetComponent<UnitDataContainer>().UnitData == AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Gunner.asset"),
+                "the saved wave spawns a Humanoid Gunner with its left forearm muzzle");
             Check(!shooterAI.GetComponent<EnemyMeleeAttack>().enabled && rangedActionComponent.enabled && rangedActionComponent.Attack == launcher &&
                 shooterAI.Sensor.ViewDistance == 30f && shooterAI.Sensor.ViewAngle == 150f &&
                 shooterAI.GetComponent<Mortal>().HP == 80 && shooterAI.Motor.Agent.speed == 3f &&
@@ -170,18 +175,37 @@ namespace ProjectU.Editor
             shooterAI.transform.rotation = Quaternion.LookRotation(Vector3.right);
             Physics.SyncTransforms();
             int hpBeforeShot = playerHealth.HP;
+            bool releasePose = false;
+            launcher.OnExecuted += () => releasePose = gunnerAnimator.GetCurrentAnimatorStateInfo(0).IsName("Combat") &&
+                Vector3.Dot(launcher.Origin.forward, shooterAI.transform.forward) > .94f &&
+                Vector3.Distance(launcher.LastAttackPosition, launcher.Origin.position) < .01f;
             for (int frame = 0; frame < 90 && launcher.LastProjectile == null; frame++) yield return null;
             ProjectileBase bullet = launcher.LastProjectile;
             Check(bullet != null && bullet.IsActive && bullet.Owner == shooterAI.gameObject &&
                 Mathf.Approximately(bullet.EffectiveLifeTime, 3f) && Mathf.Approximately(bullet.GetComponent<Rigidbody>().linearVelocity.magnitude, 8f) &&
                 playerHealth.HP == hpBeforeShot && rangedActionComponent.CooldownRemaining > 0f, "configured projectile launches before impact");
-            Transform bodyVisual = shooterAI.transform.Find("Capsule Visual");
-            Check(bodyVisual.localPosition.z < -0.1f && Mathf.Approximately(bodyVisual.localPosition.y, 1f),
-                "ranged animation reaches the release pose at the correct body height");
+            Check(releasePose, "Gunner aims the cannon and fires from its animated muzzle");
             for (int frame = 0; frame < 90 && bullet.IsActive; frame++) yield return null;
             Check(!bullet.IsActive && playerHealth.HP == hpBeforeShot - 10, "pooled shot damages the scene player once");
-            Check(Vector3.Distance(bodyVisual.localPosition, Vector3.up) < 0.001f, "recovery restores the visual");
-            shooterAI.gameObject.SetActive(false);
+            Check(gunnerAnimator.GetCurrentAnimatorStateInfo(0).IsName("Idle") && launcher.Origin.forward.y < -.45f,
+                "Gunner recovery restores the lowered guard pose");
+            shooterAI.GetComponent<Mortal>().Dead();
+            Transform gunnerHips = gunnerAnimator.GetBoneTransform(HumanBodyBones.Hips);
+            float settledHipHeight = float.NegativeInfinity;
+            float maximumSettledHipHeight = float.NegativeInfinity;
+            for (int frame = 0; frame < 240 && shooterAI.gameObject.activeSelf; frame++)
+            {
+                yield return null;
+                if (!shooterAI.gameObject.activeSelf) break;
+                AnimatorStateInfo death = gunnerAnimator.GetCurrentAnimatorStateInfo(0);
+                if (!death.IsName("Dead") || death.normalizedTime < 0.55f) continue;
+                float height = gunnerHips.position.y - shooterAI.transform.position.y;
+                maximumSettledHipHeight = Mathf.Max(maximumSettledHipHeight, height);
+                if (death.normalizedTime >= 1f) settledHipHeight = height;
+            }
+            Check(maximumSettledHipHeight < 0.30f && settledHipHeight > 0f && settledHipHeight < 0.25f,
+                "Gunner remains close to the floor after falling onto its back");
+            Check(!shooterAI.gameObject.activeSelf, "Gunner completes its death fade");
             IEnumerator projectileSpeedTests = ValidateProjectileAttackSpeed(input.GetComponent<Combatant>(), launcher.Pool);
             while (projectileSpeedTests.MoveNext()) yield return projectileSpeedTests.Current;
             IEnumerator landingTests = ValidateHeroLanding(input.GetComponent<Combatant>(), launcher.Pool);

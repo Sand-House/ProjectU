@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b2935e0d7c7488eac01f96430b64362, type: 3}
+  m_Name: Gunner
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyUnitData
+  maxHealth: 80
+  moveSpeed: 3
+  attackMultiplier: 10
+  attackSpeed: 1
+  landDuration: 0.6
+  viewDistance: 30
+  viewAngle: 150
+  eyeOffset: {x: 0, y: 1.5, z: 0}
+  scanInterval: 0.15
+  obstructionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  attacks:
+  - data: {fileID: 11400000, guid: 681e18516c647c740961593055379b7b, type: 2}
+    windupTime: 0.65
+    recoveryTime: 0.5
+    cooldown: 1.8
+    requiresGrounded: 1
+    canMove: 0
+  projectileRange: 12
+  facingTolerance: 20

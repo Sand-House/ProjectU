@@ -114,7 +114,7 @@ namespace ProjectU.Editor
                     foreach (EnemySpawnGroup group in wave.SpawnGroups)
                         correct &= group.Enemies.Count == 2 &&
                             group.Enemies.TryGetValue(EnemyType.Striker, out int melee) && melee == 1 &&
-                            group.Enemies.TryGetValue(EnemyType.TempProjectileEnemy, out int ranged) && ranged == 1;
+                            group.Enemies.TryGetValue(EnemyType.Gunner, out int ranged) && ranged == 1;
                     check(correct, "migrated wave " + (index + 1) + " retains groups types counts and threshold");
                 }
                 Debug.Log("STAGE DICTIONARY VALIDATION PASSED: " + checks + " checks.");

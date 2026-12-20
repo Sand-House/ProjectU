@@ -100,6 +100,7 @@ namespace ProjectU.Editor
             output.PlayEffectAtOnce(EffectType.LandingPlasma);
             MeshRenderer explicitLanding = FindEffect(effectOnly, "Landing Plasma");
             Check(IsVisible(explicitLanding) && IsVisible(explicitStars), "different enum effects play concurrently");
+            Material sharedLandingMaterial = explicitLanding.sharedMaterial;
             yield return new WaitForSeconds(0.95f);
             Check(!IsVisible(explicitLanding) && IsVisible(explicitStars), "one-shot expiry leaves the looping effect active");
 
@@ -156,24 +157,46 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.2f);
             Check(motor.IsGrounded && FindEffect(player.gameObject, "Landing Plasma") == null,
                 "initial grounded player does not play a landing effect");
+
+            CharacterController controller = motor.GetComponent<CharacterController>();
+            Vector3 initialPosition = motor.transform.position;
+            controller.enabled = false;
+            motor.transform.position = new Vector3(-7f, initialPosition.y, 12f);
+            controller.enabled = true;
+            motor.ResetMovementState();
+            GameObject step = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            step.name = "Landing Step Probe";
+            step.transform.position = new Vector3(-4f, 0.07f, 12f);
+            step.transform.localScale = new Vector3(2f, 0.14f, 3f);
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(0.3f);
+            bool brieflyAirborne = false;
+            for (int frame = 0; frame < 150; frame++)
+            {
+                motor.SetMoveCommand(Vector3.right, 0f);
+                yield return null;
+                brieflyAirborne |= !motor.IsGrounded;
+            }
+            Check(brieflyAirborne && motor.IsGrounded && FindEffect(player.gameObject, "Landing Plasma") == null,
+                "walking off a small step does not trigger landing plasma");
+            Destroy(step);
+            controller.enabled = false;
+            motor.transform.position = initialPosition;
+            controller.enabled = true;
+            motor.ResetMovementState();
+            yield return new WaitForSeconds(0.3f);
             motor.RequestJump();
             yield return null;
             Check(!motor.IsGrounded && FindEffect(player.gameObject, "Landing Plasma") == null,
                 "jump takeoff does not play landing");
             for (int frame = 0; frame < 150 && !motor.IsGrounded; frame++) yield return null;
-            MeshRenderer playerLanding = FindEffect(player.gameObject, "Landing Plasma");
-            Check(motor.IsGrounded && playerLanding != null && IsVisible(playerLanding), "player touchdown plays shared landing plasma");
-            yield return new WaitForSeconds(0.15f);
-            Vector3 impact = playerLanding.transform.position;
-            player.transform.position += Vector3.right;
-            yield return null;
-            yield return null;
-            Check(Vector3.Distance(impact, playerLanding.transform.position) < 0.01f, "plasma stays at the point of landing");
+            Check(motor.IsGrounded && FindEffect(player.gameObject, "Landing Plasma") == null,
+                "player touchdown does not play enemy landing plasma");
             yield return new WaitForSeconds(0.85f);
-            Check(!IsVisible(playerLanding), "landing plasma expires");
+            Check(FindEffect(player.gameObject, "Landing Plasma") == null, "player remains without a landing effect after touchdown");
 
-            GameObject[] enemies = new GameObject[3];
-            string[] prefabs = { "Striker", "TempEnemy", "TempProjectileEnemy" };
+            string[] prefabs = { "Striker", "TempEnemy", "TempProjectileEnemy", "Gunner" };
+            GameObject[] enemies = new GameObject[prefabs.Length];
             for (int i = 0; i < enemies.Length; i++)
             {
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/{prefabs[i]}.prefab");
@@ -187,11 +210,18 @@ namespace ProjectU.Editor
             }
             GameObject striker = enemies[0];
             MeshRenderer landing = FindEffect(striker, "Landing Plasma");
-            Check(landing.GetComponent<Collider>() == null && landing.sharedMaterial == playerLanding.sharedMaterial,
+            Check(landing.GetComponent<Collider>() == null && landing.sharedMaterial == sharedLandingMaterial,
                 "landing uses shared material and no collision");
             yield return new WaitForSeconds(0.16f);
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
                 Capture(striker, landing, "landing", true);
+            Vector3 impact = landing.transform.position;
+            Check(striker.GetComponent<EnemyMotor>().Agent.Warp(striker.transform.position + Vector3.forward),
+                "enemy landing position probe moves on the saved NavMesh");
+            yield return null;
+            yield return null;
+            Check(IsVisible(landing) && Vector3.Distance(impact, landing.transform.position) < 0.01f,
+                "enemy landing plasma stays at the point of impact");
             Time.timeScale = 0f;
             yield return null;
             float progress = ReadProperty(landing, "_Progress");
@@ -258,11 +288,23 @@ namespace ProjectU.Editor
             Check(!IsVisible(strikerStars) && !IsVisible(landing), "disabling a unit hides both effects");
             striker.SetActive(true);
             Check(!IsVisible(strikerStars) && !IsVisible(landing), "reactivation does not replay stale visuals");
+
+            GameObject deathEnemy = Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.GunnerPrefabPath),
+                new Vector3(20f, 0f, 12f), Quaternion.identity);
+            deathEnemy.GetComponent<EnemySensor>().enabled = false;
+            MeshRenderer deathLanding = FindEffect(deathEnemy, "Landing Plasma");
+            deathEnemy.GetComponent<CrowdControl>().ApplyStun(5f);
+            MeshRenderer deathStars = FindEffect(deathEnemy, "Stun Stars");
+            Check(IsVisible(deathLanding) && IsVisible(deathStars), "enemy landing and stun effects are active before death");
+            deathEnemy.GetComponent<Mortal>().Dead();
+            Check(!IsVisible(deathLanding) && !IsVisible(deathStars), "enemy death hides both effects");
+
             player.CrowdControl.ApplyStun(5f);
-            player.GetComponent<EffectActivator>().PlayEffectAtOnce(EffectType.LandingPlasma);
-            Check(IsVisible(playerStars) && IsVisible(playerLanding), "both effects are active before death");
+            Check(IsVisible(playerStars) && FindEffect(player.gameObject, "Landing Plasma") == null,
+                "player stun plays stars without landing plasma");
             player.Mortal.Dead();
-            Check(!IsVisible(playerStars) && !IsVisible(playerLanding), "death hides both effects");
+            Check(!IsVisible(playerStars) && FindEffect(player.gameObject, "Landing Plasma") == null,
+                "player death hides stars without creating landing plasma");
         }
 
         private static MeshRenderer FindEffect(GameObject unit, string effectName)

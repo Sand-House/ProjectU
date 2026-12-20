@@ -5,6 +5,7 @@ namespace ProjectU
     {
         TempEnemy = 0,
         TempProjectileEnemy = 4,
-        Striker = 5
+        Striker = 5,
+        Gunner = 6
     }
 }

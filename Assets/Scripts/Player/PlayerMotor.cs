@@ -21,8 +21,6 @@ namespace ProjectU
         private CharacterController controller;
         private PlayerStat playerStat;
         private Combatant combatant;
-        private EffectActivator effects;
-        private bool wasAirborne;
         private float verticalSpeed;
         private Vector3 moveDirection;
         private float facingYaw;
@@ -89,7 +87,6 @@ namespace ProjectU
             controller = GetComponent<CharacterController>();
             playerStat = GetComponent<PlayerStat>();
             combatant = GetComponent<Combatant>();
-            effects = GetComponent<EffectActivator>();
             combat = GetComponent<PlayerCombat>();
         }
 
@@ -173,10 +170,6 @@ namespace ProjectU
                 verticalSpeed = 0f;
             if ((collisions & CollisionFlags.Below) != 0 && verticalSpeed < 0f)
                 verticalSpeed = GroundStickSpeed;
-            bool grounded = controller.isGrounded;
-            if (wasAirborne && grounded && (combatant == null || combatant.IsAlive))
-                effects?.PlayEffectAtOnce(EffectType.LandingPlasma);
-            wasAirborne = !grounded;
             if (wasDashing && !IsDashing)
                 movementAction?.FinishFromMovement(Time.timeAsDouble - (Time.deltaTime - dashTime));
         }
@@ -191,7 +184,6 @@ namespace ProjectU
         public void ResetMovementState()
         {
             verticalSpeed = 0f;
-            wasAirborne = false;
             HorizontalVelocity = Vector3.zero;
             dashRemaining = 0f;
             movementAction?.CancelFromDependency();

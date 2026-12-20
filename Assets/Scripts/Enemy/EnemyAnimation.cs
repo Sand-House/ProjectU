@@ -21,6 +21,7 @@ namespace ProjectU
         [SerializeField] private GameObject visual;
         [SerializeField] private AnimationClip attackClip;
         [SerializeField] private Animator animator;
+        [SerializeField, Min(0f)] private float locomotionBlendDuration;
         [SerializeField, Min(0.01f)] private float deathFadeDuration = 0.75f;
 
         private EnemyCombat combat;
@@ -52,10 +53,10 @@ namespace ProjectU
             switch (state)
             {
                 case EnemyState.Idle:
-                    animator.Play(IdleState, 0, 0f);
+                    PlayBlendedState(IdleState);
                     break;
                 case EnemyState.Chase:
-                    animator.Play(ChaseState, 0, 0f);
+                    PlayBlendedState(ChaseState);
                     break;
                 case EnemyState.Land:
                     animator.Play(animator.HasState(0, LandState) ? LandState : IdleState, 0, 0f);
@@ -64,6 +65,13 @@ namespace ProjectU
                     animator.Play(animator.HasState(0, StunState) ? StunState : IdleState, 0, 0f);
                     break;
             }
+        }
+
+        private void PlayBlendedState(int state)
+        {
+            if (locomotionBlendDuration > 0f)
+                animator.CrossFadeInFixedTime(state, locomotionBlendDuration, 0, 0f);
+            else animator.Play(state, 0, 0f);
         }
 
         private void SetAttackSubscriptions(bool subscribe)
@@ -92,7 +100,7 @@ namespace ProjectU
             {
                 if (action == null || !action.IsAttackAction || action.Phase != ActionPhase.Windup) continue;
                 animator.SetFloat(AttackSpeed, action.TimingSpeedMultiplier);
-                animator.Play(CombatState, 0, 0f);
+                PlayBlendedState(CombatState);
                 return;
             }
         }
