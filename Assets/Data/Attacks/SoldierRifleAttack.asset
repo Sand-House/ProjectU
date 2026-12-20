@@ -20,6 +20,7 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  executionSfx: {fileID: 0}
   spreadAngle: 3
   spreadStartShot: 4
   spreadResetDelay: 0.5

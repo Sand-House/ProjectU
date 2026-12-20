@@ -27,7 +27,10 @@ namespace ProjectU
             if (earnsCharge && context.Source.TryGetComponent(out PlayerUltimateGauge gauge))
                 gauge.ChargeFromHit(context.UltimateChargeOnHit);
             if (hostileTarget && context.Source != null)
+            {
                 context.Source.ConfirmHit(IsCriticalHit(context, critical));
+                if (target != null && target.Mortal.isDead) context.Source.ConfirmKill();
+            }
             return appliedDamage;
         }
 

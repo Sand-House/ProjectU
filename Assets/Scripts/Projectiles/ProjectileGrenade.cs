@@ -8,6 +8,10 @@ namespace ProjectU
         [SerializeField, Min(0.1f)] private float explosionRadius = 4f;
         [SerializeField] private Transform explosionVisual;
         [SerializeField] private Renderer bodyVisual;
+        [SerializeField] private AudioClip bounceSfx;
+        [SerializeField, Min(0f)] private float minimumBounceSpeed = 1f;
+        [SerializeField, Min(0f)] private float bounceSoundInterval = 0.08f;
+        private double nextBounceSoundAt;
         public float ExplosionRadius => explosionRadius * (HasAttackData ? AttackInfo.ExplosionRadiusMultiplier : 1f);
 
         protected override void OnLaunched()
@@ -15,12 +19,20 @@ namespace ProjectU
             if (explosionVisual != null) explosionVisual.gameObject.SetActive(false);
             if (bodyVisual != null) bodyVisual.enabled = true;
             Body.angularVelocity = transform.right * 8f;
+            nextBounceSoundAt = Time.timeAsDouble;
         }
 
-        protected override void OnImpact(Collision collision) { }
+        protected override void OnImpact(Collision collision)
+        {
+            if (bounceSfx == null || Time.timeAsDouble < nextBounceSoundAt ||
+                collision.relativeVelocity.magnitude < minimumBounceSpeed) return;
+            nextBounceSoundAt = Time.timeAsDouble + bounceSoundInterval;
+            SfxPlayer.Play3D(bounceSfx, collision.contactCount > 0 ? collision.GetContact(0).point : transform.position);
+        }
 
         protected override void OnLifeTimeExpired()
         {
+            SfxPlayer.Play3D(AttackInfo.ImpactSfx, transform.position);
             if (HasAttackData)
                 DamageResolver.ApplyArea(AttackInfo.Damage, Physics.OverlapSphere(transform.position, ExplosionRadius,
                     AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide));

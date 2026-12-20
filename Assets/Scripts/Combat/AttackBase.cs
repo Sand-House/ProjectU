@@ -30,8 +30,12 @@ namespace ProjectU
             LastAttackPosition = origin;
             Vector3 direction = worldAimPoint - origin;
             if (direction.sqrMagnitude < 0.0001f) direction = transform.forward;
-            var context = new DamageContext(Owner, Data, damageMultiplier, flatDamage, criticalMultiplierOverride);
+            AttackDataBase data = Data;
+            AudioClip executionSfx = data.ExecutionSfx;
+            var context = new DamageContext(Owner, data, damageMultiplier, flatDamage, criticalMultiplierOverride);
             if (!ExecuteAttack(action, origin, direction.normalized, context, bonusEnemyPenetration)) return false;
+            if (context.SourceFaction == Faction.Player) SfxPlayer.Play2D(executionSfx);
+            else SfxPlayer.Play3D(executionSfx, origin);
             OnExecuted?.Invoke();
             return true;
         }

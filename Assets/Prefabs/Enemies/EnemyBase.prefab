@@ -242,6 +242,7 @@ GameObject:
   - component: {fileID: 1578702706149441354}
   - component: {fileID: 2329989345530925081}
   - component: {fileID: 6198360640434168780}
+  - component: {fileID: 9081000000000000043}
   m_Layer: 0
   m_Name: EnemyBase
   m_TagString: Untagged
@@ -249,6 +250,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &9081000000000000043
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2314816022844680712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab418df4094042dbac1d740481616b9c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemySfx
+  landing: {fileID: 0}
+  death: {fileID: 0}
 --- !u!4 &6195943919129107501
 Transform:
   m_ObjectHideFlags: 0
@@ -481,6 +496,7 @@ MonoBehaviour:
   obstructionMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  preparationSfx: {fileID: 0}
 --- !u!114 &2329989345530925081
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -504,6 +520,7 @@ MonoBehaviour:
   obstructionMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  preparationSfx: {fileID: 0}
 --- !u!114 &6198360640434168780
 MonoBehaviour:
   m_ObjectHideFlags: 0

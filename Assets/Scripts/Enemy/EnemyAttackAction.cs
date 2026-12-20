@@ -10,8 +10,10 @@ namespace ProjectU
         private float attackDistance = 10f;
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
         [SerializeField] private LayerMask obstructionMask = ~0;
+        [SerializeField, Tooltip("3D sound during the attack windup.")] private AudioClip preparationSfx;
         private Vector3 committedDirection;
         private EnemyUnitData unitData;
+        private long preparationPlayback;
         protected EnemyUnitData UnitData => unitData;
         public AttackBase Attack => attack;
         public float AttackMultiplier => unitData != null ? unitData.AttackMultiplier : 1f;
@@ -56,13 +58,37 @@ namespace ProjectU
         protected override void OnAccepted(in ActionContext request)
         {
             committedDirection = transform.forward;
+            preparationPlayback = SfxPlayer.Play3D(preparationSfx, attack.Origin.position);
         }
         protected override ActionResult ExecuteCore(in ActionContext request)
         {
+            StopPreparation();
             Vector3 origin = attack.Origin.position;
             Vector3 aim = attack is MeleeAttack ? origin + committedDirection : EnemySensor.TargetPoint(request.Target);
             return attack.TryExecute(this, origin, aim, AttackMultiplier) ? ActionResult.Completed : ActionResult.Failed;
         }
+
+        protected override void Cleanup(ActionCancelReason reason) => StopPreparation();
+
+        private void StopPreparation()
+        {
+            SfxPlayer.Stop(preparationPlayback);
+            preparationPlayback = 0;
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            OnFailed += StopPreparation;
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            OnFailed -= StopPreparation;
+            StopPreparation();
+        }
+
         protected override void OnValidate()
         {
             base.OnValidate();

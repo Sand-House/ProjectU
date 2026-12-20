@@ -21,7 +21,7 @@ namespace ProjectU
             direction = Quaternion.AngleAxis(-data.LaunchAngle, right.normalized) * direction;
             float lifetime = data.Lifetime > 0f ? data.Lifetime / data.ProjectilePrefab.MaxLifeTime : 1f;
             var launch = new ProjectileLaunchData(context, data.PiercesEnemies, data.SizeMultiplier,
-                data.ExplosionRadiusMultiplier, lifetime, data.Speed);
+                data.ExplosionRadiusMultiplier, lifetime, data.Speed, data.ImpactSfx);
             if (action is IProjectileLaunchModifier modifier)
                 launch = modifier.ModifyProjectileLaunch(launch);
             LastProjectile = pool.Spawn(data.ProjectilePrefab, Owner.gameObject, origin, direction, launch);

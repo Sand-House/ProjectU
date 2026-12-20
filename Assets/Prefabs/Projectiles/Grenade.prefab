@@ -164,6 +164,9 @@ MonoBehaviour:
     m_Bits: 4294967295
   explosionVisual: {fileID: 3201998398170937471}
   bodyVisual: {fileID: 6973750525818920152}
+  bounceSfx: {fileID: 0}
+  minimumBounceSpeed: 1
+  bounceSoundInterval: 0.08
 --- !u!1 &7846143847138440907
 GameObject:
   m_ObjectHideFlags: 0

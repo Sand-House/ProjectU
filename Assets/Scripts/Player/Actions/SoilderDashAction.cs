@@ -5,6 +5,7 @@ namespace ProjectU
     public sealed class SoilderDashAction : PlayerActionBase
     {
         [SerializeField, Min(0f)] private float staminaCost = 25f;
+        [SerializeField] private AudioClip dashSfx;
         private PlayerStamina stamina;
         private PlayerStamina Stamina => stamina != null ? stamina : (stamina = GetComponent<PlayerStamina>());
 
@@ -38,6 +39,7 @@ namespace ProjectU
             Combat?.CancelReload();
             Motor.NotifyDashExecuted();
             if (StaminaCost > 0f) Stamina.PublishChanged();
+            SfxPlayer.Play2D(dashSfx);
         }
 
         protected override void Cleanup(ActionCancelReason reason) => Motor?.StopDashMovement();

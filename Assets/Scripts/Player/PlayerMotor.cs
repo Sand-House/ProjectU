@@ -81,6 +81,7 @@ namespace ProjectU
 
         // Raised once after a dash has successfully entered its movement/action-lock state.
         public event Action OnDashExecuted;
+        public event Action OnJumpExecuted;
 
         private void Awake()
         {
@@ -157,6 +158,7 @@ namespace ProjectU
 
             if (controller.isGrounded && verticalSpeed < 0f)
                 verticalSpeed = GroundStickSpeed;
+            bool jumped = controller.isGrounded && shouldJump && jumpHeight > 0f;
             if (controller.isGrounded && shouldJump)
                 verticalSpeed = Mathf.Sqrt(2f * gravity * jumpHeight);
 
@@ -170,6 +172,7 @@ namespace ProjectU
                 verticalSpeed = 0f;
             if ((collisions & CollisionFlags.Below) != 0 && verticalSpeed < 0f)
                 verticalSpeed = GroundStickSpeed;
+            if (jumped && actualVelocity.y > 0f) OnJumpExecuted?.Invoke();
             if (wasDashing && !IsDashing)
                 movementAction?.FinishFromMovement(Time.timeAsDouble - (Time.deltaTime - dashTime));
         }

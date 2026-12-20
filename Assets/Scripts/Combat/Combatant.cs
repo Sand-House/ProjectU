@@ -34,6 +34,8 @@ namespace ProjectU
         public float AttackSpeedMultiplier => CrowdControl.AttackSpeedMultiplier;
         internal event Action<bool> OnHitConfirmed;
         internal void ConfirmHit(bool critical) => OnHitConfirmed?.Invoke(critical);
+        internal event Action OnKillConfirmed;
+        internal void ConfirmKill() => OnKillConfirmed?.Invoke();
         public bool IsGameplayBlocked { get; private set; }
         public void SetGameplayBlocked(bool blocked) => IsGameplayBlocked = blocked;
         public float MovementSpeedMultiplier

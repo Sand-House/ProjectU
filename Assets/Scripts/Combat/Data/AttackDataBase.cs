@@ -14,6 +14,8 @@ namespace ProjectU
         [SerializeField] private AttackTargetRule targetRule = AttackTargetRule.Hostile;
         [SerializeField, Tooltip("Include character hitboxes and blocking world geometry. Includes Ignore Raycast by default.")]
         private LayerMask hitMask = ~0;
+        [SerializeField, Tooltip("Sound played when this attack successfully executes. Player attacks use 2D, enemy attacks use 3D.")]
+        private AudioClip executionSfx;
 
         public float Damage => FiniteAtLeast(damage, 0f);
         public int UltimateChargeOnHit => Mathf.Max(0, ultimateChargeOnHit);
@@ -22,6 +24,7 @@ namespace ProjectU
         public float CriticalMultiplier => FiniteAtLeast(criticalMultiplier, 1f);
         public AttackTargetRule TargetRule => targetRule;
         public LayerMask HitMask => hitMask;
+        public AudioClip ExecutionSfx => executionSfx;
 
         protected virtual void OnValidate()
         {

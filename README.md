@@ -31,7 +31,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `Assets/Scripts/` | Player, Combat, Projectiles, Enemy, Interaction, Stage 런타임 |
+| `Assets/Scripts/` | Audio, Player, Combat, Projectiles, Enemy, Interaction, Stage 런타임 |
 | `Assets/Data/` | 공격, 버프, 적 능력치, 스테이지, 강화 카드와 카탈로그 |
 | `Assets/Scenes/` · `Assets/Prefabs/` | 테스트 아레나, NavMesh, 적과 투사체 프리팹 |
 | `Assets/Editor/` | 설정 도구와 에디터 검증기 |
@@ -51,6 +51,7 @@
 | [스테이지와 UI](Docs/06-stage-and-ui.pdf) | 런 진행, 웨이브, 보상·재시작, HUD |
 | [강화 카드 구현](Docs/07-augmentations.pdf) | 후보 추첨과 획득 조건, 스탯·액션 효과, 슬롯 교체 |
 | [기능 간 클래스 관계](Docs/08-class-relationships.pdf) | 입력·공격·스테이지·보상이 클래스 사이에서 이어지는 흐름 |
+| [전투 효과음](Docs/09-sfx.pdf) | Soldier, 적, 투사체의 2D·3D SFX 재생 시점과 Inspector 연결 |
 
 에이전트 개발 수칙은 [AGENT.md](AGENT.md)에서 확인한다. 카드명과 수치에는 별도 [강화 카드 기획서](강화%20카드%20기획.md)를 사용한다.
 

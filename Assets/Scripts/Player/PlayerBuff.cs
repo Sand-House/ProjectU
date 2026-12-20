@@ -41,6 +41,7 @@ namespace ProjectU
             this, HandleStageStateChanged, released: ClearEffects);
         private bool IsInCombat => stageEvents?.IsCurrent(StageState.OnStage) == true &&
             mortal != null && mortal.isActiveAndEnabled && mortal.IsAlive;
+        internal event Action OnEffectsEnded;
 
         public int ExtraHealth
         {
@@ -186,12 +187,16 @@ namespace ProjectU
         {
             if (activeEffects.Count == 0 || !IsInCombat || Time.timeScale <= 0f) return;
             double now = Time.timeAsDouble;
+            bool effectsEnded = false;
             for (int i = activeEffects.Count - 1; i >= 0; i--)
             {
                 ActiveEffect effect = activeEffects[i];
                 if (effect.ScheduledHealing < effect.TotalHealing) ApplyHealing(effect, now);
-                if (effect.ExpiresAt <= now) activeEffects.RemoveAt(i);
+                if (effect.ExpiresAt > now) continue;
+                activeEffects.RemoveAt(i);
+                effectsEnded = true;
             }
+            if (effectsEnded) OnEffectsEnded?.Invoke();
         }
 
         private void ApplyHealing(ActiveEffect effect, double now)
@@ -212,7 +217,12 @@ namespace ProjectU
         }
 
         private void HandleDeath(GameObject attacker) => ClearEffects();
-        private void ClearEffects() => activeEffects.Clear();
+        private void ClearEffects()
+        {
+            if (activeEffects.Count == 0) return;
+            activeEffects.Clear();
+            OnEffectsEnded?.Invoke();
+        }
 
         void IPlayerStageSubscriber.BindStageEvents(GameManager game) => StageEvents.Bind(game);
         void IPlayerStageSubscriber.UnbindStageEvents(GameManager game) => stageEvents?.Unbind(game);

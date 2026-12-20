@@ -600,6 +600,7 @@ GameObject:
   - component: {fileID: 83339672}
   - component: {fileID: 83339671}
   - component: {fileID: 83339674}
+  - component: {fileID: 83339675}
   m_Layer: 0
   m_Name: Game Manager
   m_TagString: Untagged
@@ -607,6 +608,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &83339675
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 83339670}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35347e3d28d748eca9e1b8dad3f8ff16, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SfxPlayer
+  minDistance: 2
+  maxDistance: 35
 --- !u!114 &83339671
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4340,6 +4355,7 @@ GameObject:
   - component: {fileID: 2000040000}
   - component: {fileID: 2000040100}
   - component: {fileID: 299244826}
+  - component: {fileID: 1295477732}
   m_Layer: 2
   m_Name: Player
   m_TagString: Player
@@ -4347,6 +4363,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1295477732
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1295477691}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a519f8e75fa4c0a9f737e81fa2a0763, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderSfx
+  footstep: {fileID: 0}
+  stepDistance: 1.7
+  jump: {fileID: 0}
+  landing: {fileID: 0}
+  minimumLandingHeight: 0.2
+  hitConfirmed: {fileID: 0}
+  criticalHitConfirmed: {fileID: 0}
+  killConfirmed: {fileID: 0}
+  damaged: {fileID: 0}
+  death: {fileID: 0}
 --- !u!114 &1295477692
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4772,6 +4810,8 @@ MonoBehaviour:
   requiresGrounded: 0
   canMove: 1
   repeatWhileHeld: 0
+  adsEnter: {fileID: 0}
+  adsExit: {fileID: 0}
 --- !u!114 &1295477712
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4809,6 +4849,7 @@ MonoBehaviour:
   requiresGrounded: 1
   canMove: 1
   repeatWhileHeld: 0
+  firstAid: {fileID: 0}
 --- !u!114 &1295477714
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4827,6 +4868,8 @@ MonoBehaviour:
   requiresGrounded: 0
   canMove: 0
   repeatWhileHeld: 0
+  overclockActivate: {fileID: 0}
+  overclockEnd: {fileID: 0}
 --- !u!114 &1295477715
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4846,6 +4889,7 @@ MonoBehaviour:
   canMove: 1
   repeatWhileHeld: 0
   staminaCost: 25
+  dashSfx: {fileID: 0}
 --- !u!114 &1295477716
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4864,6 +4908,9 @@ MonoBehaviour:
   requiresGrounded: 0
   canMove: 1
   repeatWhileHeld: 0
+  magazineRemove: {fileID: 0}
+  magazineInsert: {fileID: 0}
+  reloadComplete: {fileID: 0}
 --- !u!114 &1295477717
 MonoBehaviour:
   m_ObjectHideFlags: 0

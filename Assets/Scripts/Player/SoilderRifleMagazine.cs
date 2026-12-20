@@ -49,8 +49,8 @@ namespace ProjectU
             if (Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
 
             float progress = animationController.ReloadVisualProgress;
-            float extraction = Ease(0.18f, 0.38f, progress);
-            float insertion = Ease(0.57f, 0.81f, progress);
+            float extraction = Ease(0.18f, SoilderReloadAction.MagazineRemovedProgress, progress);
+            float insertion = Ease(0.57f, SoilderReloadAction.MagazineInsertedProgress, progress);
             float travel = extraction * (1f - insertion);
             // Clear the well along its axis before canting the magazine, and straighten before insertion.
             float cant = Ease(0.46f, 0.94f, travel);

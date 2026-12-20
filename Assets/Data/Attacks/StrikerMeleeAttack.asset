@@ -19,6 +19,7 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  executionSfx: {fileID: 0}
   range: 2
   shape: 1
   sectorAngle: 90
