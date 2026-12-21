@@ -7,8 +7,9 @@ namespace ProjectU
     public sealed class SoilderSfx : MonoBehaviour
     {
         [Header("Movement")]
-        [SerializeField] private AudioClip footstep;
-        [SerializeField, Min(0.1f)] private float stepDistance = 1.7f;
+        [SerializeField] private AudioClip[] footsteps;
+        // Preserve the single-clip setting for older scenes and prefabs.
+        [SerializeField, HideInInspector] private AudioClip footstep;
         [SerializeField] private AudioClip jump;
         [SerializeField] private AudioClip landing;
         [SerializeField, Min(0f)] private float minimumLandingHeight = 0.2f;
@@ -21,7 +22,7 @@ namespace ProjectU
 
         private PlayerMotor motor;
         private Combatant owner;
-        private float stepTravel;
+        private float lastFootstepTime = float.NegativeInfinity;
         private float previousHeight;
         private float airbornePeak;
         private bool airborne;
@@ -38,7 +39,6 @@ namespace ProjectU
         private void OnEnable()
         {
             motor.OnJumpExecuted += HandleJump;
-            motor.OnDashExecuted += HandleDash;
             owner.OnHitConfirmed += HandleHitConfirmed;
             owner.OnKillConfirmed += HandleKillConfirmed;
             owner.Mortal.OnDamaged += HandleDamaged;
@@ -47,7 +47,6 @@ namespace ProjectU
         }
 
         private void HandleJump() => SfxPlayer.Play2D(jump);
-        private void HandleDash() => stepTravel = 0f;
 
         private void HandleHitConfirmed(bool critical)
         {
@@ -70,10 +69,10 @@ namespace ProjectU
                 ResetMovementTracking();
                 return;
             }
-            if (Time.deltaTime > 0f) UpdateMovementSounds();
+            if (Time.deltaTime > 0f) UpdateLandingSound();
         }
 
-        private void UpdateMovementSounds()
+        private void UpdateLandingSound()
         {
             float height = transform.position.y;
             if (!motor.IsGrounded)
@@ -87,23 +86,24 @@ namespace ProjectU
                 airborne = false;
             }
             previousHeight = height;
+        }
 
-            if (!motor.IsGrounded || motor.IsDashActionLocked || owner.IsStunned ||
-                motor.HorizontalVelocity.sqrMagnitude < 0.01f)
-            {
-                stepTravel = 0f;
-                return;
-            }
-            stepTravel += motor.HorizontalVelocity.magnitude * Time.deltaTime;
-            float distance = Mathf.Max(0.1f, stepDistance);
-            if (stepTravel < distance) return;
-            stepTravel %= distance;
-            SfxPlayer.Play2D(footstep);
+        internal void PlayFootstep()
+        {
+            if (!isActiveAndEnabled || motor == null || owner == null || !owner.IsAlive ||
+                owner.IsGameplayBlocked || !motor.isActiveAndEnabled || Time.deltaTime <= 0f ||
+                !motor.IsGrounded || motor.IsDashActionLocked || owner.IsStunned ||
+                motor.HorizontalVelocity.sqrMagnitude < 0.01f) return;
+            // A direction change can advance two blended contacts closely together.
+            if (Time.time - lastFootstepTime < 0.08f) return;
+            lastFootstepTime = Time.time;
+            AudioClip clip = footsteps != null && footsteps.Length > 0
+                ? footsteps[Random.Range(0, footsteps.Length)] : footstep;
+            SfxPlayer.Play2D(clip);
         }
 
         private void ResetMovementTracking()
         {
-            stepTravel = 0f;
             previousHeight = transform.position.y;
             airborne = false;
         }
@@ -111,7 +111,6 @@ namespace ProjectU
         private void OnDisable()
         {
             motor.OnJumpExecuted -= HandleJump;
-            motor.OnDashExecuted -= HandleDash;
             owner.OnHitConfirmed -= HandleHitConfirmed;
             owner.OnKillConfirmed -= HandleKillConfirmed;
             owner.Mortal.OnDamaged -= HandleDamaged;

@@ -912,6 +912,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Striker
       objectReference: {fileID: 0}
+    - target: {fileID: 1578702706149441354, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: preparationSfx
+      value:
+      objectReference: {fileID: 8300000, guid: 469cff0aeae4ebf43a7b6f71e48132f0, type: 3}
     - target: {fileID: 2467088742576122645, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: m_Radius
       value: 0.175

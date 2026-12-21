@@ -4375,10 +4375,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6a519f8e75fa4c0a9f737e81fa2a0763, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderSfx
+  footsteps:
+  - {fileID: 8300000, guid: fe1390922cda55445b3f1f9b9955895d, type: 3}
+  - {fileID: 8300000, guid: 46f0cc8c607854547b7358a1fc4c07af, type: 3}
+  - {fileID: 8300000, guid: b7c6f8b5418ec3b40a68ce894842ff5e, type: 3}
+  - {fileID: 8300000, guid: 426f0c10632b1e34391df9b83e030276, type: 3}
   footstep: {fileID: 0}
-  stepDistance: 1.7
-  jump: {fileID: 0}
-  landing: {fileID: 0}
+  jump: {fileID: 8300000, guid: 6ad8d8d543b0e254dbc79b25b20c7fd6, type: 3}
+  landing: {fileID: 8300000, guid: 2e2d51daacf90db4e8e740d5232e3aab, type: 3}
   minimumLandingHeight: 0.2
   hitConfirmed: {fileID: 0}
   criticalHitConfirmed: {fileID: 0}
@@ -4849,7 +4853,7 @@ MonoBehaviour:
   requiresGrounded: 1
   canMove: 1
   repeatWhileHeld: 0
-  firstAid: {fileID: 0}
+  firstAid: {fileID: 8300000, guid: 0aac72c48027bda4aad12e0ec1c96338, type: 3}
 --- !u!114 &1295477714
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4868,8 +4872,8 @@ MonoBehaviour:
   requiresGrounded: 0
   canMove: 0
   repeatWhileHeld: 0
-  overclockActivate: {fileID: 0}
-  overclockEnd: {fileID: 0}
+  overclockActivate: {fileID: 8300000, guid: 6911535b40fdd334fa737c549e660caa, type: 3}
+  overclockEnd: {fileID: 8300000, guid: 24d34af93b080bb4ab62445d9f2af205, type: 3}
 --- !u!114 &1295477715
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4889,7 +4893,7 @@ MonoBehaviour:
   canMove: 1
   repeatWhileHeld: 0
   staminaCost: 25
-  dashSfx: {fileID: 0}
+  dashSfx: {fileID: 8300000, guid: f3b133290aa7138428be95ca24da2ff2, type: 3}
 --- !u!114 &1295477716
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4908,8 +4912,8 @@ MonoBehaviour:
   requiresGrounded: 0
   canMove: 1
   repeatWhileHeld: 0
-  magazineRemove: {fileID: 0}
-  magazineInsert: {fileID: 0}
+  magazineRemove: {fileID: 8300000, guid: 805875c8dd68307418b9cefaed1b5a93, type: 3}
+  magazineInsert: {fileID: 8300000, guid: 8353aeb67332bf344ab64eacfbbdd6f7, type: 3}
   reloadComplete: {fileID: 0}
 --- !u!114 &1295477717
 MonoBehaviour:
@@ -9410,7 +9414,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7208261743932278219, guid: 5f6dd494dcd161246988ab6be035a7ee, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2098055795}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5f6dd494dcd161246988ab6be035a7ee, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2122823997}
   m_SourcePrefab: {fileID: 100100000, guid: 5f6dd494dcd161246988ab6be035a7ee, type: 3}
 --- !u!4 &2122823992 stripped
 Transform:
@@ -9432,6 +9439,23 @@ Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 5f6dd494dcd161246988ab6be035a7ee, type: 3}
   m_PrefabInstance: {fileID: 2122823991}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2122823996 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 5f6dd494dcd161246988ab6be035a7ee, type: 3}
+  m_PrefabInstance: {fileID: 2122823991}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2122823997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2122823996}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 344fdd1ba54b92a468837504cfd17988, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderFootstepEvents
 --- !u!114 &299244826
 MonoBehaviour:
   m_ObjectHideFlags: 0

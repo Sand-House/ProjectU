@@ -1,12 +1,29 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace ProjectU.Editor
 {
+    public sealed class SfxFootstepEventProbe : MonoBehaviour
+    {
+        private readonly Dictionary<string, int> countsByClip = new Dictionary<string, int>();
+        public int Count { get; private set; }
+        public int CountFor(string clipName) => countsByClip.TryGetValue(clipName, out int count) ? count : 0;
+
+        public void OnFootstep(AnimationEvent animationEvent)
+        {
+            if (!animationEvent.isFiredByAnimator) return;
+            Count++;
+            string clipName = animationEvent.animatorClipInfo.clip.name;
+            countsByClip[clipName] = CountFor(clipName) + 1;
+        }
+    }
+
     [InitializeOnLoad]
     public static class SfxValidation
     {
@@ -81,13 +98,17 @@ namespace ProjectU.Editor
             Check(Asset<GameObject>("Prefabs/Enemies/Striker.prefab").GetComponent<EnemySfx>() != null &&
                 Asset<GameObject>("Prefabs/Enemies/Gunner.prefab").GetComponent<EnemySfx>() != null,
                 "both saved enemy variants inherit audio fields");
+            AudioClip[] footsteps = ValidateSavedClips(sounds, combat);
+            var animator = sounds.GetComponentInChildren<Animator>();
+            Check(animator.GetComponent<SoilderFootstepEvents>() != null, "saved Animator has its footstep event receiver");
+            ValidateFootstepEvents(animator);
             SfxPlayer.Play2D(null);
             SfxPlayer.Play3D(null, Vector3.one);
             Check(playback.GetComponentsInChildren<AudioSource>().Length == 0, "null clip has no playback or allocation");
 
             var primary = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire);
             var rifleData = Instantiate((HitscanAttackData)primary.Attack.Data);
-            var rifle = Assign(rifleData, "executionSfx");
+            var rifle = rifleData.ExecutionSfx;
             PlayerActionValidationUtility.Set(primary.Attack, "data", rifleData);
             bool riflePlayedAtAttackEvent = false;
             primary.Attack.OnExecuted += () => riflePlayedAtAttackEvent = Voice(rifle, false) != null;
@@ -98,7 +119,6 @@ namespace ProjectU.Editor
             var aimAction = combat.GetAction(PlayerActionSlot.SecondaryFire);
             var aimIn = Assign(aimAction, "adsEnter");
             var aimOut = Assign(aimAction, "adsExit");
-            var footsteps = Assign(sounds, "footstep");
             var jump = Assign(sounds, "jump");
             var land = Assign(sounds, "landing");
             var dash = Assign(combat.GetAction(PlayerActionSlot.Dash), "dashSfx");
@@ -120,6 +140,7 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.35f);
             Check(riflePlayedAtAttackEvent && Voice(rifle, false) != null && combat.CurrentAmmo == combat.MaxAmmo - 1,
                 "AttackBase executes the 2D sound before publishing its own attack event");
+            rifle = Assign(rifleData, "executionSfx");
 
             // A different player action and attack component can reuse the exact attack asset.
             var otherPlayer = new GameObject("Alternate Player Attack Fixture");
@@ -186,20 +207,71 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.05f);
             Check(Voice(aimOut, false) != null, "ADS release uses 2D");
 
-            for (int frame = 0; frame < 35; frame++)
+            var eventProbe = animator.gameObject.AddComponent<SfxFootstepEventProbe>();
+            var playbackId = typeof(SfxPlayer).GetField("nextPlaybackId", BindingFlags.Static | BindingFlags.NonPublic);
+            var lastFootstep = typeof(SoilderSfx).GetField("lastFootstepTime", BindingFlags.Instance | BindingFlags.NonPublic);
+            var observedFootsteps = new bool[footsteps.Length];
+            var randomState = UnityEngine.Random.state;
+            UnityEngine.Random.InitState(20261221);
+            Vector3[] directions = { Vector3.right, Vector3.forward, Vector3.left, Vector3.back,
+                (Vector3.forward + Vector3.right).normalized, (Vector3.back + Vector3.left).normalized,
+                (Vector3.forward + Vector3.left).normalized, (Vector3.back + Vector3.right).normalized };
+            string[] cardinalClips = { "Run Right", "Rifle Run", "Run Left", "Run Backward" };
+            for (int direction = 0; direction < directions.Length; direction++)
             {
-                motor.SetMoveCommand(Vector3.right, 0f);
+                int played = 0;
+                int events = 0;
+                int cardinalEvents = 0;
+                bool cardinal = direction < cardinalClips.Length;
+                bool synchronized = true;
+                for (int frame = 0; frame < 90; frame++)
+                {
+                    long previousId = (long)playbackId.GetValue(null);
+                    int previousEvents = eventProbe.Count;
+                    int previousCardinalEvents = cardinal ? eventProbe.CountFor(cardinalClips[direction]) : 0;
+                    motor.SetMoveCommand(directions[direction], 0f);
+                    yield return null;
+                    int newEvents = eventProbe.Count - previousEvents;
+                    int newSounds = (int)((long)playbackId.GetValue(null) - previousId);
+                    if (frame >= 24)
+                    {
+                        played += newSounds;
+                        events += newEvents;
+                        if (cardinal) cardinalEvents += eventProbe.CountFor(cardinalClips[direction]) - previousCardinalEvents;
+                        synchronized &= newSounds <= 1 && newSounds <= newEvents;
+                    }
+                    for (int index = 0; index < footsteps.Length; index++)
+                        observedFootsteps[index] |= Voice(footsteps[index], false) != null;
+                }
+                Check(played >= 2 && synchronized, $"movement {directions[direction]} plays only on animation contact events ({played} sounds, {events} events)");
+                Check(cardinal ? played == cardinalEvents : played < events,
+                    $"movement {directions[direction]} emits one sound per dominant motion contact ({cardinalEvents} cardinal events)");
+            }
+            UnityEngine.Random.state = randomState;
+            Check(observedFootsteps.All(observed => observed), "grounded steps select all four imported clips in 2D");
+
+            float previousFootstepTime = (float)lastFootstep.GetValue(sounds);
+            animator.fireEvents = false;
+            for (int frame = 0; frame < 80; frame++)
+            {
+                motor.SetMoveCommand(frame < 40 ? Vector3.right : Vector3.left, 0f);
                 yield return null;
             }
-            Check(Voice(footsteps, false) != null, "real grounded movement plays footsteps");
+            Check((float)lastFootstep.GetValue(sounds) == previousFootstepTime, "movement with Animator events disabled produces no footsteps");
+            animator.fireEvents = true;
+            yield return new WaitForSeconds(0.5f);
+            Check((float)lastFootstep.GetValue(sounds) == previousFootstepTime, "stopping suppresses residual blended footstep events");
             motor.RequestJump();
             yield return new WaitForSeconds(0.1f);
             Check(Voice(jump, false) != null && !motor.IsGrounded, "executed jump plays 2D");
             yield return new WaitForSeconds(0.8f);
             Check(Voice(land, false) != null && motor.IsGrounded, "real landing plays 2D");
+            Check((float)lastFootstep.GetValue(sounds) == previousFootstepTime, "jump and landing emit no locomotion footsteps");
             Check(motor.TryDash(Vector3.left), "dash accepts");
             yield return new WaitForSeconds(0.6f);
             Check(Voice(dash, false) != null, "executed dash plays 2D");
+            Check((float)lastFootstep.GetValue(sounds) == previousFootstepTime, "dash emits no locomotion footsteps");
+            Destroy(eventProbe);
 
             var victim = enemies.First(enemy => enemy.GetComponent<Mortal>().HP >= 80).GetComponent<Combatant>();
             var context = new DamageContext(player, rifleData);
@@ -327,6 +399,79 @@ namespace ProjectU.Editor
             player.Mortal.Dead();
             yield return new WaitForSecondsRealtime(0.05f);
             Check(Voice(death, false) != null && game.Result == GameResult.Lost, "player death plays 2D on actual loss");
+        }
+
+        private void ValidateFootstepEvents(Animator animator)
+        {
+            string[] names = { "Rifle Run", "Run Backward", "Run Left", "Run Right" };
+            int[] leftFrames = { 9, 8, 11, 11 };
+            int[] rightFrames = { 28, 23, 25, 24 };
+            for (int index = 0; index < names.Length; index++)
+            {
+                AnimationClip clip = animator.runtimeAnimatorController.animationClips.First(item => item.name == names[index]);
+                AnimationEvent[] events = AnimationUtility.GetAnimationEvents(clip).Where(item => item.functionName == "OnFootstep").ToArray();
+                Check(events.Length == 2 && events[0].intParameter == 0 && events[1].intParameter == 1 &&
+                    Mathf.Abs(events[0].time * clip.frameRate - leftFrames[index]) < 0.01f &&
+                    Mathf.Abs(events[1].time * clip.frameRate - rightFrames[index]) < 0.01f,
+                    $"{names[index]} has a left and right foot contact event at the sampled frames");
+            }
+        }
+
+        private AudioClip[] ValidateSavedClips(SoilderSfx sounds, PlayerCombat combat)
+        {
+            var array = new SerializedObject(sounds).FindProperty("footsteps");
+            Check(array.arraySize == 4, "saved footstep array has four entries");
+            var footsteps = new AudioClip[array.arraySize];
+            for (int index = 0; index < footsteps.Length; index++)
+            {
+                footsteps[index] = (AudioClip)array.GetArrayElementAtIndex(index).objectReferenceValue;
+                CheckImportedClip(footsteps[index], $"Footsteps{index + 1:D2}");
+            }
+            CheckField(sounds, "jump", "Jump");
+            CheckField(sounds, "landing", "Land");
+            CheckField(combat.GetAction(PlayerActionSlot.Dash), "dashSfx", "SoilderDash");
+            CheckField(combat.GetAction(PlayerActionSlot.Reload), "magazineRemove", "SoilderRemoveMagazine");
+            CheckField(combat.GetAction(PlayerActionSlot.Reload), "magazineInsert", "SoilderLoadMagazine");
+            CheckField(combat.GetAction(PlayerActionSlot.Skill2), "firstAid", "SoilderSkill2");
+            CheckField(combat.GetAction(PlayerActionSlot.Ultimate), "overclockActivate", "SoilderUltimateOn");
+            CheckField(combat.GetAction(PlayerActionSlot.Ultimate), "overclockEnd", "SoilderUltimateOff");
+
+            var rifle = ((PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire)).Attack.Data;
+            CheckImportedClip(rifle.ExecutionSfx, "SoilderPrimaryFire");
+            var grenade = (ProjectileAttackData)((PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.Skill1)).Attack.Data;
+            CheckImportedClip(grenade.ExecutionSfx, "GrenadeThrow");
+            CheckImportedClip(grenade.ImpactSfx, "GrenadeExplosion");
+            var emp = Asset<ProjectileAttackData>("Data/Attacks/SoldierEmpGrenadeAttack.asset");
+            CheckImportedClip(emp.ExecutionSfx, "GrenadeThrow");
+            CheckImportedClip(emp.ImpactSfx, "EMPExplosion");
+
+            var striker = Asset<GameObject>("Prefabs/Enemies/Striker.prefab");
+            CheckField(striker.GetComponent<EnemySfx>(), "landing", "EnemyLand");
+            CheckField(striker.GetComponent<EnemySfx>(), "death", "EnemyDown");
+            CheckField(striker.GetComponent<EnemyMeleeAttack>(), "preparationSfx", "StrikerAttackReady");
+            var strikerAttack = striker.GetComponent<UnitDataContainer>().UnitData.Attacks
+                .First(settings => settings.Data is MeleeAttackData).Data;
+            CheckImportedClip(strikerAttack.ExecutionSfx, "StrikerAttackExecute");
+            var gunner = Asset<GameObject>("Prefabs/Enemies/Gunner.prefab");
+            CheckField(gunner.GetComponent<EnemySfx>(), "landing", "EnemyLand");
+            CheckField(gunner.GetComponent<EnemySfx>(), "death", "EnemyDown");
+            CheckField(gunner.GetComponent<EnemyProjectileAttack>(), "preparationSfx", "GunnerAttackReady");
+            var gunnerAttack = gunner.GetComponent<UnitDataContainer>().UnitData.Attacks
+                .First(settings => settings.Data is ProjectileAttackData).Data;
+            CheckImportedClip(gunnerAttack.ExecutionSfx, "GunnerAttackExecute");
+            return footsteps;
+        }
+
+        private void CheckField(UnityEngine.Object target, string field, string name)
+        {
+            var clip = (AudioClip)new SerializedObject(target).FindProperty(field).objectReferenceValue;
+            CheckImportedClip(clip, name);
+        }
+
+        private void CheckImportedClip(AudioClip clip, string name)
+        {
+            Check(clip != null && clip == Asset<AudioClip>($"Sound/{name}.wav") && clip.samples > 0,
+                $"saved AudioClip resolves to {name}.wav");
         }
 
         private AudioClip Assign(UnityEngine.Object target, string field)

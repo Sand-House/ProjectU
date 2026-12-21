@@ -20,10 +20,10 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  executionSfx: {fileID: 0}
+  executionSfx: {fileID: 8300000, guid: 3d22e7d317324df4b865a4463175277d, type: 3}
   projectilePrefab: {fileID: 4559416488407110031, guid: 64cc25507f3a08b4f8bc8b1c1521aa7f, type: 3}
   piercesEnemies: 0
   sizeMultiplier: 1
   explosionRadiusMultiplier: 1
   launchAngle: 12
-  impactSfx: {fileID: 0}
+  impactSfx: {fileID: 8300000, guid: a083d7d68db2db24bbbc75174a173306, type: 3}
