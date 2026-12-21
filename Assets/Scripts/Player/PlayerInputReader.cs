@@ -45,6 +45,26 @@ namespace ProjectU
         public ButtonInputState PrimaryFire { get; private set; }
         public ButtonInputState SecondaryFire { get; private set; }
 
+        public string GetActionKeyLabel(PlayerActionSlot slot)
+        {
+            InputAction action = slot switch
+            {
+                PlayerActionSlot.PrimaryFire => primaryFire,
+                PlayerActionSlot.SecondaryFire => secondaryFire,
+                PlayerActionSlot.Skill1 => skill1,
+                PlayerActionSlot.Skill2 => skill2,
+                PlayerActionSlot.Ultimate => ultimate,
+                PlayerActionSlot.Dash => dash,
+                PlayerActionSlot.Reload => reload,
+                _ => null
+            };
+            if (action == null) return string.Empty;
+            if (action == dash && action.bindings.Count == 2 &&
+                action.bindings[0].effectivePath == "<Keyboard>/leftShift" &&
+                action.bindings[1].effectivePath == "<Keyboard>/rightShift") return "Shift";
+            return action.GetBindingDisplayString();
+        }
+
         private void Awake()
         {
             actions = new InputActionMap("PlayerControls");

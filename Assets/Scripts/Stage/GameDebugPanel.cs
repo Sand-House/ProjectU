@@ -23,6 +23,7 @@ namespace ProjectU
         private GameObject canvas;
         private GameObject previousSelection;
         private Font font;
+        private Text stageStatus;
         private Button stageButton;
         private Text stageLabel;
         private Toggle invincibility;
@@ -34,6 +35,7 @@ namespace ProjectU
 
         private bool HasActivePlayer => player != null && player.isActiveAndEnabled && player.IsAlive;
         private bool CanFillUltimate => HasActivePlayer && ultimateGauge != null && ultimateGauge.isActiveAndEnabled;
+        internal bool IsOpen => canvas != null && canvas.activeSelf;
 
         internal void Initialize(GameManager manager, PlayerMortal target)
         {
@@ -91,6 +93,16 @@ namespace ProjectU
 
         private void RefreshControls()
         {
+            StageState state = game.State;
+            StageRunner runner = game.StageRunner;
+            string phaseLabel = state == StageState.BeforeStage ? "준비" :
+                state == StageState.OnStage ? "전투" : "클리어";
+            string detail = game.Result == GameResult.Lost ? "전투 종료" :
+                state == StageState.OnStage && runner != null
+                    ? $"WAVE {runner.CurrentWaveIndex + 1}   ·   남은 적 {runner.RemainingEnemyCount}"
+                    : game.IsChoosingReward ? "보상 선택 중 · 캐릭터 입력 잠금" : "이동 · 점프 · 전투 조작 가능";
+            string status = $"STAGE {game.CurrentStageIndex + 1}  /  {game.Stages.Count}   ·   {phaseLabel}\n{detail}";
+            if (stageStatus.text != status) stageStatus.text = status;
             stageButton.interactable = game.CanDebugAdvanceStage;
             stageLabel.text = game.State == StageState.BeforeStage ? "다음 스테이지 시작" : "현재 스테이지 클리어";
             invincibility.interactable = HasActivePlayer;
@@ -144,6 +156,14 @@ namespace ProjectU
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+
+            var statusPanel = new GameObject("Stage Status", typeof(RectTransform), typeof(Image));
+            Place(statusPanel, canvas.transform, Vector2.up, new Vector2(28, -28), new Vector2(350, 98));
+            Image statusBackground = statusPanel.GetComponent<Image>();
+            statusBackground.color = new Color(0.035f, 0.065f, 0.1f, 0.92f);
+            statusBackground.raycastTarget = false;
+            stageStatus = AddLabel(statusPanel.transform, string.Empty, 18, -12, 314, 74, 20);
+            stageStatus.name = "Status";
 
             var panel = new GameObject("Debug Panel", typeof(RectTransform), typeof(Image));
             Place(panel, canvas.transform, Vector2.right, new Vector2(-20, 20), new Vector2(364, 212));

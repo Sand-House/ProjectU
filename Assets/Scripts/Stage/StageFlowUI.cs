@@ -27,18 +27,9 @@ namespace ProjectU
         [SerializeField] private Color epicCardColor = new Color(0.52f, 0.24f, 0.76f, 1f);
         [SerializeField] private Color uniqueCardColor = new Color(0.95f, 0.72f, 0.12f, 1f);
 
-        [Header("Phase Text")]
-        [SerializeField] private string beforeStageLabel = "준비";
-        [SerializeField] private string onStageLabel = "전투";
-        [SerializeField] private string afterStageLabel = "클리어";
         [Header("Status Text")]
-        [Tooltip("{0}: stage number, {1}: stage count, {2}: phase label.")]
-        [TextArea, SerializeField] private string stageStatusFormat = "STAGE {0}  /  {1}   ·   {2}\n";
-        [Tooltip("{0}: wave number, {1}: remaining enemy count.")]
-        [SerializeField] private string waveStatusFormat = "WAVE {0}   ·   남은 적 {1}";
-        [SerializeField] private string combatEndedStatus = "전투 종료";
-        [SerializeField] private string choosingRewardStatus = "보상 선택 중 · 캐릭터 입력 잠금";
-        [SerializeField] private string controlsEnabledStatus = "이동 · 점프 · 전투 조작 가능";
+        [Tooltip("{0}: stage number, {1}: stage count.")]
+        [SerializeField] private string stageStatusFormat = "STAGE {0} / {1}";
         [Header("Reward Text")]
         [Tooltip("{0}: cleared stage number.")]
         [SerializeField] private string rewardTitleFormat = "STAGE {0} 클리어";
@@ -109,6 +100,9 @@ namespace ProjectU
             // Reload can start outside this view, and an empty runner can abort without a count event.
             if (visible && (presentationDirty || displayedRestarting != game.IsRestarting ||
                 displayedSpawnFailure != game.IsSpawnFailed)) RefreshPresentation();
+#if UNITY_EDITOR
+            if (visible) status.enabled = !game.IsDebugPanelOpen;
+#endif
         }
 
         private void MarkPresentationDirty<T>(T _) => presentationDirty = true;
@@ -119,13 +113,7 @@ namespace ProjectU
             displayedRestarting = game.IsRestarting;
             displayedSpawnFailure = game.IsSpawnFailed;
             StageState state = game.State;
-            string phaseLabel = state == StageState.BeforeStage ? beforeStageLabel :
-                state == StageState.OnStage ? onStageLabel : afterStageLabel;
-            status.text = string.Format(stageStatusFormat, game.CurrentStageIndex + 1, game.Stages.Count, phaseLabel) +
-                (game.Result == GameResult.Lost ? combatEndedStatus :
-                 state == StageState.OnStage && runner != null
-                    ? string.Format(waveStatusFormat, runner.CurrentWaveIndex + 1, runner.RemainingEnemyCount)
-                    : game.IsChoosingReward ? choosingRewardStatus : controlsEnabledStatus);
+            status.text = string.Format(stageStatusFormat, game.CurrentStageIndex + 1, game.Stages.Count);
             // A first-wave failure still allows retrying from the player’s G interaction.
             retryCursor.enabled = state == StageState.OnStage;
             retryPanel.SetActive(displayedSpawnFailure && game.Result == GameResult.None);
@@ -214,7 +202,6 @@ namespace ProjectU
             if (runner != null)
             {
                 runner.OnWaveStarted += MarkPresentationDirty;
-                runner.OnRemainingEnemyCountChanged += MarkPresentationDirty;
                 runner.OnSpawnFailed += MarkPresentationDirty;
             }
             presentationDirty = true;
@@ -230,7 +217,6 @@ namespace ProjectU
             if (runner != null)
             {
                 runner.OnWaveStarted -= MarkPresentationDirty;
-                runner.OnRemainingEnemyCountChanged -= MarkPresentationDirty;
                 runner.OnSpawnFailed -= MarkPresentationDirty;
             }
             runner = null;

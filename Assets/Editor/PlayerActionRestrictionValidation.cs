@@ -103,6 +103,7 @@ namespace ProjectU.Editor
             var gauge = input.GetComponent<PlayerUltimateGauge>();
             var ultimateNumber = GameObject.Find("Ultimate Percentage").GetComponent<UnityEngine.UI.Text>();
             var ultimateFill = GameObject.Find("Ultimate Fill").GetComponent<UnityEngine.UI.Image>();
+            GameObject ultimateIcon = ultimateFill.transform.parent.Find("Ultimate").gameObject;
             double healedAt = 0d, overclockedAt = 0d;
             combat.ActionExecuted += slot =>
             {
@@ -242,14 +243,16 @@ namespace ProjectU.Editor
             yield return null;
             yield return null;
             Check(controller.BufferedAction == PlayerActionSlot.None && ultimateNumber.text == "99%" &&
-                ultimateFill.rectTransform.anchorMax.x < 1f, "an almost full gauge displays 99 percent and rejects Q buffering");
+                ultimateFill.fillAmount < 1f && !ultimateIcon.activeSelf, "an almost full gauge displays 99 percent, hides the icon and rejects Q buffering");
             Set(gauge, "current", gauge.Max);
             movement = Vector2.right;
             pressed = 2;
             yield return null;
             yield return null;
-            Check(controller.BufferedAction == PlayerActionSlot.Ultimate && motor.CanMove && ultimateNumber.text == "[Q] 100%" &&
-                ultimateFill.rectTransform.anchorMax.x == 1f, "full gauge displays its Q prompt and allows buffering without locking movement");
+            Check(controller.BufferedAction == PlayerActionSlot.Ultimate && motor.CanMove && ultimateNumber.text == "100%" &&
+                ultimateFill.fillAmount == 1f && ultimateIcon.activeInHierarchy &&
+                ultimateIcon.transform.Find("Key").GetComponent<UnityEngine.UI.Text>().text == "Q",
+                "full gauge displays the ultimate icon and Q key and allows buffering without locking movement");
             while (ultimate.Phase == ActionPhase.Ready) yield return null;
             position = input.transform.position;
             Check(!motor.CanMove && !motor.CanJump && ultimate.BlocksMovement, "accepted Ultimate locks movement and jump during windup");
@@ -264,7 +267,7 @@ namespace ProjectU.Editor
             Time.timeScale = 1f;
             yield return new WaitForSeconds(ultimate.WindupTime - 0.08f);
             Check(ultimateExecutions == 1 && ultimate.Phase == ActionPhase.Recovery &&
-                gauge.Current == 0 && ultimateNumber.text == "0%" &&
+                gauge.Current == 0 && ultimateNumber.text == "0%" && !ultimateIcon.activeSelf &&
                 !motor.CanMove && !motor.CanJump && HorizontalDistance(position) < 0.001f,
                 "Overclock executes once after windup and keeps movement locked through recovery");
             Check(Near(primary.SpeedMultiplier, 1.75f) && Near(motor.MoveSpeed, 10f) &&

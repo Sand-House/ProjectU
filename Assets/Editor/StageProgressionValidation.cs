@@ -480,8 +480,8 @@ namespace ProjectU.Editor
             var stageView = new SerializedObject(ui);
             var retryPanel = (GameObject)stageView.FindProperty("retryPanel").objectReferenceValue;
             var stageStatus = (Text)stageView.FindProperty("status").objectReferenceValue;
-            Check(retryPanel.activeInHierarchy && stageStatus.text.Contains("WAVE 1"),
-                "spawn failure opens the retry panel without changing the displayed wave");
+            Check(retryPanel.activeInHierarchy && stageStatus.text == $"STAGE {game.CurrentStageIndex + 1} / {game.Stages.Count}",
+                "spawn failure opens the retry panel and retains the stage-only display");
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.IsSpawnFailed && !runner.IsComplete, "empty survivors during failed spawn cannot clear or auto-retry");
             foreach (EnemySpawner spawner in spawners) spawner.enabled = true;
@@ -491,8 +491,8 @@ namespace ProjectU.Editor
             Check(!health.IsInvincible && observedStates.Count == eventsBeforeRetry, "same-stage retry restores input without publishing a new stage phase");
             Check(!player.GetComponent<Combatant>().IsGameplayBlocked, "successful later-wave retry restores gameplay input");
             yield return null;
-            Check(!retryPanel.activeInHierarchy && stageStatus.text.Contains("WAVE 2"),
-                "wave start updates the presenter after a retry without a phase event");
+            Check(!retryPanel.activeInHierarchy && stageStatus.text == $"STAGE {game.CurrentStageIndex + 1} / {game.Stages.Count}",
+                "wave start hides the retry panel without changing the stage-only display");
             game.StopGame();
             for (int frame = 0; frame < 3; frame++) yield return null;
             ConfigureGame(oneWave);
@@ -703,7 +703,9 @@ namespace ProjectU.Editor
                 "the saved player settings enable simulation in the background");
             Check(game.GetComponents<MonoBehaviour>().Any(component => component.GetType().Name == "GameDebugPanel" &&
                 component.isActiveAndEnabled), "the game installs an active editor panel controller");
-            Check(GameObject.Find("Game Debug Canvas") == null, "debug canvas starts closed");
+            var stageNumber = ui.Canvas.transform.Find("Stage Number").GetComponent<Text>();
+            Check(GameObject.Find("Game Debug Canvas") == null && stageNumber.enabled && stageNumber.text == "STAGE 1 / 2",
+                "debug canvas starts closed and normal stage label is visible");
 
             float openingTime = Time.time;
             yield return PressF8();
@@ -714,6 +716,9 @@ namespace ProjectU.Editor
             Check(game.IsGameplayEnabled && Time.timeScale == 1f && Time.time > openingTime &&
                 !player.GetComponent<PlayerInputReader>().IsGameplayInputEnabled,
                 "debug UI consumes player input while the simulation advances");
+            var stageStatus = canvas.transform.Find("Stage Status/Status").GetComponent<Text>();
+            Check(!stageNumber.enabled && stageStatus.text.Contains("준비") && stageStatus.text.Contains("STAGE 1"),
+                "debug mode replaces the stage-only label with the detailed upper-left status");
 
             var stage = canvas.transform.Find("Debug Panel/Advance Stage").GetComponent<Button>();
             var godMode = canvas.GetComponentInChildren<Toggle>();
@@ -726,7 +731,9 @@ namespace ProjectU.Editor
             Check(fillUltimate.interactable && gauge.Current == 0, "the debug control is available before combat");
             ClickDebugControl(fillUltimate);
             yield return null;
-            Check(gauge.IsFull && ultimateNumber.text == "100%", "the debug control fills the gauge without enabling Q before combat");
+            Check(gauge.IsFull && ultimateNumber.text == "100%" &&
+                ultimateNumber.transform.parent.Find("Ultimate").gameObject.activeInHierarchy,
+                "the debug control fills the gauge and shows the icon without enabling Q before combat");
             Check(cards.options.Any(option => option.text == "common_move_speed") &&
                 cards.options.Any(option => option.text == "rare_primary_fire_damage"),
                 "card IDs include common and character catalog entries");
@@ -761,8 +768,12 @@ namespace ProjectU.Editor
             Check(gauge.Current < gauge.Max, "increasing capacity leaves the gauge partially charged");
             ClickDebugControl(fillUltimate);
             yield return null;
-            Check(gauge.Current == stats.MaxUltimateGauge && ultimateNumber.text == "[Q] 100%",
+            Check(gauge.Current == stats.MaxUltimateGauge && ultimateNumber.text == "100%" &&
+                ultimateNumber.transform.parent.Find("Ultimate").gameObject.activeInHierarchy,
                 "the debug control uses the current capacity and makes Q ready in combat");
+            Check(stageStatus.text.Contains("전투") && stageStatus.text.Contains("WAVE 1") &&
+                stageStatus.text.Contains($"남은 적 {runner.RemainingEnemyCount}"),
+                "debug status displays the live combat wave and remaining enemies");
             health.TakeDamage(1, null);
             Check(health.HP == protectedHp && godMode.isOn, "debug invincibility protects against actual combat damage");
 
@@ -778,8 +789,8 @@ namespace ProjectU.Editor
                 "debug clearance enters the normal reward flow");
 
             yield return PressF8();
-            Check(!canvas.activeSelf && Cursor.visible && Cursor.lockState == CursorLockMode.None,
-                "closing debug UI leaves the reward cursor available");
+            Check(!canvas.activeSelf && stageNumber.enabled && Cursor.visible && Cursor.lockState == CursorLockMode.None,
+                "closing debug UI restores the stage-only label and leaves the reward cursor available");
             ClickReward();
             for (int frame = 0; frame < 3; frame++) yield return null;
             Check(game.State == StageState.BeforeStage && game.CurrentStageIndex == 1 && !ui.IsRewardVisible,

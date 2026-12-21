@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -124,8 +125,47 @@ namespace ProjectU.Editor
             Text hp = hud.Canvas.GetComponentsInChildren<Text>(true).Single(label => label.name == "Current Health");
             Text ammo = hud.Canvas.GetComponentsInChildren<Text>(true).Single(label => label.name == "Magazine Ammo");
             Text prompt = hud.Canvas.GetComponentsInChildren<Text>(true).Single(label => label.name == "Prompt");
+            Text stageNumber = flow.Canvas.GetComponentsInChildren<Text>(true).Single(label => label.name == "Stage Number");
             Check(flow.Canvas.transform.Find("Interaction Prompt") == null, "only PlayerHUD owns the interaction prompt");
-            Check(prompt.text == "중앙 장치로 이동하세요", "HUD directs the player to the central device");
+            Check(stageNumber.text == "STAGE 1 / 2" && flow.Canvas.transform.Find("Stage Status") == null,
+                "normal stage display contains only the stage number and count");
+            Check(prompt.text == "중앙 장치로 이동하세요" && prompt.isActiveAndEnabled &&
+                ((RectTransform)prompt.transform.parent).anchorMin == new Vector2(0.5f, 1f),
+                "HUD directs the player to the central device at the top center");
+            var ultimateFill = hud.Canvas.GetComponentsInChildren<Image>(true).Single(image => image.name == "Ultimate Fill");
+            Check(ultimateFill.sprite != null && ultimateFill.type == Image.Type.Filled &&
+                ultimateFill.fillMethod == Image.FillMethod.Radial360 && ultimateFill.fillAmount == 0f,
+                "ultimate starts with an empty radial sprite fill");
+            var ammoRect = (RectTransform)ammo.transform.parent;
+            Transform actionBar = ammoRect.Find("Action Bar");
+            Transform ultimateTrack = hud.Canvas.transform.Find("Safe Area/Ultimate Track");
+            Transform ultimateIcon = ultimateTrack.Find("Ultimate");
+            Text ultimateNumber = ultimateTrack.Find("Ultimate Percentage").GetComponent<Text>();
+            var input = hud.GetComponent<PlayerInputReader>();
+            Check(actionBar.childCount == combat.ActionBindings.Count - 1 && !ultimateIcon.gameObject.activeSelf &&
+                ultimateNumber.rectTransform.anchoredPosition == Vector2.zero,
+                "six regular actions and a hidden ultimate icon are saved separately");
+            foreach (PlayerActionBinding binding in combat.ActionBindings)
+            {
+                Transform slot = binding.Slot == PlayerActionSlot.Ultimate ? ultimateIcon : actionBar.Find(binding.Slot.ToString());
+                Check(binding.Action.ActionIcon != null && slot.Find("Tile/Icon").GetComponent<Image>().sprite == binding.Action.ActionIcon &&
+                    slot.Find("Key").GetComponent<Text>().text == input.GetActionKeyLabel(binding.Slot) &&
+                    !slot.Find("Tile/Cooldown Overlay").gameObject.activeSelf,
+                    "slot uses the action icon, input key and initially hidden cooldown: " + binding.Slot);
+            }
+            var lmb = (RectTransform)actionBar.Find("PrimaryFire");
+            var rmb = (RectTransform)actionBar.Find("SecondaryFire");
+            var dash = (RectTransform)actionBar.Find("Dash");
+            var skill1 = (RectTransform)actionBar.Find("Skill1");
+            var skill2 = (RectTransform)actionBar.Find("Skill2");
+            var reload = (RectTransform)actionBar.Find("Reload");
+            Check(lmb.anchoredPosition.y == rmb.anchoredPosition.y && rmb.anchoredPosition.y == reload.anchoredPosition.y &&
+                lmb.anchoredPosition.y > dash.anchoredPosition.y &&
+                lmb.anchoredPosition.x < rmb.anchoredPosition.x && rmb.anchoredPosition.x < reload.anchoredPosition.x &&
+                dash.anchoredPosition.y == skill1.anchoredPosition.y && skill1.anchoredPosition.y == skill2.anchoredPosition.y &&
+                lmb.anchoredPosition.x == dash.anchoredPosition.x && rmb.anchoredPosition.x == skill1.anchoredPosition.x &&
+                reload.anchoredPosition.x == skill2.anchoredPosition.x,
+                "LMB, RMB and R are aligned above Shift, E and F");
             flow.enabled = false;
             yield return null; yield return null;
             Check(prompt.isActiveAndEnabled, "prompt stays visible independently of StageFlowUI");
@@ -137,6 +177,8 @@ namespace ProjectU.Editor
                 "saved hit marker starts hidden at the crosshair center");
             Check(hp.text == health.HP.ToString() && Mathf.Approximately(fill.rectTransform.anchorMax.x, 1f), "initial health is full");
             Check(ammo.text.StartsWith(combat.CurrentAmmo + "<") && ammo.text.Contains(" / " + combat.MaxAmmo), "initial magazine uses actual capacity");
+            Check(Mathf.Approximately(ammoRect.rect.width, Mathf.Ceil(ammo.preferredWidth)),
+                "ammo widget is fitted to the displayed magazine text");
             Check(hud.Canvas.sortingOrder < flow.Canvas.sortingOrder && hud.Canvas.GetComponent<GraphicRaycaster>() == null &&
                 hud.Canvas.GetComponentsInChildren<Graphic>(true).All(graphic => !graphic.raycastTarget), "HUD cannot intercept reward or restart clicks");
             Canvas.ForceUpdateCanvases();
@@ -170,6 +212,16 @@ namespace ProjectU.Editor
             stat.MaxMagazine = 45;
             yield return null; yield return null;
             Check(ammo.text.Contains(" / 45") && combat.CurrentAmmo == beforeShot, "capacity changes update total without refilling");
+            float twoDigitWidth = ammoRect.rect.width;
+            float twoDigitActionBarX = actionBar.position.x;
+            stat.MaxMagazine = 145;
+            yield return null; yield return null;
+            Check(ammo.text.Contains(" / 145") && ammoRect.rect.width > twoDigitWidth && actionBar.position.x < twoDigitActionBarX,
+                "the action bar moves left with a wider magazine number");
+            stat.MaxMagazine = 45;
+            yield return null; yield return null;
+            Check(Mathf.Approximately(ammoRect.rect.width, twoDigitWidth) && Mathf.Approximately(actionBar.position.x, twoDigitActionBarX),
+                "the action bar returns to the magazine text when its width decreases");
             hud.enabled = false;
             Check(!hud.Canvas.gameObject.activeSelf, "disabling HUD hides its canvas");
             health.TakeDamage(20, null);
@@ -182,7 +234,37 @@ namespace ProjectU.Editor
                 while (markerChecks.MoveNext()) yield return markerChecks.Current;
             Check(game.TryStartStage(), "stage starts for reward integration");
             yield return null; yield return null;
-            Check(prompt.text == "적을 처치하여 다음 웨이브로 진행하세요", "HUD shows the combat prompt");
+            Check(!prompt.isActiveAndEnabled && stageNumber.text == "STAGE 1 / 2", "combat hides approach instructions and keeps the stage-only label");
+            var skill = combat.GetAction(PlayerActionSlot.Skill1);
+            Transform cooldownOverlay = actionBar.Find("Skill1/Tile/Cooldown Overlay");
+            Text cooldownNumber = cooldownOverlay.Find("Cooldown").GetComponent<Text>();
+            foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
+            for (int frame = 0; frame < 60 && !skill.CanStart; frame++) yield return null;
+            Check(combat.TryStartAction(PlayerActionSlot.Skill1), "real grenade action starts for cooldown display");
+            yield return null; yield return null;
+            Check(skill.CooldownRemaining > 0f && cooldownOverlay.gameObject.activeSelf && cooldownNumber.text == "6",
+                "successful grenade action shows remaining cooldown over the icon");
+            Time.timeScale = 0f;
+            float pausedRemaining = skill.CooldownRemaining;
+            yield return null; yield return null;
+            Check(skill.CooldownRemaining == pausedRemaining && cooldownNumber.text == "6", "cooldown display freezes with game time");
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(1.1f);
+            Check(cooldownNumber.text == "5", "cooldown counts down using the action's remaining time");
+            Capture(hud, flow, "CombatCooldown", 1280, 720);
+            var gauge = hud.GetComponent<PlayerUltimateGauge>();
+            typeof(PlayerUltimateGauge).GetMethod("DebugFill", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(gauge, null);
+            yield return null; yield return null;
+            Check(gauge.IsFull && ultimateFill.fillAmount == 1f && ultimateIcon.gameObject.activeInHierarchy &&
+                ultimateNumber.text == "100%" && ultimateNumber.rectTransform.anchoredPosition.y < 0f,
+                "full charge displays the ultimate icon and moves the percentage beneath it");
+            Capture(hud, flow, "UltimateFull", 1280, 720);
+            Check(combat.TryStartAction(PlayerActionSlot.Ultimate), "full gauge accepts the ultimate action");
+            for (int frame = 0; frame < 90 && gauge.IsFull; frame++) yield return null;
+            yield return null; yield return null;
+            Check(!ultimateIcon.gameObject.activeSelf && ultimateNumber.text == "0%" &&
+                ultimateNumber.rectTransform.anchoredPosition == Vector2.zero,
+                "successful ultimate use hides its icon and restores the percentage to the center");
             for (int frame = 0; frame < 12 && game.State == StageState.OnStage; frame++)
             {
                 foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.GetComponent<Mortal>().Dead();
@@ -190,18 +272,20 @@ namespace ProjectU.Editor
             }
             yield return null; yield return null;
             Check(game.IsChoosingReward && flow.IsRewardVisible && !crosshair.gameObject.activeSelf, "reward modal hides crosshair");
-            Check(prompt.text == "보상을 선택하여 계속하세요", "HUD shows the reward prompt");
+            Check(!prompt.isActiveAndEnabled && !cooldownOverlay.gameObject.activeSelf,
+                "reward state hides approach instructions and stage clear resets action cooldown display");
             Check(hp.text == stat.MaxHealth.ToString(), "stage clear recovery is reflected");
             Capture(hud, flow, "Reward", 1280, 720);
             flow.RewardButton.onClick.Invoke();
             for (int i = 0; i < 4; i++) yield return null;
             Check(!flow.IsRewardVisible && crosshair.gameObject.activeSelf, "reward selection restores crosshair");
-            Check(prompt.text == "중앙 장치로 이동하세요", "HUD restores central device directions after reward selection");
+            Check(prompt.isActiveAndEnabled && prompt.text == "중앙 장치로 이동하세요" && stageNumber.text == "STAGE 2 / 2",
+                "HUD restores central device directions and advances the stage-only label after reward selection");
             health.Dead();
             yield return null; yield return null;
             Check(hp.text == "0" && Mathf.Approximately(fill.rectTransform.anchorMax.x, 0f) &&
                 flow.IsDeathVisible && !crosshair.gameObject.activeSelf, "death shows empty health and hides crosshair");
-            Check(prompt.text == "플레이어 사망", "HUD shows the death prompt");
+            Check(!prompt.isActiveAndEnabled, "death modal hides the approach instruction");
             Capture(hud, flow, "Death", 1280, 720);
         }
 
@@ -305,9 +389,17 @@ namespace ProjectU.Editor
                 Rect healthBounds = ScreenBounds(hud.Canvas.transform.Find("Safe Area/Health Widget"), camera);
                 Rect ammoBounds = ScreenBounds(hud.Canvas.transform.Find("Safe Area/Ammo Widget"), camera);
                 Rect promptBounds = ScreenBounds(hud.Canvas.transform.Find("Safe Area/Interaction Prompt"), camera);
+                Rect ultimateBounds = ScreenBounds(hud.Canvas.transform.Find("Safe Area/Ultimate Track"), camera);
+                Rect actionBounds = ScreenBounds(hud.Canvas.transform.Find("Safe Area/Ammo Widget/Action Bar"), camera);
                 Check(!healthBounds.Overlaps(promptBounds) && !ammoBounds.Overlaps(promptBounds), name + " prompt does not cover health or ammo");
                 Check(healthBounds.xMin >= 0f && healthBounds.yMin >= 0f && ammoBounds.xMax <= width && ammoBounds.yMin >= 0f,
                     name + " corner widgets remain on screen");
+                Check(healthBounds.xMax <= ultimateBounds.xMin && ultimateBounds.xMax <= actionBounds.xMin &&
+                    actionBounds.xMax <= ammoBounds.xMin, name + " ultimate, actions and ammo are laid out left to right without overlap");
+                Check(Mathf.Abs(ultimateBounds.center.x - width * 0.5f) < 1f,
+                    name + " ultimate gauge stays horizontally centered");
+                Check(Mathf.Abs(ammoBounds.xMin - actionBounds.xMax - 12f * hud.Canvas.scaleFactor) < 1f,
+                    name + " action bar remains immediately left of the fitted ammo text");
                 camera.Render();
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);

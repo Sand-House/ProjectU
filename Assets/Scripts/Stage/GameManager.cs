@@ -31,6 +31,7 @@ namespace ProjectU
         private readonly List<IPlayerStageSubscriber> playerSubscribers = new List<IPlayerStageSubscriber>();
 #if UNITY_EDITOR
         private GameDebugPanel debugPanel;
+        internal bool IsDebugPanelOpen => debugPanel != null && debugPanel.IsOpen;
 #endif
 
         public IReadOnlyList<StageData> Stages => stages;

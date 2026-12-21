@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,6 +22,9 @@ namespace ProjectU
         [SerializeField] private Image healthFill;
         [SerializeField] private Text ultimateNumber;
         [SerializeField] private Image ultimateFill;
+        [SerializeField] private GameObject ultimateIconWidget;
+        [SerializeField] private Vector2 chargedUltimateNumberPosition = new Vector2(0f, -20f);
+        [SerializeField] private ActionView[] actionViews = Array.Empty<ActionView>();
         [Header("Health State Colors")]
         [SerializeField] private Color healthColor = new Color(0.94f, 0.97f, 1f);
         [SerializeField] private Color lowHealthColor = new Color(1f, 0.28f, 0.24f);
@@ -36,12 +40,7 @@ namespace ProjectU
         [SerializeField] private string ammoFormat = "{0}<size=28><color=#CBD4DF> / {1}</color></size>";
         [Header("Prompt Text")]
         [SerializeField] private string victoryText = "모든 스테이지 클리어";
-        [SerializeField] private string deathText = "플레이어 사망";
-        [SerializeField] private string choosingRewardText = "보상을 선택하여 계속하세요";
-        [SerializeField] private string spawnFailedText = "적 생성 실패 · 설정 확인 후 재시도";
         [SerializeField] private string beforeStageText = "중앙 장치로 이동하세요";
-        [SerializeField] private string afterStageText = "[G] 보상 선택";
-        [SerializeField] private string combatText = "적을 처치하여 다음 웨이브로 진행하세요";
 
         private const string MissingSceneUIMessage = "PlayerHUD requires its scene Canvas and UI references.";
 
@@ -59,6 +58,7 @@ namespace ProjectU
         private string displayedAmmoFormat;
         private int displayedUltimatePercent = -1;
         private bool displayedUltimateReady;
+        private Vector2 ultimateNumberPosition;
         private Rect displayedSafeArea;
         private Vector2Int displayedScreenSize;
         private Image[] hitMarkerArms;
@@ -78,6 +78,7 @@ namespace ProjectU
             interaction = GetComponent<PlayerInteraction>();
             viewReady = canvas != null && safeArea != null && healthWidget != null && ammoWidget != null &&
                 crosshair != null && healthNumber != null && ammoNumber != null && prompt != null && healthFill != null;
+            foreach (ActionView view in actionViews) viewReady &= view != null && view.IsAssigned;
             if (!viewReady)
             {
                 Debug.LogError(MissingSceneUIMessage, this);
@@ -85,6 +86,9 @@ namespace ProjectU
                 return;
             }
             if (hitMarker != null) hitMarkerArms = hitMarker.GetComponentsInChildren<Image>(true);
+            if (ultimateNumber != null) ultimateNumberPosition = ultimateNumber.rectTransform.anchoredPosition;
+            PlayerInputReader reader = GetComponent<PlayerInputReader>();
+            foreach (ActionView view in actionViews) view.SetKeyLabel(reader);
             RefreshPresentation();
             canvas.gameObject.SetActive(isActiveAndEnabled);
         }
@@ -125,9 +129,12 @@ namespace ProjectU
                     displayedAmmoFormat = ammoFormat;
                     // Reserve ammo is unlimited; the denominator is the magazine capacity.
                     ammoNumber.text = string.Format(ammoFormat, current, maximum);
+                    if (ammoWidget.transform is RectTransform ammoRect)
+                        ammoRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Ceil(ammoNumber.preferredWidth));
                 }
             }
             RefreshUltimate();
+            foreach (ActionView view in actionViews) view.Refresh(combat);
             bool showCrosshair = hasHealth && !health.isDead && combat != null && combat.isActiveAndEnabled && !hasInteractionPrompt &&
                 (game == null || (game.isActiveAndEnabled && game.IsGameplayEnabled));
             crosshair.SetActive(showCrosshair);
@@ -169,33 +176,67 @@ namespace ProjectU
 
             int current = ultimateGauge.Current;
             int maximum = ultimateGauge.Max;
-            float ratio = (float)current / maximum;
-            RectTransform fill = ultimateFill.rectTransform;
-            if (fill.anchorMax.x != ratio) fill.anchorMax = new Vector2(ratio, 1f);
+            ultimateFill.fillAmount = (float)current / maximum;
             int percent = (int)(100L * current / maximum);
+            bool full = ultimateGauge.IsFull;
             bool ready = ultimateGauge.CanUse;
+            if (ultimateIconWidget != null)
+            {
+                ultimateIconWidget.SetActive(full);
+                ultimateNumber.rectTransform.anchoredPosition = full ? chargedUltimateNumberPosition : ultimateNumberPosition;
+            }
             if (percent == displayedUltimatePercent && ready == displayedUltimateReady) return;
 
             displayedUltimatePercent = percent;
             displayedUltimateReady = ready;
-            ultimateNumber.text = ready ? $"[Q] {percent}%" : $"{percent}%";
+            ultimateNumber.text = ready && ultimateIconWidget == null ? $"[Q] {percent}%" : $"{percent}%";
             ultimateNumber.color = ultimateFill.color = ready ? new Color(1f, 0.81f, 0.37f) : healthColor;
         }
 
         private void RefreshPrompt(bool hasInteractionPrompt)
         {
-            bool show = game != null && game.isActiveAndEnabled;
-            if (show && hasInteractionPrompt && game.State == StageState.BeforeStage && !game.IsSpawnFailed &&
-                (game.Result == GameResult.None || game.Result == GameResult.Stopped)) show = false;
+            bool show = game != null && game.isActiveAndEnabled && game.State == StageState.BeforeStage &&
+                (game.Result == GameResult.Won || (!hasInteractionPrompt && !game.IsSpawnFailed &&
+                    (game.Result == GameResult.None || game.Result == GameResult.Stopped)));
             prompt.transform.parent.gameObject.SetActive(show);
             if (!show) return;
-            string message = game.Result == GameResult.Won ? victoryText :
-                game.Result == GameResult.Lost ? deathText :
-                game.IsChoosingReward ? choosingRewardText :
-                game.IsSpawnFailed ? spawnFailedText :
-                game.State == StageState.BeforeStage ? beforeStageText :
-                game.State == StageState.AfterStage ? afterStageText : combatText;
+            string message = game.Result == GameResult.Won ? victoryText : beforeStageText;
             if (prompt.text != message) prompt.text = message;
+        }
+
+        [Serializable]
+        private sealed class ActionView
+        {
+            [SerializeField] private PlayerActionSlot slot;
+            [SerializeField] private Image icon;
+            [SerializeField] private Text keyLabel;
+            [SerializeField] private GameObject cooldownOverlay;
+            [SerializeField] private Text cooldownNumber;
+
+            public bool IsAssigned => icon != null && keyLabel != null && cooldownOverlay != null && cooldownNumber != null;
+
+            public void SetKeyLabel(PlayerInputReader reader)
+            {
+                keyLabel.text = reader != null ? reader.GetActionKeyLabel(slot) : string.Empty;
+            }
+
+            public void Refresh(PlayerCombat combat)
+            {
+                PlayerActionBase action = combat != null ? combat.GetAction(slot) : null;
+                icon.gameObject.SetActive(action != null && action.ActionIcon != null);
+                icon.sprite = action != null ? action.ActionIcon : null;
+                keyLabel.gameObject.SetActive(action != null);
+                float remaining = action != null ? action.CooldownRemaining : 0f;
+                bool coolingDown = remaining > 0f;
+                Color iconColor = icon.color;
+                iconColor.a = coolingDown ? 0.25f : 1f;
+                icon.color = iconColor;
+                cooldownOverlay.SetActive(coolingDown);
+                if (!coolingDown) return;
+                string value = remaining >= 1f ? Mathf.Ceil(remaining).ToString("0") :
+                    (Mathf.Ceil(remaining * 10f) / 10f).ToString("0.0");
+                if (cooldownNumber.text != value) cooldownNumber.text = value;
+            }
         }
 
         private void RefreshSafeArea()

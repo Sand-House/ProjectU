@@ -17,6 +17,7 @@ namespace ProjectU
     [DefaultExecutionOrder(110)]
     public abstract class PlayerActionBase : ActionBase, IPlayerStageSubscriber
     {
+        [SerializeField] private Sprite actionIcon;
         [SerializeField] private bool repeatWhileHeld;
         private PlayerCombat combat;
         private PlayerMotor motor;
@@ -45,6 +46,7 @@ namespace ProjectU
         protected override void OnEnable() { base.OnEnable(); stageEvents?.Enable(); }
         protected override void OnDisable() { stageEvents?.Disable(); base.OnDisable(); }
         public abstract PlayerActionSlot Slot { get; }
+        public Sprite ActionIcon => actionIcon;
         public virtual PlayerActionStage Stage => PlayerActionStage.AfterAim;
         public virtual bool RequiresHeldInput => false;
         public bool RepeatWhileHeld => repeatWhileHeld;
