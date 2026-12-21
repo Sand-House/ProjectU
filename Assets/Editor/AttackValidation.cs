@@ -289,9 +289,68 @@ namespace ProjectU.Editor
             Check(Mathf.Abs(grenade.ExplosionRadius - 2f) < 0.001f, "explosion radius independent of projectile size");
             yield return new WaitForSeconds(0.4f);
             Check(explosionInner.Mortal.HP == 88 && explosionOuter.Mortal.HP == 100 && !grenade.IsActive, "fuse explosion, scaled area, deduplication and return");
+            Set(grenade, "maxLifeTime", grenadePrefab.MaxLifeTime);
             var reusedGrenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, null, explosion + Vector3.up * 20f, Vector3.forward);
             Check(!reusedGrenade.HasAttackData && Mathf.Abs(reusedGrenade.ExplosionRadius - 4f) < 0.001f, "grenade reuse resets radius multiplier");
             reusedGrenade.Despawn();
+
+            ProjectileAttackData normalGrenade = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
+            ProjectileAttackData empGrenade = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierEmpGrenadeAttack.asset");
+            var normalLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, normalGrenade), false);
+            var empLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, empGrenade), false);
+            Vector3 contactOrigin = root.transform.position + Vector3.right * 200f;
+            Combatant grenadeAlly = Unit("Grenade Ally", new Vector3(200f, 0f, 1f), Faction.Player);
+            AddHitbox(grenadeAlly, Vector3.zero, false);
+            Combatant triggerOnly = Unit("Grenade Trigger Only", new Vector3(200f, 0f, 2f), Faction.Enemy);
+            Set(triggerOnly, "requireHitbox", true);
+            triggerOnly.GetComponent<Collider>().enabled = false;
+            AddHitbox(triggerOnly, Vector3.zero, false);
+            Combatant grenadeEnemy = Unit("Grenade Contact Enemy", new Vector3(200f, 0f, 7f), Faction.Enemy);
+            Set(grenadeEnemy, "requireHitbox", true);
+            AddHitbox(grenadeEnemy, Vector3.zero, false);
+            Combatant grenadeNearby = Unit("Grenade Nearby Enemy", new Vector3(202f, 0f, 7f), Faction.Enemy);
+            Physics.SyncTransforms();
+            grenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, projectileSource.gameObject, contactOrigin, Vector3.forward, normalLaunch);
+            grenade.GetComponent<Rigidbody>().useGravity = false;
+            yield return new WaitForSeconds(0.35f);
+            Check(grenade.IsActive && !grenade.GetComponent<Rigidbody>().isKinematic &&
+                grenadeEnemy.Mortal.HP == 100 && grenadeAlly.Mortal.HP == 100 && triggerOnly.Mortal.HP == 100,
+                "grenade passes allies and enemy trigger-only hitboxes without detonating");
+            yield return new WaitForSeconds(0.45f);
+            Check(grenadeEnemy.Mortal.HP == 40 && grenadeNearby.Mortal.HP == 40 && grenadeAlly.Mortal.HP == 100 &&
+                triggerOnly.Mortal.HP == 100 && !grenade.IsActive,
+                "grenade enemy physical contact detonates before the fuse and damages each hostile once");
+
+            Vector3 movementOrigin = root.transform.position + new Vector3(220f, 0.5f, 0f);
+            Combatant landingEnemy = Unit("Grenade Landing Enemy", new Vector3(220f, 0f, 3f), Faction.Enemy);
+            Set(landingEnemy, "requireHitbox", true);
+            landingEnemy.GetComponent<BoxCollider>().enabled = false;
+            CapsuleCollider movementCollider = landingEnemy.gameObject.AddComponent<CapsuleCollider>();
+            movementCollider.radius = 0.34f;
+            movementCollider.height = 1.93f;
+            movementCollider.center = Vector3.up * 0.965f;
+            AddHitbox(landingEnemy, Vector3.up * 2.4f, false);
+            Physics.SyncTransforms();
+            grenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, projectileSource.gameObject, movementOrigin, Vector3.forward, empLaunch);
+            grenade.GetComponent<Rigidbody>().useGravity = false;
+            yield return new WaitForSeconds(0.5f);
+            Check(landingEnemy.Mortal.HP == 70 && landingEnemy.IsStunned && !grenade.IsActive,
+                "EMP grenade detonates on the movement capsule below an elevated hitbox and applies area damage and stun");
+
+            Box("Grenade Landing Surface", new Vector3(300f, -0.5f, 0f), new Vector3(20f, 1f, 30f));
+            Vector3 landingOrigin = root.transform.position + new Vector3(300f, 0.65f, -6f);
+            Physics.SyncTransforms();
+            grenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, projectileSource.gameObject, landingOrigin,
+                new Vector3(0f, -0.2f, 1f), normalLaunch);
+            Rigidbody grenadeBody = grenade.GetComponent<Rigidbody>();
+            yield return new WaitForSeconds(1.1f);
+            Check(grenade.IsActive && !grenadeBody.isKinematic &&
+                Mathf.Abs(grenadeBody.position.y - root.transform.position.y - 0.15f) < 0.06f &&
+                grenadeBody.linearVelocity.magnitude < 0.5f && grenadeBody.angularVelocity.magnitude < 3f,
+                $"grenade settles on the floor with Rigidbody damping before its fuse " +
+                $"(linear {grenadeBody.linearVelocity.magnitude:F2} m/s, angular {grenadeBody.angularVelocity.magnitude:F2} rad/s)");
+            yield return new WaitForSeconds(1.7f);
+            Check(!grenade.IsActive, "settled grenade still explodes on its normal fuse and returns to the pool");
 
             Combatant cancelSource = Unit("Cancel Source", Vector3.right * 100f, Faction.Player);
             HitscanAttackData delayed = Data<HitscanAttackData>(10f);

@@ -24,6 +24,11 @@ namespace ProjectU
 
         protected override void OnImpact(Collision collision)
         {
+            if (HasAttackData && AttackInfo.Damage.CanHit(collision.collider.GetComponentInParent<Combatant>()))
+            {
+                EndFlight();
+                return;
+            }
             if (bounceSfx == null || Time.timeAsDouble < nextBounceSoundAt ||
                 collision.relativeVelocity.magnitude < minimumBounceSpeed) return;
             nextBounceSoundAt = Time.timeAsDouble + bounceSoundInterval;
@@ -32,15 +37,21 @@ namespace ProjectU
 
         protected override void OnLifeTimeExpired()
         {
-            SfxPlayer.Play3D(AttackInfo.ImpactSfx, transform.position);
-            if (HasAttackData)
-                DamageResolver.ApplyArea(AttackInfo.Damage, Physics.OverlapSphere(transform.position, ExplosionRadius,
-                    AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide));
-            Body.linearVelocity = Vector3.zero;
-            Body.angularVelocity = Vector3.zero;
+            Vector3 position = Body.position;
+            if (!Body.isKinematic)
+            {
+                Body.linearVelocity = Vector3.zero;
+                Body.angularVelocity = Vector3.zero;
+            }
             Body.isKinematic = true;
+            transform.position = position;
             HitCollider.enabled = false;
             if (bodyVisual != null) bodyVisual.enabled = false;
+            SfxPlayer.Play3D(AttackInfo.ImpactSfx, position);
+            if (HasAttackData)
+                DamageResolver.ApplyArea(AttackInfo.Damage, Physics.OverlapSphere(position, ExplosionRadius,
+                    AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide));
+            if (!IsActive) return;
             if (explosionVisual == null) Despawn();
             else StartCoroutine(ShowExplosion());
         }

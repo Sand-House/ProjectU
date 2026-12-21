@@ -124,8 +124,8 @@ Rigidbody:
   m_GameObject: {fileID: 2739142765425153546}
   serializedVersion: 5
   m_Mass: 0.4
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
+  m_LinearDamping: 0.55
+  m_AngularDamping: 15
   m_CenterOfMass: {x: 0, y: 0, z: 0}
   m_InertiaTensor: {x: 1, y: 1, z: 1}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}

@@ -159,7 +159,12 @@ namespace ProjectU
         {
             if (!IsActive || expired) return;
             elapsed += Time.deltaTime;
-            if (elapsed < EffectiveLifeTime) return;
+            if (elapsed >= EffectiveLifeTime) EndFlight();
+        }
+
+        protected void EndFlight()
+        {
+            if (!IsActive || expired) return;
             expired = true;
             OnLifeTimeExpired();
         }
