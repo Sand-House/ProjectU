@@ -620,8 +620,54 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35347e3d28d748eca9e1b8dad3f8ff16, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SfxPlayer
-  minDistance: 2
-  maxDistance: 35
+  masterVolume: 1
+  clipVolumes:
+  - clip: {fileID: 8300000, guid: faa9d1ffa7446d04187854e258cb56d2, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: f9894683eabd3fe44a171913a2410836, type: 3}
+    volume: 0.15
+  - clip: {fileID: 8300000, guid: fd2458535ce308441b3fefe6155c1af8, type: 3}
+    volume: 0.15
+  - clip: {fileID: 8300000, guid: fe1390922cda55445b3f1f9b9955895d, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 46f0cc8c607854547b7358a1fc4c07af, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: b7c6f8b5418ec3b40a68ce894842ff5e, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 426f0c10632b1e34391df9b83e030276, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: a083d7d68db2db24bbbc75174a173306, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 3d22e7d317324df4b865a4463175277d, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 422b58e8bbc2b0c45932bbd867dc152b, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 577a7ad6b5e17ae4181deeb0a1556cfa, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 6ad8d8d543b0e254dbc79b25b20c7fd6, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 2e2d51daacf90db4e8e740d5232e3aab, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: f3b133290aa7138428be95ca24da2ff2, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 8353aeb67332bf344ab64eacfbbdd6f7, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 6668d63aaad96214995a3336694009ee, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 805875c8dd68307418b9cefaed1b5a93, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 0aac72c48027bda4aad12e0ec1c96338, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 24d34af93b080bb4ab62445d9f2af205, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: 6911535b40fdd334fa737c549e660caa, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: 81c7da697720a7d489fcd69e1caa6779, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: 469cff0aeae4ebf43a7b6f71e48132f0, type: 3}
+    volume: 0.5
+  minDistance: 5
+  maxDistance: 50
 --- !u!114 &83339671
 MonoBehaviour:
   m_ObjectHideFlags: 0

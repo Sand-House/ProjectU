@@ -7,6 +7,20 @@ namespace ProjectU
     [DefaultExecutionOrder(-300), DisallowMultipleComponent]
     public sealed class SfxPlayer : MonoBehaviour
     {
+        [System.Serializable]
+        private sealed class ClipVolume
+        {
+            [SerializeField] private AudioClip clip;
+            [SerializeField, Range(0f, 1f)] private float volume = 1f;
+
+            public AudioClip Clip => clip;
+            public float Volume => Mathf.Clamp01(volume);
+        }
+
+        [Header("Volume")]
+        [SerializeField, Range(0f, 1f)] private float masterVolume = 1f;
+        [SerializeField] private ClipVolume[] clipVolumes = System.Array.Empty<ClipVolume>();
+        [Header("Spatial Audio")]
         [SerializeField, Min(0.01f)] private float minDistance = 2f;
         [SerializeField, Min(0.01f)] private float maxDistance = 35f;
 
@@ -72,10 +86,21 @@ namespace ProjectU
             output.minDistance = Mathf.Max(0.01f, minDistance);
             output.maxDistance = Mathf.Max(output.minDistance, maxDistance);
             output.clip = clip;
+            output.volume = GetVolume(clip);
             voice.PlaybackId = ++nextPlaybackId;
             voice.StartedFrame = Time.frameCount;
             output.Play();
             return voice.PlaybackId;
+        }
+
+        private float GetVolume(AudioClip clip)
+        {
+            float master = Mathf.Clamp01(masterVolume);
+            if (clipVolumes == null) return master;
+            foreach (ClipVolume setting in clipVolumes)
+                if (setting != null && setting.Clip == clip)
+                    return master * setting.Volume;
+            return master;
         }
 
         private void OnDisable()

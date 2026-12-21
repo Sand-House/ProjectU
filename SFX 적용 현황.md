@@ -71,6 +71,7 @@
 ## 3. 음원 연결 및 검증
 
 - 공격 에셋 위치는 `Assets/Data/Attacks/`, 적 프리팹 위치는 `Assets/Prefabs/Enemies/`, 수류탄 프리팹 위치는 `Assets/Prefabs/Projectiles/`이다. Soldier의 액션과 `SoilderSfx`는 `SampleScene`의 Player에 연결되어 있다.
-- 발걸음은 Soldier의 전·후·좌·우 이동 클립에 넣은 좌우 발 접지 Animation Event가 발생할 때 네 클립 중 하나를 무작위로 선택한다. `SoilderFootstepEvents`는 블렌드 트리에서 가중치가 가장 높은 클립의 이벤트를 `SoilderSfx`로 전달하며, 지상에서 실제 이동 중일 때 재생한다. 임포트한 클립은 선로딩을 활성화했다. 그룹별 음량 제어용 AudioMixer는 현재 미구현 상태다.
-- 최초 음원 연결 시 Unity SFX 검증 88개를 통과했다. 이번 Unity 6000.3.25f1 `SampleScene` 검증은 112개를 통과했다. 4개 이동 클립의 좌우 발 접지 이벤트 8개, 8방향 실제 이동 시 접지 이벤트와 2D 음원 재생의 대응, 대각선 중복 방지, 이벤트 비활성화·정지·점프·대시 중 발걸음 미재생을 확인했다. 수동 청취와 믹싱은 추후 작업이다.
+- 발걸음은 Soldier의 전·후·좌·우 이동 클립에 넣은 좌우 발 접지 Animation Event가 발생할 때 네 클립 중 하나를 무작위로 선택한다. `SoilderFootstepEvents`는 블렌드 트리에서 가중치가 가장 높은 클립의 이벤트를 `SoilderSfx`로 전달하며, 지상에서 실제 이동 중일 때 재생한다. 임포트한 클립은 선로딩을 활성화했다.
+- Game Manager의 `SfxPlayer` → `Master Volume`에서 전체 SFX 음량을, `Clip Volumes`의 각 AudioClip → `Volume`에서 개별 음량을 0~1 범위로 조절한다. 두 값의 곱이 재생 음량에 적용되며 3D 사운드는 거리 감쇠를 함께 사용한다. 저장된 씬의 Master Volume은 1, EnemyDown·EnemyLand는 0.15, Land·SoilderUltimateOn/Off·StrikerAttackReady/Execute는 0.5이며 나머지는 1이다. Min Distance는 5m, Max Distance는 50m로 설정되어 있다. 현재 Logarithmic Rolloff에서 Max Distance는 거리 감쇠에 적용되지 않는다.
+- 최초 음원 연결 시 Unity SFX 검증 88개, 발 접지 Animation Event 적용 후 112개를 통과했다. 음량 설정 추가 직후와 사용자가 조정한 저장값을 적용한 Unity 6000.3.25f1 `SampleScene` SFX 검증은 각각 116개를 통과했다. 개별 음량과 전체 음량의 곱, 2D·3D 및 재사용 AudioSource의 음량 설정, 등록되지 않은 클립의 전체 음량 적용을 확인했다. 수동 청취와 음량 조율은 추후 작업이다.
 - 클래스와 실행 흐름에 대한 설명은 [전투 효과음 기능 문서](Docs/09-sfx.pdf)를 참고한다.

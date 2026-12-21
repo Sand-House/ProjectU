@@ -105,6 +105,7 @@ namespace ProjectU.Editor
             SfxPlayer.Play2D(null);
             SfxPlayer.Play3D(null, Vector3.one);
             Check(playback.GetComponentsInChildren<AudioSource>().Length == 0, "null clip has no playback or allocation");
+            ValidateVolumeSettings();
 
             var primary = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire);
             var rifleData = Instantiate((HitscanAttackData)primary.Attack.Data);
@@ -399,6 +400,59 @@ namespace ProjectU.Editor
             player.Mortal.Dead();
             yield return new WaitForSecondsRealtime(0.05f);
             Check(Voice(death, false) != null && game.Result == GameResult.Lost, "player death plays 2D on actual loss");
+        }
+
+        private void ValidateVolumeSettings()
+        {
+            var serialized = new SerializedObject(playback);
+            var master = serialized.FindProperty("masterVolume");
+            var settings = serialized.FindProperty("clipVolumes");
+            var configured = new HashSet<AudioClip>();
+            for (int i = 0; i < settings.arraySize; i++)
+            {
+                var setting = settings.GetArrayElementAtIndex(i);
+                configured.Add((AudioClip)setting.FindPropertyRelative("clip").objectReferenceValue);
+            }
+            AudioClip[] imported = AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Sound" })
+                .Select(guid => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid))).ToArray();
+            Check(imported.Length == 22 && configured.SetEquals(imported) && settings.arraySize == configured.Count,
+                "all imported SFX have one adjustable clip volume");
+
+            var first = settings.GetArrayElementAtIndex(0);
+            var second = settings.GetArrayElementAtIndex(1);
+            var firstClip = (AudioClip)first.FindPropertyRelative("clip").objectReferenceValue;
+            var secondClip = (AudioClip)second.FindPropertyRelative("clip").objectReferenceValue;
+            var firstVolume = first.FindPropertyRelative("volume");
+            var secondVolume = second.FindPropertyRelative("volume");
+            float savedMaster = master.floatValue;
+            float savedFirst = firstVolume.floatValue;
+            float savedSecond = secondVolume.floatValue;
+            master.floatValue = 0.5f;
+            firstVolume.floatValue = 0.4f;
+            secondVolume.floatValue = 0.8f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            long firstId = SfxPlayer.Play3D(firstClip, Vector3.one);
+            AudioSource firstVoice = Voice(firstClip, true);
+            Check(firstVoice != null && Mathf.Approximately(firstVoice.volume, 0.2f),
+                "3D playback multiplies master and clip volumes");
+            SfxPlayer.Stop(firstId);
+            SfxPlayer.Play2D(secondClip);
+            AudioSource secondVoice = Voice(secondClip, false);
+            Check(secondVoice == firstVoice && Mathf.Approximately(secondVoice.volume, 0.4f),
+                "reused voice applies the new clip volume in 2D");
+            secondVoice.Stop();
+
+            var unconfigured = AudioClip.Create("Volume fallback fixture", 8000, 1, 8000, false);
+            long fallbackId = SfxPlayer.Play3D(unconfigured, Vector3.zero);
+            Check(Mathf.Approximately(Voice(unconfigured, true).volume, 0.5f),
+                "a clip without a volume entry uses the master volume");
+            SfxPlayer.Stop(fallbackId);
+
+            master.floatValue = savedMaster;
+            firstVolume.floatValue = savedFirst;
+            secondVolume.floatValue = savedSecond;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private void ValidateFootstepEvents(Animator animator)
