@@ -9,7 +9,7 @@ namespace ProjectU
     [DefaultExecutionOrder(-200), DisallowMultipleComponent, RequireComponent(typeof(Mortal))]
     public sealed class CrowdControl : MonoBehaviour
     {
-        private const float MinAttackSpeedMultiplier = 0.01f;
+        internal const float MinAttackSpeedMultiplier = 0.01f;
 
         public sealed class Effect
         {
@@ -48,6 +48,17 @@ namespace ProjectU
         }
 
         public Effect ApplyStun(float duration) => Apply(CrowdControlType.Stun, duration, 1f, 1f);
+
+        public Effect Apply(in CrowdControlData data)
+        {
+            if (data.Duration <= 0f) return null;
+            return data.Type switch
+            {
+                CrowdControlType.Slow => ApplySlow(data.MoveSpeedMultiplier, data.AttackSpeedMultiplier, data.Duration),
+                CrowdControlType.Stun => ApplyStun(data.Duration),
+                _ => null
+            };
+        }
 
         private Effect Apply(CrowdControlType type, float? duration, float moveSpeedMultiplier, float attackSpeedMultiplier)
         {

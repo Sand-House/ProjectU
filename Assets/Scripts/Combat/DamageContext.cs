@@ -12,7 +12,7 @@ namespace ProjectU
         public AttackTargetRule TargetRule { get; }
         public float Damage { get; }
         public int UltimateChargeOnHit { get; }
-        public float StunDuration { get; }
+        public CrowdControlData CrowdControl { get; }
         public bool CanCritical { get; }
         public float CriticalMultiplier { get; }
         public int HitMask { get; }
@@ -29,7 +29,7 @@ namespace ProjectU
             double damage = data != null ? (double)data.Damage * AttackDataBase.FiniteAtLeast(damageMultiplier, 0f) + additiveDamage : 0d;
             Damage = (float)System.Math.Clamp(damage, 0d, int.MaxValue);
             UltimateChargeOnHit = data != null ? data.UltimateChargeOnHit : 0;
-            StunDuration = data != null ? data.StunDuration : 0f;
+            CrowdControl = data != null ? data.CrowdControl : default;
             CanCritical = data != null && data.CanCritical;
             float criticalOverride = AttackDataBase.FiniteAtLeast(criticalMultiplierOverride, 0f);
             CriticalMultiplier = data == null ? 1f : criticalOverride >= 1f ? criticalOverride : data.CriticalMultiplier;

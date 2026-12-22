@@ -12,7 +12,8 @@ namespace ProjectU
             var action = FindAction<SoilderSkill1Action>(player);
             return action != null && action.UsesGrenadeProjectile &&
                 empAttack != null && empAttack.ProjectilePrefab is ProjectileGrenade &&
-                empAttack.StunDuration > 0f && empAttack.Damage < action.Attack.Data.Damage;
+                empAttack.CrowdControl.Type == CrowdControlType.Stun && empAttack.CrowdControl.Duration > 0f &&
+                empAttack.Damage < action.Attack.Data.Damage;
         }
 
         public override void Apply(GameObject player) =>

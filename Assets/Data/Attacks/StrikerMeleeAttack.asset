@@ -13,6 +13,12 @@ MonoBehaviour:
   m_Name: StrikerMeleeAttack
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.MeleeAttackData
   damage: 1
+  crowdControl:
+    type: 0
+    duration: 0
+    moveSpeedMultiplier: 1
+    attackSpeedMultiplier: 1
+  legacyStunDuration: 0
   canCritical: 0
   criticalMultiplier: 2
   targetRule: 0

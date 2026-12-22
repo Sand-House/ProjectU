@@ -21,8 +21,8 @@ namespace ProjectU
             bool earnsCharge = context.UltimateChargeOnHit > 0 &&
                 context.SourceFaction == Faction.Player && target.Faction == Faction.Enemy;
             int appliedDamage = target.Mortal.TakeDamage(CalculateDamage(context, critical), context.Attacker);
-            if (context.StunDuration > 0f && target != null && target.IsAlive)
-                target.CrowdControl.ApplyStun(context.StunDuration);
+            if (context.CrowdControl.Duration > 0f && target != null && target.IsAlive)
+                target.CrowdControl.Apply(context.CrowdControl);
             if (appliedDamage <= 0 || context.Source == null) return appliedDamage;
             if (earnsCharge && context.Source.TryGetComponent(out PlayerUltimateGauge gauge))
                 gauge.ChargeFromHit(context.UltimateChargeOnHit);

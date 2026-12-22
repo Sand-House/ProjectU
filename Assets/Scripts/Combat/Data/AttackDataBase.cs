@@ -1,14 +1,18 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace ProjectU
 {
-    public abstract class AttackDataBase : ScriptableObject
+    public abstract class AttackDataBase : ScriptableObject, ISerializationCallbackReceiver
     {
         [SerializeField, Min(0f)] private float damage = 20f;
         [SerializeField, Min(0), Tooltip("Ultimate charge points per enemy that takes damage from this player attack.")]
         private int ultimateChargeOnHit;
-        [SerializeField, Min(0f), Tooltip("Stun duration in game seconds for each surviving target hit.")]
-        private float stunDuration;
+        [SerializeField, Tooltip("Crowd control applied to each surviving target hit.")]
+        private CrowdControlData crowdControl = new CrowdControlData(CrowdControlType.Slow, 0f);
+        // Preserve older attack assets until they are deserialized and saved in the new format.
+        [SerializeField, HideInInspector, FormerlySerializedAs("stunDuration")]
+        private float legacyStunDuration;
         [SerializeField] private bool canCritical;
         [SerializeField, Min(1f)] private float criticalMultiplier = 2f;
         [SerializeField] private AttackTargetRule targetRule = AttackTargetRule.Hostile;
@@ -19,7 +23,7 @@ namespace ProjectU
 
         public float Damage => FiniteAtLeast(damage, 0f);
         public int UltimateChargeOnHit => Mathf.Max(0, ultimateChargeOnHit);
-        public float StunDuration => FiniteAtLeast(stunDuration, 0f);
+        public CrowdControlData CrowdControl => crowdControl;
         public bool CanCritical => canCritical;
         public float CriticalMultiplier => FiniteAtLeast(criticalMultiplier, 1f);
         public AttackTargetRule TargetRule => targetRule;
@@ -30,8 +34,17 @@ namespace ProjectU
         {
             damage = Damage;
             ultimateChargeOnHit = UltimateChargeOnHit;
-            stunDuration = StunDuration;
+            crowdControl.Validate();
             criticalMultiplier = CriticalMultiplier;
+        }
+
+        void ISerializationCallbackReceiver.OnBeforeSerialize() { }
+
+        void ISerializationCallbackReceiver.OnAfterDeserialize()
+        {
+            if (crowdControl.Duration <= 0f && FiniteAtLeast(legacyStunDuration, 0f) > 0f)
+                crowdControl = new CrowdControlData(CrowdControlType.Stun, legacyStunDuration);
+            legacyStunDuration = 0f;
         }
 
         internal static float FiniteAtLeast(float value, float minimum)

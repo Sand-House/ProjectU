@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 
@@ -25,8 +27,33 @@ namespace ProjectU.Editor
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Run attack validation from Edit mode.");
+            ValidateLegacyCrowdControl();
             SessionState.SetBool(Running, true);
             EditorApplication.EnterPlaymode();
+        }
+
+        private static void ValidateLegacyCrowdControl()
+        {
+            string path = AssetDatabase.GenerateUniqueAssetPath("Assets/LegacyCrowdControlValidation.asset");
+            string original = File.ReadAllText("Assets/Data/Attacks/SoldierEmpGrenadeAttack.asset");
+            string legacy = Regex.Replace(original, @"(?m)^  crowdControl:\r?\n(?:    [^\r\n]*\r?\n)+  legacyStunDuration: 0\r?$",
+                "  stunDuration: 1.5");
+            if (legacy == original)
+                throw new InvalidOperationException("Could not prepare legacy crowd control asset.");
+            try
+            {
+                File.WriteAllText(path, legacy);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                var data = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>(path);
+                if (data == null || data.CrowdControl.Type != CrowdControlType.Stun ||
+                    data.CrowdControl.Duration != 1.5f)
+                    throw new InvalidOperationException("Legacy stun duration did not migrate into crowd control data.");
+                Debug.Log("LEGACY CROWD CONTROL MIGRATION PASSED");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
         }
 
         internal static void Finish(int code)
@@ -85,6 +112,8 @@ namespace ProjectU.Editor
             Check(AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/TempPrimaryFire.asset").SpreadAngle == 3f &&
                 AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset").SpreadAngle == 3f,
                 "saved hitscan assets preserve their three-degree spread angles");
+            IEnumerator crowdControl = ValidateCrowdControl();
+            while (crowdControl.MoveNext()) yield return crowdControl.Current;
             var bare = new GameObject("Required Components");
             bare.transform.SetParent(root.transform, false);
             bare.AddComponent<HitscanAttack>();
@@ -697,6 +726,33 @@ namespace ProjectU.Editor
                 Destroy(pixels);
                 Destroy(observer);
             }
+        }
+
+        private IEnumerator ValidateCrowdControl()
+        {
+            HitscanAttackData data = Data<HitscanAttackData>(10f);
+            Set(data, "crowdControl", new CrowdControlData(CrowdControlType.Slow, 0.3f, 0.5f, 0.75f));
+            Combatant source = Unit("CC Source", Vector3.right * 500f, Faction.Player);
+            Combatant target = Unit("CC Target", Vector3.right * 502f, Faction.Enemy);
+            Combatant ally = Unit("CC Ally", Vector3.right * 504f, Faction.Player);
+            var context = new DamageContext(source, data);
+            Set(data, "crowdControl", new CrowdControlData(CrowdControlType.Slow, 0f));
+            Check(context.CrowdControl.Type == CrowdControlType.Slow && context.CrowdControl.Duration == 0.3f &&
+                data.CrowdControl.Duration == 0f, "attack snapshots crowd control independently of asset edits");
+            Check(DamageResolver.Apply(context, ally) == 0 && ally.CrowdControl.MoveSpeedMultiplier == 1f,
+                "crowd control respects attack target filtering");
+            Check(DamageResolver.Apply(context, target) == 10 && target.Mortal.HP == 90 && !target.IsStunned &&
+                target.CrowdControl.MoveSpeedMultiplier == 0.5f && target.CrowdControl.AttackSpeedMultiplier == 0.75f,
+                "on-hit slow applies movement and attack multipliers");
+            yield return new WaitForSeconds(0.35f);
+            Check(target.CrowdControl.MoveSpeedMultiplier == 1f && target.CrowdControl.AttackSpeedMultiplier == 1f,
+                "on-hit slow expires in game time");
+            DamageResolver.Apply(new DamageContext(source, data), target);
+            Check(!target.IsStunned && target.CrowdControl.MoveSpeedMultiplier == 1f &&
+                target.CrowdControl.AttackSpeedMultiplier == 1f, "zero-duration crowd control is disabled");
+            Destroy(source.gameObject);
+            Destroy(target.gameObject);
+            Destroy(ally.gameObject);
         }
 
         private Transform Origin(Combatant source, Vector3 localPosition)

@@ -701,8 +701,8 @@ namespace ProjectU.Editor
             skill.enabled = true;
             RewardCardValidation.Check(draw().Contains(emp) && tryApply(emp) && !tryApply(emp) && !draw().Contains(emp),
                 "EMP is offered and can be acquired once per run");
-            RewardCardValidation.Check(attack.Data.Damage == 30f && attack.Data.StunDuration == 1.5f &&
-                tacticalData.Damage == 60f && tacticalData.StunDuration == 0f,
+            RewardCardValidation.Check(attack.Data.Damage == 30f && attack.Data.CrowdControl.Type == CrowdControlType.Stun &&
+                attack.Data.CrowdControl.Duration == 1.5f && tacticalData.Damage == 60f && tacticalData.CrowdControl.Duration == 0f,
                 "EMP switches attack data to lower damage and stun without editing the tactical asset");
             yield return new WaitForSeconds(skill.CooldownRemaining + Time.deltaTime);
             IEnumerator blast = VerifyGrenadeBlast(combat, attack, 4f, 30, 2.5f, 1.5f);
@@ -753,16 +753,17 @@ namespace ProjectU.Editor
         }
 
         private static IEnumerator VerifyGrenadeBlast(PlayerCombat combat, ProjectileAttack attack, float radius, float damage,
-            float fuse = 1.5f, float stunDuration = 0f)
+            float fuse = 1.5f, float duration = 0f)
         {
             RewardCardValidation.Check(combat.TryStartAction(PlayerActionSlot.Skill1), "the upgraded Skill1 launches a grenade");
             yield return null;
             var grenade = (ProjectileGrenade)attack.LastProjectile;
             RewardCardValidation.Check(grenade != null && grenade.IsActive && Mathf.Approximately(grenade.ExplosionRadius, radius) &&
                 Mathf.Approximately(grenade.AttackInfo.Damage.Damage, damage) && Mathf.Approximately(grenade.EffectiveLifeTime, fuse) &&
-                Mathf.Approximately(grenade.AttackInfo.Damage.StunDuration, stunDuration) &&
+                Mathf.Approximately(grenade.AttackInfo.Damage.CrowdControl.Duration, duration) &&
+                (duration <= 0f || grenade.AttackInfo.Damage.CrowdControl.Type == CrowdControlType.Stun) &&
                 grenade.MaxLifeTime == 2.5f && grenade.AttackInfo.Damage.UltimateChargeOnHit == attack.Data.UltimateChargeOnHit,
-                $"the shot has radius {radius} m, damage {damage}, fuse {fuse}, stun {stunDuration} and the saved hit charge");
+                $"the shot has radius {radius} m, damage {damage}, fuse {fuse}, stun {duration} and the saved hit charge");
 
             var body = grenade.GetComponent<Rigidbody>();
             body.linearVelocity = Vector3.zero;
@@ -796,13 +797,13 @@ namespace ProjectU.Editor
                     targets[3].Mortal.HP == targetHealth - appliedDamage &&
                     targets[1].Mortal.HP == targetHealth && targets[2].Mortal.HP == targetHealth,
                     $"the {radius} meter blast deals exactly {appliedDamage} damage once to each hostile unit in range");
-                RewardCardValidation.Check(targets[0].IsStunned == (stunDuration > 0f) &&
-                    targets[3].IsStunned == (stunDuration > 0f) && !targets[1].IsStunned && !targets[2].IsStunned,
+                RewardCardValidation.Check(targets[0].IsStunned == (duration > 0f) &&
+                    targets[3].IsStunned == (duration > 0f) && !targets[1].IsStunned && !targets[2].IsStunned,
                     "only surviving hostile targets in range receive the configured stun");
-                if (stunDuration > 0f)
+                if (duration > 0f)
                 {
                     double stunnedAt = Time.timeAsDouble;
-                    yield return new WaitForSeconds(stunDuration * 0.5f);
+                    yield return new WaitForSeconds(duration * 0.5f);
                     float previousScale = Time.timeScale;
                     Time.timeScale = 0f;
                     try
@@ -812,10 +813,10 @@ namespace ProjectU.Editor
                             "EMP stun persists while game time is paused");
                     }
                     finally { Time.timeScale = previousScale; }
-                    double end = stunnedAt + stunDuration + 0.25f;
+                    double end = stunnedAt + duration + 0.25f;
                     while (targets[0].IsStunned && Time.timeAsDouble < end) yield return null;
                     RewardCardValidation.Check(!targets[0].IsStunned && !targets[3].IsStunned &&
-                        Math.Abs(Time.timeAsDouble - stunnedAt - stunDuration) <= 2 * Time.deltaTime + 0.01f,
+                        Math.Abs(Time.timeAsDouble - stunnedAt - duration) <= 2 * Time.deltaTime + 0.01f,
                         "EMP stun expires at the configured game-time duration");
                 }
             }

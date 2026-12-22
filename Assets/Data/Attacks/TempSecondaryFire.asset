@@ -14,6 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileAttackData
   damage: 50
   ultimateChargeOnHit: 90
+  crowdControl:
+    type: 0
+    duration: 0
+    moveSpeedMultiplier: 1
+    attackSpeedMultiplier: 1
+  legacyStunDuration: 0
   canCritical: 0
   criticalMultiplier: 2
   targetRule: 0
