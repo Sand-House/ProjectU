@@ -5,6 +5,9 @@ namespace ProjectU
 {
     public sealed class ProjectileGrenade : ProjectileBase
     {
+        private const float ExplosionVisualDuration = 0.2f;
+        private const float InitialExplosionScale = 0.1f;
+
         [SerializeField, Min(0.1f)] private float explosionRadius = 4f;
         [SerializeField] private Transform explosionVisual;
         [SerializeField] private Renderer bodyVisual;
@@ -60,10 +63,10 @@ namespace ProjectU
         {
             explosionVisual.gameObject.SetActive(true);
             float time = 0f;
-            while (time < 0.2f)
+            while (time < ExplosionVisualDuration)
             {
                 // Account for the prefab root scale: the displayed radius is world-space.
-                float diameter = ExplosionRadius * 2f * Mathf.Lerp(0.1f, 1f, time / 0.2f);
+                float diameter = ExplosionRadius * 2f * Mathf.Lerp(InitialExplosionScale, 1f, time / ExplosionVisualDuration);
                 explosionVisual.localScale = Vector3.one * diameter / transform.lossyScale.x;
                 time += Time.deltaTime;
                 yield return null;

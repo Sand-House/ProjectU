@@ -86,6 +86,18 @@ namespace ProjectU.Editor
             EnemyAI gunnerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.GunnerPrefabPath).GetComponent<EnemyAI>();
             EnemyAI strikerUpgrade = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerUpgradePrefabPath).GetComponent<EnemyAI>();
             EnemyAI gunnerUpgrade = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.GunnerUpgradePrefabPath).GetComponent<EnemyAI>();
+            Check(new SerializedObject(strikerPrefab.GetComponent<EnemyCombat>()).FindProperty("actions") == null,
+                "enemy combat action order is runtime data only");
+            GameObject unconfigured = new GameObject("Enemy Combat Without Unit Data");
+            fixtures.Add(unconfigured);
+            unconfigured.SetActive(false);
+            EnemyCombat unconfiguredCombat = unconfigured.AddComponent<EnemyCombat>();
+            unconfigured.AddComponent<EnemyMeleeAttack>();
+            unconfigured.AddComponent<EnemyProjectileAttack>();
+            Check(unconfigured.GetComponent<UnitDataContainer>() != null, "enemy combat requires a unit data container");
+            unconfigured.SetActive(true);
+            Check(!unconfiguredCombat.enabled && unconfiguredCombat.Actions.Count == 0, "missing unit data prevents combat initialization");
+            unconfigured.SetActive(false);
             EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
             Check(savedManager != null && savedManager.Entries.Count == 4 && savedManager.Spawners.Count == 4 &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.Striker && entry.Prefab == strikerPrefab) &&
@@ -110,6 +122,7 @@ namespace ProjectU.Editor
             Check(mixedManager.TrySpawnWave(mixedWave, out EnemyAI[] mixedEnemies) && mixedEnemies.Length == 4 && emptyPool.TotalCount > 0 &&
                 mixedEnemies.Count(enemy => enemy.GetComponent<ProjectileAttack>().Pool == emptyPool) == 2,
                 "mixed wave registers the projectile in an empty pool and binds both shooters");
+            Check(mixedEnemies.All(UsesUnitActions), "spawned combat actions are derived from the unit data attack assets in order");
             foreach (EnemyAI enemy in mixedEnemies)
             {
                 enemy.gameObject.SetActive(false);
@@ -205,6 +218,13 @@ namespace ProjectU.Editor
             Check(upgradeData != null && upgradeData.TryValidate(out _) && savedManager.CanSpawnStage(upgradeData, out _),
                 "shared catalog resolves all upgraded stage waves");
             Check(EnemyCount() == 0, "data and manager do not execute a stage automatically");
+            Check(savedManager.TrySpawnWave(upgradeData.Waves[0], out EnemyAI[] upgradedEnemies) && upgradedEnemies.All(UsesUnitActions),
+                "upgraded enemies derive their combat actions from their own unit data");
+            foreach (EnemyAI enemy in upgradedEnemies)
+            {
+                enemy.gameObject.SetActive(false);
+                Destroy(enemy.gameObject);
+            }
 
             var permutations = new HashSet<string>();
             UnityEngine.Random.State previousRandom = UnityEngine.Random.state;
@@ -269,6 +289,13 @@ namespace ProjectU.Editor
             Check(!savedManager.TrySpawnWave(new WaveData(0), out _), "empty wave rejected");
             Check(!new WaveData(2, Group(2)).TryValidate(false, out _), "nonfinal threshold cannot skip a wave immediately");
             Check(new WaveData(999, Group(2)).TryValidate(true, out _), "final wave threshold is unused authoring data");
+        }
+
+        private static bool UsesUnitActions(EnemyAI enemy)
+        {
+            EnemyUnitData unit = enemy.GetComponent<UnitDataContainer>().UnitData;
+            return enemy.Combat.Actions.Count == unit.Attacks.Count && enemy.Combat.Actions.Select(action => ((EnemyAttackAction)action).Attack.Data)
+                .SequenceEqual(unit.Attacks.Select(settings => settings.Data));
         }
 
         private static EnemySpawnGroup Group(int count, EnemyType type = EnemyType.TempEnemy)

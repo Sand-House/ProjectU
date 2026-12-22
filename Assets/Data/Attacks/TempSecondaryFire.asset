@@ -21,6 +21,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   projectilePrefab: {fileID: 2135943712521666338, guid: 3f933023557cfe34e83c53cab4ca899d, type: 3}
+  speed: 10
+  lifetime: 5
   piercesEnemies: 0
   sizeMultiplier: 1
   explosionRadiusMultiplier: 1

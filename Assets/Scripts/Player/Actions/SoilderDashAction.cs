@@ -17,7 +17,7 @@ namespace ProjectU
         protected override bool CheckRequirements(in ActionContext request)
             => Motor != null && Motor.CanDashIgnoringActionLock &&
                 (!request.HasDirection || (AttackDataBase.IsFinite(request.Direction) &&
-                    new Vector2(request.Direction.x, request.Direction.z).sqrMagnitude > 0.0001f)) &&
+                    new Vector2(request.Direction.x, request.Direction.z).sqrMagnitude > PlayerCombat.MinDashDirectionSqrMagnitude)) &&
                 (StaminaCost == 0f || (Stamina != null && Stamina.isActiveAndEnabled && Stamina.CanConsume(StaminaCost)));
 
         protected override ActionResult ExecuteCore(in ActionContext request)

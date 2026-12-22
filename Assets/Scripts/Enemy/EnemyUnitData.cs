@@ -7,6 +7,8 @@ namespace ProjectU
     [CreateAssetMenu(menuName = "ProjectU/Enemy/Unit Data")]
     public sealed class EnemyUnitData : ScriptableObject
     {
+        private const float MinAttackSpeedMultiplier = 0.01f;
+
         internal const float BaseAttackDamage = 1f;
 
         [Serializable]
@@ -34,7 +36,7 @@ namespace ProjectU
         private float moveSpeed = 3.5f;
         [SerializeField, Min(0f), Tooltip("Damage dealt by this unit's attacks, which have a base damage of 1.")]
         private float attackMultiplier = 1f;
-        [SerializeField, Min(0.01f), Tooltip("Divides attack windup, recovery and cooldown. 1 uses the action's base timings.")]
+        [SerializeField, Min(MinAttackSpeedMultiplier), Tooltip("Divides attack windup, recovery and cooldown. 1 uses the action's base timings.")]
         private float attackSpeed = 1f;
         [Header("Spawn")]
         [SerializeField, Min(0f)] private float landDuration = 0.6f;
@@ -53,7 +55,7 @@ namespace ProjectU
         public int MaxHealth => Mathf.Max(1, maxHealth);
         public float MoveSpeed => AttackDataBase.FiniteAtLeast(moveSpeed, 0f);
         public float AttackMultiplier => AttackDataBase.FiniteAtLeast(attackMultiplier, 0f);
-        public float AttackSpeed => AttackDataBase.FiniteAtLeast(attackSpeed, 0.01f);
+        public float AttackSpeed => AttackDataBase.FiniteAtLeast(attackSpeed, MinAttackSpeedMultiplier);
         public float LandDuration => AttackDataBase.FiniteAtLeast(landDuration, 0f);
         public float ViewDistance => viewDistance;
         public float ViewAngle => viewAngle;

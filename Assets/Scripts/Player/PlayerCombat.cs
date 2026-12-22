@@ -8,6 +8,9 @@ namespace ProjectU
     [DefaultExecutionOrder(100)]
     public sealed class PlayerCombat : MonoBehaviour, IPlayerStageSubscriber
     {
+        internal const float MinDashDirectionSqrMagnitude = 0.0001f;
+        private const int AimHitBufferSize = 32;
+
         [SerializeField] private PlayerActionBinding[] actionBindings = Array.Empty<PlayerActionBinding>();
         [SerializeField] private Camera aimCamera;
         [SerializeField, Min(1f)] private float aimDistance = 100f;
@@ -36,7 +39,7 @@ namespace ProjectU
             if (!enabled) InterruptInput();
         }
         private Vector3 dashDirection;
-        private readonly RaycastHit[] aimHits = new RaycastHit[32];
+        private readonly RaycastHit[] aimHits = new RaycastHit[AimHitBufferSize];
         private readonly Dictionary<PlayerActionBase, Action> executionHandlers = new Dictionary<PlayerActionBase, Action>();
         private bool replacingAction;
 
@@ -54,7 +57,7 @@ namespace ProjectU
         public float ReloadRemaining => Reload != null ? Reload.ReloadRemaining : 0f;
         public bool CanReload => CanStart(PlayerActionSlot.Reload);
         internal bool CanReloadIgnoringActionLock => CanBuffer(PlayerActionSlot.Reload);
-        internal Vector3 DashDirection => dashDirection.sqrMagnitude > 0.0001f ? dashDirection : transform.forward;
+        internal Vector3 DashDirection => dashDirection.sqrMagnitude > MinDashDirectionSqrMagnitude ? dashDirection : transform.forward;
 
         public PlayerActionBinding GetBinding(PlayerActionSlot slot)
         {
@@ -190,7 +193,7 @@ namespace ProjectU
         }
 
         internal void SetMovementContext(Vector3 movement, Vector3 forward)
-            => dashDirection = movement.sqrMagnitude > 0.0001f ? movement : forward;
+            => dashDirection = movement.sqrMagnitude > MinDashDirectionSqrMagnitude ? movement : forward;
 
         internal void ProcessBeforeMotor()
         {

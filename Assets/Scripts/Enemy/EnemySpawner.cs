@@ -7,6 +7,12 @@ namespace ProjectU
     [DisallowMultipleComponent]
     public sealed class EnemySpawner : MonoBehaviour
     {
+        private const float MinSearchStep = 0.1f;
+        private const float MaxSearchStepsFromCenter = 64f;
+        private const float GroundClearance = 0.02f;
+        private const float GizmoThickness = 0.1f;
+        private const float GizmoMarkerRadius = 0.25f;
+
         internal readonly struct PrefabRequest
         {
             public readonly EnemyAI Prefab;
@@ -17,7 +23,7 @@ namespace ProjectU
         [SerializeField, Min(0f), Tooltip("World-space half width of the square spawn area.")]
         private float halfExtent = 4f;
         [SerializeField, Min(0f)] private float spacing = 0.25f;
-        [SerializeField, Min(0.1f)] private float searchStep = 0.5f;
+        [SerializeField, Min(MinSearchStep)] private float searchStep = 0.5f;
         [SerializeField, Min(0.01f)] private float navMeshSampleDistance = 0.5f;
         [SerializeField, Min(1)] private int maxBatchSize = 128;
 
@@ -88,7 +94,7 @@ namespace ProjectU
 
                         // Conservative upright bounds cover the capsule and navigation footprint.
                         // A small bottom inset allows contact with the supporting ground.
-                        float bottom = hit.position.y + shape.Bottom + 0.02f;
+                        float bottom = hit.position.y + shape.Bottom + GroundClearance;
                         float top = hit.position.y + shape.Top;
                         Vector3 center = new Vector3(hit.position.x, (bottom + top) * 0.5f, hit.position.z);
                         if (Physics.CheckBox(center, new Vector3(shape.Radius + spacing, (top - bottom) * 0.5f, shape.Radius + spacing),
@@ -136,14 +142,14 @@ namespace ProjectU
                 Bottom = Mathf.Min(center.y - height * 0.5f, agent.baseOffset * scale.y),
                 Top = Mathf.Max(center.y + height * 0.5f, (agent.baseOffset + agent.height) * scale.y)
             };
-            return shape.Radius > 0f && shape.Top - shape.Bottom > 0.02f &&
+            return shape.Radius > 0f && shape.Top - shape.Bottom > GroundClearance &&
                 AttackDataBase.IsFinite(new Vector3(shape.Radius, shape.Bottom, shape.Top));
         }
 
         private bool ValidSettings()
         {
             return AttackDataBase.IsFinite(transform.position) && AttackDataBase.IsFinite(new Vector3(halfExtent, spacing, searchStep)) &&
-                halfExtent >= 0f && spacing >= 0f && searchStep >= 0.1f && halfExtent / searchStep <= 64f &&
+                halfExtent >= 0f && spacing >= 0f && searchStep >= MinSearchStep && halfExtent / searchStep <= MaxSearchStepsFromCenter &&
                 !float.IsNaN(navMeshSampleDistance) && !float.IsInfinity(navMeshSampleDistance) && navMeshSampleDistance > 0f &&
                 maxBatchSize > 0;
         }
@@ -151,8 +157,8 @@ namespace ProjectU
         private void OnDrawGizmos()
         {
             Gizmos.color = Color.green;
-            Gizmos.DrawWireCube(transform.position + Vector3.up * 0.05f, new Vector3(halfExtent * 2f, 0.1f, halfExtent * 2f));
-            Gizmos.DrawWireSphere(transform.position + Vector3.up * 0.25f, 0.25f);
+            Gizmos.DrawWireCube(transform.position + Vector3.up * (GizmoThickness * 0.5f), new Vector3(halfExtent * 2f, GizmoThickness, halfExtent * 2f));
+            Gizmos.DrawWireSphere(transform.position + Vector3.up * GizmoMarkerRadius, GizmoMarkerRadius);
         }
     }
 }

@@ -79,6 +79,7 @@ namespace ProjectU.Editor
     public sealed class PlayerHUDValidationDriver : MonoBehaviour
     {
         private const string Folder = "Logs/CanvasHierarchy_20261108";
+        private const float ExpectedActionBarGap = 45f;
         private int checks;
 
         private IEnumerator Start()
@@ -138,6 +139,9 @@ namespace ProjectU.Editor
                 "ultimate starts with an empty radial sprite fill");
             var ammoRect = (RectTransform)ammo.transform.parent;
             Transform actionBar = ammoRect.Find("Action Bar");
+            var actionBarRect = (RectTransform)actionBar;
+            Check(actionBarRect.anchorMin.x == 0f && actionBarRect.anchorMax.x == 0f && actionBarRect.pivot.x == 1f &&
+                Mathf.Approximately(actionBarRect.anchoredPosition.x, -ExpectedActionBarGap), "saved action bar anchors to the left of ammo with a 45 pixel gap");
             Transform ultimateTrack = hud.Canvas.transform.Find("Safe Area/Ultimate Track");
             Transform ultimateIcon = ultimateTrack.Find("Ultimate");
             Text ultimateNumber = ultimateTrack.Find("Ultimate Percentage").GetComponent<Text>();
@@ -398,7 +402,7 @@ namespace ProjectU.Editor
                     actionBounds.xMax <= ammoBounds.xMin, name + " ultimate, actions and ammo are laid out left to right without overlap");
                 Check(Mathf.Abs(ultimateBounds.center.x - width * 0.5f) < 1f,
                     name + " ultimate gauge stays horizontally centered");
-                Check(Mathf.Abs(ammoBounds.xMin - actionBounds.xMax - 12f * hud.Canvas.scaleFactor) < 1f,
+                Check(Mathf.Abs(ammoBounds.xMin - actionBounds.xMax - ExpectedActionBarGap * hud.Canvas.scaleFactor) < 1f,
                     name + " action bar remains immediately left of the fitted ammo text");
                 camera.Render();
                 RenderTexture.active = target;

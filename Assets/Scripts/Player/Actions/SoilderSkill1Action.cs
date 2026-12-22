@@ -49,8 +49,8 @@ namespace ProjectU
         {
             float radiusMultiplier = (float)Math.Min(float.MaxValue,
                 (double)launch.ExplosionRadiusMultiplier * explosionRadiusMultiplier);
-            return new ProjectileLaunchData(launch.Damage, launch.PiercesEnemies, launch.SizeMultiplier,
-                radiusMultiplier, launch.LifetimeMultiplier * lifetimeMultiplier, launch.Speed, launch.ImpactSfx);
+            return new ProjectileLaunchData(launch.Damage, launch.PiercesEnemies, launch.Speed, launch.Lifetime,
+                launch.SizeMultiplier, radiusMultiplier, launch.LifetimeMultiplier * lifetimeMultiplier, launch.ImpactSfx);
         }
     }
 }

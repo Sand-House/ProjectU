@@ -5,6 +5,8 @@ namespace ProjectU
     [DisallowMultipleComponent, RequireComponent(typeof(Combatant), typeof(UnitDataContainer))]
     public sealed class EnemySensor : MonoBehaviour
     {
+        private const float MinDirectionSqrMagnitude = 0.0001f;
+
         [SerializeField, Tooltip("Optional scene player. If empty, resolves the Player tag when scanning.")]
         private Combatant player;
         private EnemyUnitData unitData;
@@ -46,7 +48,7 @@ namespace ProjectU
             float distance = ViewDistance;
             if (delta.sqrMagnitude > distance * distance) return false;
             Vector3 horizontal = Vector3.ProjectOnPlane(delta, Vector3.up);
-            if (horizontal.sqrMagnitude > 0.0001f && Vector3.Angle(transform.forward, horizontal) > ViewAngle * 0.5f) return false;
+            if (horizontal.sqrMagnitude > MinDirectionSqrMagnitude && Vector3.Angle(transform.forward, horizontal) > ViewAngle * 0.5f) return false;
             return !WorldObstruction.IsBlocked(eye, targetPoint, unitData.ObstructionMask);
         }
 

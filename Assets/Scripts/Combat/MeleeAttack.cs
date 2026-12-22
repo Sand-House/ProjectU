@@ -29,13 +29,18 @@ namespace ProjectU
 
         private Collider[] FindCandidates(Vector3 origin, Vector3 direction, out Vector3 center, out Vector3 forward)
         {
+            GetVolume(origin, direction, out center, out forward);
+            return Physics.OverlapBox(center, new Vector3(data.Range, data.Height * 0.5f, data.Range),
+                Quaternion.LookRotation(forward.normalized), data.HitMask, QueryTriggerInteraction.Collide);
+        }
+
+        internal void GetVolume(Vector3 origin, Vector3 direction, out Vector3 center, out Vector3 forward)
+        {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up);
-            if (forward.sqrMagnitude < 0.0001f) forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
-            if (forward.sqrMagnitude < 0.0001f) forward = Vector3.forward;
+            if (forward.sqrMagnitude < MinDirectionSqrMagnitude) forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+            if (forward.sqrMagnitude < MinDirectionSqrMagnitude) forward = Vector3.forward;
             Quaternion rotation = Quaternion.LookRotation(forward.normalized);
             center = origin + rotation * data.OriginOffset;
-            return Physics.OverlapBox(center, new Vector3(data.Range, data.Height * 0.5f, data.Range),
-                rotation, data.HitMask, QueryTriggerInteraction.Collide);
         }
 
         private bool IsInsideAndVisible(Collider collider, Vector3 center, Vector3 forward)
@@ -43,7 +48,7 @@ namespace ProjectU
             Vector3 point = collider.ClosestPoint(center);
             Vector3 offset = Vector3.ProjectOnPlane(point - center, Vector3.up);
             if (offset.sqrMagnitude > data.Range * data.Range) return false;
-            if (data.Shape != MeleeShape.Circle && offset.sqrMagnitude > 0.0001f &&
+            if (data.Shape != MeleeShape.Circle && offset.sqrMagnitude > MinDirectionSqrMagnitude &&
                 Vector3.Angle(forward, offset) > data.SectorAngle * 0.5f) return false;
             return !WorldObstruction.IsBlocked(center, point, data.ObstructionMask);
         }

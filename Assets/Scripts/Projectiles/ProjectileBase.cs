@@ -7,16 +7,17 @@ namespace ProjectU
     [RequireComponent(typeof(Rigidbody), typeof(SphereCollider))]
     public abstract class ProjectileBase : MonoBehaviour
     {
-        [SerializeField, Min(0.01f)] private float speed = 40f;
-        [SerializeField, Min(0.01f)] private float maxLifeTime = 5f;
+        private const float MinDirectionSqrMagnitude = 0.0001f;
+        private const float MinSweepDistance = 0.0001f;
+
         [SerializeField] private bool useGravity;
 
         public GameObject Owner { get; private set; }
         public bool IsActive { get; private set; }
-        public float Speed => speed;
-        public float MaxLifeTime => maxLifeTime;
-        public float EffectiveLifeTime => HasAttackData
-            ? Mathf.Clamp(maxLifeTime * AttackInfo.LifetimeMultiplier, 0.01f, float.MaxValue) : maxLifeTime;
+        public float Speed => AttackInfo.Speed;
+        public float MaxLifeTime => AttackInfo.Lifetime;
+        public float EffectiveLifeTime => IsActive
+            ? Mathf.Clamp(MaxLifeTime * AttackInfo.LifetimeMultiplier, ProjectileAttackData.MinLifetime, float.MaxValue) : 0f;
         public bool UseGravity => useGravity;
         public ProjectileLaunchData AttackInfo { get; private set; }
         public bool HasAttackData => AttackInfo.IsValid;
@@ -49,11 +50,9 @@ namespace ProjectU
             pool = value;
         }
 
-        public void Launch(GameObject owner, Vector3 position, Vector3 direction)
-            => Launch(owner, position, direction, default);
-
         public void Launch(GameObject owner, Vector3 position, Vector3 direction, in ProjectileLaunchData attackInfo)
         {
+            if (!attackInfo.HasFlightData) throw new ArgumentException("Projectile launch requires speed and lifetime.", nameof(attackInfo));
             CacheComponents();
             RestoreCollisions();
             damagedTargets.Clear();
@@ -62,7 +61,7 @@ namespace ProjectU
             Owner = owner;
             elapsed = 0f;
             expired = false;
-            direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
+            direction = direction.sqrMagnitude > MinDirectionSqrMagnitude ? direction.normalized : Vector3.forward;
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
             Body.position = position;
             Body.rotation = transform.rotation;
@@ -71,7 +70,7 @@ namespace ProjectU
             HitCollider.enabled = true;
             IsActive = true;
             gameObject.SetActive(true);
-            Body.linearVelocity = direction * (attackInfo.Speed > 0f ? attackInfo.Speed : speed);
+            Body.linearVelocity = direction * Speed;
             Body.angularVelocity = Vector3.zero;
             if (owner != null)
                 foreach (Collider target in owner.GetComponentsInChildren<Collider>())
@@ -97,7 +96,7 @@ namespace ProjectU
             Vector3 center = transform.TransformPoint(HitCollider.center);
             foreach (Collider overlap in Physics.OverlapSphere(center, radius, AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide))
                 if (ProcessSweptContact(overlap)) return;
-            if (distance <= 0.0001f) return;
+            if (distance <= MinSweepDistance) return;
             RaycastHit[] hits = Physics.SphereCastAll(center, radius, velocity.normalized, distance,
                 AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));

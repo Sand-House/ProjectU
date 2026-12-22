@@ -154,8 +154,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21f797d0899315d42b586a402ea447e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileGrenade
-  speed: 14
-  maxLifeTime: 2.5
   useGravity: 1
   damage: 60
   explosionRadius: 4

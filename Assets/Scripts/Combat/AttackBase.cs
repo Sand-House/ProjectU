@@ -6,6 +6,10 @@ namespace ProjectU
     [RequireComponent(typeof(Combatant))]
     public abstract class AttackBase : MonoBehaviour
     {
+        internal const float MinDirectionSqrMagnitude = 0.0001f;
+        private const float MinOriginDistance = 0.0001f;
+        private const float ObstacleClearance = 0.2f;
+
         [SerializeField] private Transform origin;
         private Combatant owner;
         public abstract AttackDataBase Data { get; }
@@ -29,7 +33,7 @@ namespace ProjectU
             Vector3 origin = GetExecutionOrigin(position);
             LastAttackPosition = origin;
             Vector3 direction = worldAimPoint - origin;
-            if (direction.sqrMagnitude < 0.0001f) direction = transform.forward;
+            if (direction.sqrMagnitude < MinDirectionSqrMagnitude) direction = transform.forward;
             AttackDataBase data = Data;
             AudioClip executionSfx = data.ExecutionSfx;
             var context = new DamageContext(Owner, data, damageMultiplier, flatDamage, criticalMultiplierOverride);
@@ -43,20 +47,20 @@ namespace ProjectU
         protected abstract bool ExecuteAttack(ActionBase action, Vector3 origin, Vector3 direction, in DamageContext context,
             int bonusEnemyPenetration);
 
-        private Vector3 GetExecutionOrigin(Vector3 origin)
+        internal Vector3 GetExecutionOrigin(Vector3 origin)
         {
             Vector3 local = transform.InverseTransformPoint(origin);
             Vector3 start = transform.TransformPoint(new Vector3(0f, local.y, 0f));
             Vector3 offset = origin - start;
             float distance = offset.magnitude;
-            if (distance < 0.0001f || Data == null) return origin;
+            if (distance < MinOriginDistance || Data == null) return origin;
             RaycastHit[] hits = Physics.RaycastAll(start, offset / distance, distance, Data.HitMask, QueryTriggerInteraction.Ignore);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             foreach (RaycastHit hit in hits)
             {
                 if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<ProjectileBase>() != null ||
                     hit.collider.GetComponentInParent<Combatant>() != null) continue;
-                return hit.point - offset / distance * Mathf.Min(0.2f, hit.distance);
+                return hit.point - offset / distance * Mathf.Min(ObstacleClearance, hit.distance);
             }
             return origin;
         }

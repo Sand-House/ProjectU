@@ -6,12 +6,14 @@ namespace ProjectU
 {
     public sealed class HitscanAttack : AttackBase
     {
+        private const float MinDebugLineWidth = 0.001f;
+
         [SerializeField] private HitscanAttackData data;
         [Header("Debug")]
         [SerializeField] private bool drawDebugLine = true;
         [SerializeField] private Color debugLineColor = Color.yellow;
         [SerializeField, Min(0f)] private float debugLineDuration = 1f;
-        [SerializeField, Min(0.001f)] private float debugLineWidth = 0.02f;
+        [SerializeField, Min(MinDebugLineWidth)] private float debugLineWidth = 0.02f;
         private readonly List<DebugShot> debugShots = new List<DebugShot>();
         private Material debugLineMaterial;
         private int consecutiveShots;
@@ -111,7 +113,7 @@ namespace ProjectU
             shot.Renderer.SetPosition(0, start);
             shot.Renderer.SetPosition(1, end);
             shot.Renderer.startColor = shot.Renderer.endColor = debugLineColor;
-            shot.Renderer.widthMultiplier = AttackDataBase.FiniteAtLeast(debugLineWidth, 0.001f);
+            shot.Renderer.widthMultiplier = AttackDataBase.FiniteAtLeast(debugLineWidth, MinDebugLineWidth);
             shot.Renderer.enabled = true;
             shot.ExpiresAt = Time.timeAsDouble + AttackDataBase.FiniteAtLeast(debugLineDuration, 0f);
             shot.Frame = Time.frameCount;

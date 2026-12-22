@@ -16,6 +16,8 @@ namespace ProjectU
     [RequireComponent(typeof(Mortal))]
     public sealed class PlayerStat : MonoBehaviour
     {
+        private const float MinPositiveStatValue = 0.01f;
+
         [Serializable]
         private struct AugmentationLimit
         {
@@ -36,16 +38,16 @@ namespace ProjectU
         [SerializeField, Min(1), Tooltip("Base maximum HP used to initialize Mortal when the player spawns.")]
         private int maxHealth = 100;
         [SerializeField, Min(0f)] private float maxStamina = 100f;
-        [SerializeField, Min(0.01f), Tooltip("Attack speed multiplier. 1 means the weapon's base fire rate.")]
+        [SerializeField, Min(MinPositiveStatValue), Tooltip("Attack speed multiplier. 1 means the weapon's base fire rate.")]
         private float attackSpeedMultiplier = 1f;
         [SerializeField, Min(0f), Tooltip("Horizontal movement speed in meters per second.")]
         private float moveSpeed = 6f;
         [SerializeField, Min(1)] private int maxMagazine = 30;
-        [SerializeField, Min(0.01f), Tooltip("Character's base reload duration in game seconds.")]
+        [SerializeField, Min(MinPositiveStatValue), Tooltip("Character's base reload duration in game seconds.")]
         private float reloadDuration = 3.3f;
-        [SerializeField, Min(0.01f), Tooltip("Reload speed multiplier. Reload time is duration divided by this value.")]
+        [SerializeField, Min(MinPositiveStatValue), Tooltip("Reload speed multiplier. Reload time is duration divided by this value.")]
         private float reloadSpeedMultiplier = 1f;
-        [SerializeField, Min(0.01f), Tooltip("Dash distance in meters, before collision limits.")]
+        [SerializeField, Min(MinPositiveStatValue), Tooltip("Dash distance in meters, before collision limits.")]
         private float dashDistance = 5f;
         [SerializeField, Tooltip("Degrees added to the primary fire spread angle before ADS scaling.")]
         private float primaryFireSpreadOffset;
@@ -276,7 +278,7 @@ namespace ProjectU
                 return float.IsFinite(value) ? value : 0f;
 
             float minimum = stat is PlayerStatType.AttackSpeed or PlayerStatType.ReloadDuration or
-                PlayerStatType.ReloadSpeedMultiplier or PlayerStatType.DashDistance ? 0.01f : 0f;
+                PlayerStatType.ReloadSpeedMultiplier or PlayerStatType.DashDistance ? MinPositiveStatValue : 0f;
             return AttackDataBase.FiniteAtLeast(value, minimum);
         }
 

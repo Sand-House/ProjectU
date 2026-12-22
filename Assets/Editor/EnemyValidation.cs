@@ -146,13 +146,13 @@ namespace ProjectU.Editor
                 attack.AttackMultiplier == (attack is EnemyMeleeAttack ? 15f : 10f)),
                 "spawned units use base damage 1 and balance damage through their own stats");
             var strikerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Striker.asset");
-            EnemyUnitData meleeData = prefab.GetComponent<UnitDataContainer>().UnitData;
             EnemyAI[] strikers = wave.Where(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == strikerData).ToArray();
             Check(strikerData != null && strikers.Length == 2 &&
-                strikerData.MaxHealth == meleeData.MaxHealth && strikerData.MoveSpeed == meleeData.MoveSpeed &&
-                strikerData.AttackMultiplier == meleeData.AttackMultiplier &&
-                strikerData.AttackSpeed == meleeData.AttackSpeed,
-                "the saved wave spawns two Strikers with the original melee stats");
+                strikers.All(striker => striker.GetComponent<Mortal>().HP == strikerData.MaxHealth &&
+                    Mathf.Approximately(striker.Motor.Agent.speed, strikerData.MoveSpeed) &&
+                    ((EnemyAttackAction)striker.Combat.Actions.Single()).AttackMultiplier == strikerData.AttackMultiplier &&
+                    Mathf.Approximately(striker.Combat.Actions.Single().SpeedMultiplier, strikerData.AttackSpeed)),
+                "the saved wave spawns two Strikers with their own unit data stats");
             EnemyAI shooterAI = wave.First(enemy => enemy.Combat.Actions[0] is EnemyProjectileAttack);
             foreach (EnemyAI enemy in wave)
             {
@@ -162,14 +162,15 @@ namespace ProjectU.Editor
             }
             var rangedActionComponent = shooterAI.GetComponent<EnemyProjectileAttack>();
             var launcher = shooterAI.GetComponent<ProjectileAttack>();
+            var gunnerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Gunner.asset");
             Animator gunnerAnimator = shooterAI.GetComponentInChildren<Animator>();
             Transform cannonArm = gunnerAnimator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             Check(gunnerAnimator.isHuman && launcher.Origin.IsChildOf(cannonArm) &&
-                shooterAI.GetComponent<UnitDataContainer>().UnitData == AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Gunner.asset"),
+                shooterAI.GetComponent<UnitDataContainer>().UnitData == gunnerData,
                 "the saved wave spawns a Humanoid Gunner with its left forearm muzzle");
             Check(!shooterAI.GetComponent<EnemyMeleeAttack>().enabled && rangedActionComponent.enabled && rangedActionComponent.Attack == launcher &&
-                shooterAI.Sensor.ViewDistance == 30f && shooterAI.Sensor.ViewAngle == 150f &&
-                shooterAI.GetComponent<Mortal>().HP == 80 && shooterAI.Motor.Agent.speed == 3f &&
+                shooterAI.Sensor.ViewDistance == gunnerData.ViewDistance && shooterAI.Sensor.ViewAngle == gunnerData.ViewAngle &&
+                shooterAI.GetComponent<Mortal>().HP == gunnerData.MaxHealth && Mathf.Approximately(shooterAI.Motor.Agent.speed, gunnerData.MoveSpeed) &&
                 launcher.Pool == FindFirstObjectByType<ProjectilePool>(), "variant data and scene pool applied at spawn");
             Check(shooterAI.Motor.Agent.Warp(Vector3.ProjectOnPlane(input.transform.position, Vector3.up) + Vector3.left * 7f), "ranged test position");
             shooterAI.transform.rotation = Quaternion.LookRotation(Vector3.right);
@@ -234,10 +235,23 @@ namespace ProjectU.Editor
                 hybridRanged.enabled && hybridRanged.Attack.Data == rangedSettings.Data && hybridRanged.WindupTime == rangedSettings.WindupTime &&
                 hybridMelee.enabled && hybridMelee.Attack.Data == meleeSettings.Data && hybridMelee.WindupTime == meleeSettings.WindupTime,
                 "both attacks initialize independently and combat preserves the asset order before the first frame");
+
+            hybridFixture.SetActive(false);
+            hybrid.SetActive(false);
+            hybrid = Instantiate(prefab, shooterAI.transform.position, shooterAI.transform.rotation, hybridFixture.transform);
+            EnemyUnitData meleeFirstData = Instantiate(hybridData);
+            dataCopies.Add(meleeFirstData);
+            Set(meleeFirstData, "attacks", new[] { meleeSettings, rangedSettings });
+            Set(hybrid.GetComponent<UnitDataContainer>(), "unitData", meleeFirstData);
+            hybridFixture.SetActive(true);
+            hybridBrain = hybrid.GetComponent<EnemyAI>();
+            hybridRanged = hybrid.GetComponent<EnemyProjectileAttack>();
+            hybridMelee = hybrid.GetComponent<EnemyMeleeAttack>();
+            Check(hybridBrain.Combat.Actions.SequenceEqual(new EnemyActionBase[] { hybridMelee, hybridRanged }),
+                "reversed unit data order configures melee as the higher priority action");
             var playerTarget = input.GetComponent<Combatant>();
             var hybridLauncher = (ProjectileAttack)hybridRanged.Attack;
             hybridLauncher.Pool = launcher.Pool;
-            Set(hybridBrain.Combat, "actions", new EnemyActionBase[] { hybridMelee, hybridRanged });
             Check(hybridBrain.Motor.Agent.Warp(Vector3.ProjectOnPlane(input.transform.position, Vector3.up) + Vector3.left * 7f),
                 "hybrid enemy starts on NavMesh at ranged distance");
             hybrid.transform.rotation = Quaternion.LookRotation(Vector3.right);
@@ -577,7 +591,7 @@ namespace ProjectU.Editor
             Check(shot.TryStart(shooter.transform, emptyPoint), "rifle shot through the empty landing position is requested");
             var projectileData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempEnemyProjectileAttack.asset");
             ProjectileBase bullet = pool.Spawn(projectileData.ProjectilePrefab, shooter, emptyPoint + forward, -forward,
-                new ProjectileLaunchData(new DamageContext(source, projectileData), false, .25f, speed: 100f));
+                new ProjectileLaunchData(new DamageContext(source, projectileData), false, 100f, projectileData.Lifetime, .25f));
             yield return null;
             yield return null;
             Check(target.Mortal.HP == initialHP && Vector3.Dot(rifle.LastShotEndPoint - emptyPoint, forward) < -.35f,

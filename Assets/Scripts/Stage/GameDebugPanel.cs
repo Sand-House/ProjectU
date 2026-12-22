@@ -15,6 +15,15 @@ namespace ProjectU
     [DefaultExecutionOrder(-250), DisallowMultipleComponent]
     internal sealed class GameDebugPanel : MonoBehaviour
     {
+        private const int CanvasSortingOrder = 200;
+        private const int ControlFontSize = 16;
+        private const int LargeLabelFontSize = 20;
+        private const int CompactLabelFontSize = 14;
+        private static readonly Vector2 ReferenceResolution = new Vector2(1280, 720);
+        private static readonly Color StatusBackgroundColor = new Color(0.035f, 0.065f, 0.1f, 0.92f);
+        private static readonly Color PanelBackgroundColor = new Color32(23, 31, 45, 248);
+        private static readonly Color FeedbackTextColor = new Color32(187, 214, 245, 255);
+
         private static readonly Color ControlTextColor = new Color32(18, 29, 42, 255);
         private GameManager game;
         private PlayerMortal player;
@@ -151,24 +160,24 @@ namespace ProjectU
             canvas.AddComponent<UICursorRequest>();
             Canvas overlay = canvas.GetComponent<Canvas>();
             overlay.renderMode = RenderMode.ScreenSpaceOverlay;
-            overlay.sortingOrder = 200;
+            overlay.sortingOrder = CanvasSortingOrder;
             CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.referenceResolution = ReferenceResolution;
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             var statusPanel = new GameObject("Stage Status", typeof(RectTransform), typeof(Image));
             Place(statusPanel, canvas.transform, Vector2.up, new Vector2(28, -28), new Vector2(350, 98));
             Image statusBackground = statusPanel.GetComponent<Image>();
-            statusBackground.color = new Color(0.035f, 0.065f, 0.1f, 0.92f);
+            statusBackground.color = StatusBackgroundColor;
             statusBackground.raycastTarget = false;
-            stageStatus = AddLabel(statusPanel.transform, string.Empty, 18, -12, 314, 74, 20);
+            stageStatus = AddLabel(statusPanel.transform, string.Empty, 18, -12, 314, 74, LargeLabelFontSize);
             stageStatus.name = "Status";
 
             var panel = new GameObject("Debug Panel", typeof(RectTransform), typeof(Image));
             Place(panel, canvas.transform, Vector2.right, new Vector2(-20, 20), new Vector2(364, 212));
-            panel.GetComponent<Image>().color = new Color32(23, 31, 45, 248);
-            AddLabel(panel.transform, "디버그 패널 (F8)", 16, -12, 332, 26, 20).fontStyle = FontStyle.Bold;
+            panel.GetComponent<Image>().color = PanelBackgroundColor;
+            AddLabel(panel.transform, "디버그 패널 (F8)", 16, -12, 332, 26, LargeLabelFontSize).fontStyle = FontStyle.Bold;
 
             var sprites = new DefaultControls.Resources
             {
@@ -191,7 +200,7 @@ namespace ProjectU
             Text toggleLabel = godMode.GetComponentInChildren<Text>();
             toggleLabel.text = "무적";
             toggleLabel.font = font;
-            toggleLabel.fontSize = 16;
+            toggleLabel.fontSize = ControlFontSize;
             toggleLabel.color = Color.white;
             toggleLabel.alignment = TextAnchor.MiddleLeft;
             toggleLabel.verticalOverflow = VerticalWrapMode.Overflow;
@@ -201,20 +210,20 @@ namespace ProjectU
                 FillUltimate, out Text fillUltimateLabel);
             fillUltimateLabel.text = "궁극기 게이지 100%";
 
-            AddLabel(panel.transform, "강화 카드 ID", 16, -124, 332, 20, 14);
+            AddLabel(panel.transform, "강화 카드 ID", 16, -124, 332, 20, CompactLabelFontSize);
             GameObject choices = DefaultControls.CreateDropdown(sprites);
             choices.name = "Augmentation IDs";
             Place(choices, panel.transform, topLeft, new Vector2(16, -147), new Vector2(262, 32));
             cardDropdown = choices.GetComponent<Dropdown>();
             cardDropdown.captionText.font = cardDropdown.itemText.font = font;
-            cardDropdown.captionText.fontSize = cardDropdown.itemText.fontSize = 14;
+            cardDropdown.captionText.fontSize = cardDropdown.itemText.fontSize = CompactLabelFontSize;
             cardDropdown.captionText.color = cardDropdown.itemText.color = ControlTextColor;
 
             applyButton = AddButton("Apply Augmentation", new Vector2(286, -147), new Vector2(62, 32),
                 ApplyCard, out Text applyLabel);
             applyLabel.text = "적용";
-            feedback = AddLabel(panel.transform, string.Empty, 16, -184, 332, 20, 14);
-            feedback.color = new Color32(187, 214, 245, 255);
+            feedback = AddLabel(panel.transform, string.Empty, 16, -184, 332, 20, CompactLabelFontSize);
+            feedback.color = FeedbackTextColor;
 
             Button AddButton(string name, Vector2 position, Vector2 size, UnityAction onClick, out Text label)
             {
@@ -224,7 +233,7 @@ namespace ProjectU
                 var button = control.GetComponent<Button>();
                 label = control.GetComponentInChildren<Text>();
                 label.font = font;
-                label.fontSize = 16;
+                label.fontSize = ControlFontSize;
                 label.color = ControlTextColor;
                 button.onClick.AddListener(onClick);
                 return button;

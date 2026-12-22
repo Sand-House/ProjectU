@@ -12,6 +12,8 @@ namespace ProjectU.Editor
         private static ProjectilePool pool;
         private static ProjectileBase bullet;
         private static ProjectileBase grenade;
+        private static ProjectileAttackData bulletData;
+        private static ProjectileAttackData grenadeData;
         private static GameObject owner;
         private static float started;
         private static int phase;
@@ -46,11 +48,15 @@ namespace ProjectU.Editor
                 {
                     pool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
                     owner = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>().gameObject;
-                    var bulletPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Bullet.prefab").GetComponent<ProjectileBullet>();
-                    var grenadePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Grenade.prefab").GetComponent<ProjectileGrenade>();
+                    bulletData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempSecondaryFire.asset");
+                    grenadeData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
                     Check(pool.TotalCount == 32, "Prewarm count");
-                    bullet = pool.Spawn(bulletPrefab, owner, new Vector3(0, 10, 0), Vector3.forward);
-                    grenade = pool.Spawn(grenadePrefab, owner, new Vector3(2, 10, 0), Vector3.forward);
+                    Check(pool.Spawn(bulletData.ProjectilePrefab, owner, Vector3.zero, Vector3.forward, default(ProjectileLaunchData)) == null &&
+                        pool.ActiveCount == 0, "Missing flight data does not rent a projectile");
+                    bullet = pool.Spawn(bulletData.ProjectilePrefab, owner, new Vector3(0, 10, 0), Vector3.forward, bulletData.Speed, bulletData.Lifetime);
+                    grenade = pool.Spawn(grenadeData.ProjectilePrefab, owner, new Vector3(2, 10, 0), Vector3.forward, grenadeData.Speed, grenadeData.Lifetime);
+                    Check(Mathf.Approximately(bullet.GetComponent<Rigidbody>().linearVelocity.magnitude, bulletData.Speed) &&
+                        Mathf.Approximately(grenade.MaxLifeTime, grenadeData.Lifetime), "Explicit launch speed and lifetime");
                     Check(Physics.GetIgnoreCollision(bullet.GetComponent<Collider>(), owner.GetComponent<Collider>()), "Owner collision ignored");
                     started = Time.time;
                     phase = 1;
@@ -61,23 +67,23 @@ namespace ProjectU.Editor
                     Check(grenade.transform.position.y < 9.9f, "Grenade gravity");
                     bullet.Despawn();
                     Check(!Physics.GetIgnoreCollision(bullet.GetComponent<Collider>(), owner.GetComponent<Collider>()), "Owner collision restored");
-                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Bullet.prefab").GetComponent<ProjectileBullet>();
                     // Fire into the arena floor to check collision-driven return.
-                    bullet = pool.Spawn(prefab, owner, new Vector3(5, 2, 0), Vector3.down);
+                    bullet = pool.Spawn(bulletData.ProjectilePrefab, owner, new Vector3(5, 2, 0), Vector3.down, bulletData.Speed, bulletData.Lifetime);
                     phase = 2;
                 }
                 else if (phase == 2 && Time.time - started > 3.2f)
                 {
                     Check(!bullet.IsActive, "Bullet collision return");
                     Check(!grenade.IsActive && pool.ActiveCount == 0, "Grenade fuse and return");
-                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Bullet.prefab").GetComponent<ProjectileBullet>();
+                    ProjectileBase prefab = bulletData.ProjectilePrefab;
                     for (int i = 0; i < 128; i++)
-                        Check(pool.Spawn(prefab, owner, new Vector3(i * 2, 100, 0), Vector3.forward) != null, "Pool growth");
-                    Check(pool.Spawn(prefab, owner, Vector3.zero, Vector3.forward) == null, "Pool capacity");
+                        Check(pool.Spawn(prefab, owner, new Vector3(i * 2, 100, 0), Vector3.forward, bulletData.Speed, bulletData.Lifetime) != null, "Pool growth");
+                    Check(pool.Spawn(prefab, owner, Vector3.zero, Vector3.forward, bulletData.Speed, bulletData.Lifetime) == null, "Pool capacity");
                     pool.ReturnAll();
                     Check(pool.ActiveCount == 0, "Return all");
-                    ProjectileBase reused = pool.Spawn(prefab, owner, new Vector3(0, 10, 0), Vector3.forward);
-                    Check(reused.IsActive && reused.Owner == owner, "Reuse resets state");
+                    ProjectileBase reused = pool.Spawn(prefab, owner, new Vector3(0, 10, 0), Vector3.forward, bulletData.Speed * 2f, bulletData.Lifetime * 0.5f);
+                    Check(reused.IsActive && reused.Owner == owner && Mathf.Approximately(reused.Speed, bulletData.Speed * 2f) &&
+                        Mathf.Approximately(reused.EffectiveLifeTime, bulletData.Lifetime * 0.5f), "Reuse resets state and uses the new flight data");
                     pool.gameObject.SetActive(false);
                     Check(pool.ActiveCount == 0 && !reused.IsActive, "Pool disable returns active instances");
                     pool.gameObject.SetActive(true);

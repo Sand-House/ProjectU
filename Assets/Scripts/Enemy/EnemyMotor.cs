@@ -8,6 +8,8 @@ namespace ProjectU
     [RequireComponent(typeof(UnitDataContainer))]
     public sealed class EnemyMotor : MonoBehaviour
     {
+        private const float MinDirectionSqrMagnitude = 0.0001f;
+
         private const float RepathInterval = 0.2f;
         private const float SampleDistance = 2f;
         private NavMeshAgent agent;
@@ -74,7 +76,7 @@ namespace ProjectU
             if (wantsFace)
             {
                 Vector3 direction = Vector3.ProjectOnPlane(facing - transform.position, Vector3.up);
-                if (direction.sqrMagnitude > 0.0001f)
+                if (direction.sqrMagnitude > MinDirectionSqrMagnitude)
                     transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), Agent.angularSpeed * Time.deltaTime);
             }
             if (!wantsMove || Time.timeAsDouble < nextRepath) return;

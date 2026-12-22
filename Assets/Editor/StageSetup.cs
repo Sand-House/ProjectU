@@ -11,6 +11,13 @@ namespace ProjectU.Editor
 {
     public static class StageSetup
     {
+        private const float ArenaSize = 50f;
+        private const float ArenaHalfExtent = ArenaSize * 0.5f;
+        private const float PlaneMeshSize = 10f;
+        private const float WallHeight = 4f;
+        private const float WallThickness = 1f;
+        private const float SpawnerOffset = 16f;
+
         public const string StagePath = "Assets/Data/Stages/TempStage.asset";
         public const string UpgradeStagePath = "Assets/Data/Stages/TempStage2.asset";
         internal const string StrikerPrefabPath = "Assets/Prefabs/Enemies/Striker.prefab";
@@ -36,11 +43,11 @@ namespace ProjectU.Editor
             GameObject floor = GameObject.Find("Arena Floor (40 x 40)") ?? GameObject.Find("Arena Floor (50 x 50)");
             if (floor == null) throw new InvalidOperationException("Arena floor is missing.");
             floor.name = "Arena Floor (50 x 50)";
-            floor.transform.localScale = new Vector3(5f, 1f, 5f);
-            SetWall("North Wall", new Vector3(0f, 2f, 25f), new Vector3(51f, 4f, 1f));
-            SetWall("South Wall", new Vector3(0f, 2f, -25f), new Vector3(51f, 4f, 1f));
-            SetWall("East Wall", new Vector3(25f, 2f, 0f), new Vector3(1f, 4f, 49f));
-            SetWall("West Wall", new Vector3(-25f, 2f, 0f), new Vector3(1f, 4f, 49f));
+            floor.transform.localScale = new Vector3(ArenaSize / PlaneMeshSize, 1f, ArenaSize / PlaneMeshSize);
+            SetWall("North Wall", new Vector3(0f, WallHeight * 0.5f, ArenaHalfExtent), new Vector3(ArenaSize + WallThickness, WallHeight, WallThickness));
+            SetWall("South Wall", new Vector3(0f, WallHeight * 0.5f, -ArenaHalfExtent), new Vector3(ArenaSize + WallThickness, WallHeight, WallThickness));
+            SetWall("East Wall", new Vector3(ArenaHalfExtent, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, ArenaSize - WallThickness));
+            SetWall("West Wall", new Vector3(-ArenaHalfExtent, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, ArenaSize - WallThickness));
 
             foreach (EnemyAI enemy in UnityEngine.Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 UnityEngine.Object.DestroyImmediate(enemy.gameObject);
@@ -50,8 +57,8 @@ namespace ProjectU.Editor
             GameObject group = GameObject.Find("Enemy Spawners");
             if (group == null) group = new GameObject("Enemy Spawners");
             string[] names = { "EnemySpawner NW", "EnemySpawner NE", "EnemySpawner SW", "EnemySpawner SE" };
-            Vector3[] positions = { new Vector3(-16f, 0f, 16f), new Vector3(16f, 0f, 16f),
-                new Vector3(-16f, 0f, -16f), new Vector3(16f, 0f, -16f) };
+            Vector3[] positions = { new Vector3(-SpawnerOffset, 0f, SpawnerOffset), new Vector3(SpawnerOffset, 0f, SpawnerOffset),
+                new Vector3(-SpawnerOffset, 0f, -SpawnerOffset), new Vector3(SpawnerOffset, 0f, -SpawnerOffset) };
             for (int index = 0; index < positions.Length; index++)
             {
                 Transform child = group.transform.Find(names[index]);

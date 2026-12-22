@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
@@ -46,6 +47,12 @@ namespace ProjectU.Editor
     [DefaultExecutionOrder(-150)]
     public sealed class PlayerDashValidationDriver : MonoBehaviour
     {
+        private const float ExpectedDashDistance = 5f;
+        private const float ExpectedDashDuration = 0.25f;
+        private const float ExpectedDashRecovery = 0.12f;
+        private const float RollMiddleProgress = 0.45f;
+        private static readonly Vector3 DashTestPosition = new Vector3(-12f, 1.05f, -12f);
+
         private PlayerInputReader input;
         private PlayerMotor motor;
         private PlayerStamina stamina;
@@ -107,14 +114,21 @@ namespace ProjectU.Editor
             Animator animator = input.GetComponentInChildren<Animator>();
             Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             var settings = new SerializedObject(motor);
-            Check(input.GetComponent<PlayerStat>().DashDistance == 5f &&
-                settings.FindProperty("dashDuration").floatValue == 0.6f &&
-                input.GetComponent<SoilderDashAction>().RecoveryTime == 0.12f, "saved Inspector dash settings");
+            var dashAction = input.GetComponent<SoilderDashAction>();
+            float dashDuration = settings.FindProperty("dashDuration").floatValue;
+            Check(Mathf.Approximately(input.GetComponent<PlayerStat>().DashDistance, ExpectedDashDistance) &&
+                Mathf.Approximately(dashDuration, ExpectedDashDuration) &&
+                Mathf.Approximately(dashAction.RecoveryTime, ExpectedDashRecovery), "saved Inspector dash settings");
             AnimationClip[] rolls = animator.runtimeAnimatorController.animationClips
                 .Where(clip => clip.name.StartsWith("Dash Roll ", StringComparison.Ordinal)).Distinct().ToArray();
             Check(rolls.Length == 3 && rolls.All(clip => clip.humanMotion && !clip.isLooping &&
-                Mathf.Approximately(clip.length, settings.FindProperty("dashDuration").floatValue)),
-                "three nonlooping Humanoid clips match the saved travel duration");
+                clip.length > 0f && Mathf.Approximately(clip.length, rolls[0].length)),
+                "three nonlooping Humanoid clips have matching authored durations");
+            var animatorController = animator.runtimeAnimatorController as AnimatorController;
+            AnimatorState rollState = animatorController?.layers[0].stateMachine.states.Select(child => child.state)
+                .FirstOrDefault(state => state.name == "Dash Roll");
+            Check(rollState != null && rollState.timeParameterActive && rollState.timeParameter == "DashProgress",
+                "roll samples normalized movement progress independently of clip length");
             // Retain the immediate-lock probes; buffered follow-ups have their own suite.
             SetField(input.GetComponent<PlayerController>(), "maxInputBufferTime", 0f);
             stamina.RecoveryRate = 0f;
@@ -185,15 +199,21 @@ namespace ProjectU.Editor
                     "press starts one dash and consumes 25: " + direction);
                 Check(dashExecutions == dashBaseline + 1 && dashEventStateValid,
                     "OnDashExecuted fires once after dash state is initialized: " + direction);
+                double dashStarted = Time.timeAsDouble - (dashDuration - GetField<float>(motor, "dashRemaining"));
                 // Stop normal movement, then turn the camera mid-dash to prove direction is captured.
                 movement = Vector2.zero;
                 typeof(PlayerCamera).GetProperty("Yaw").SetValue(cameraController, yaw + 80f);
-                yield return new WaitForSeconds(0.1f);
-                Check(Vector3.Dot(hips.up, expected) > 0.1f,
+                bool leanedTowardTravel = false;
+                while (motor.IsDashing && animator.GetFloat("DashProgress") < RollMiddleProgress)
+                {
+                    if (IsRolling(animator) && Vector3.Dot(hips.up, expected) > 0.1f)
+                        leanedTowardTravel = true;
+                    yield return null;
+                }
+                Check(leanedTowardTravel,
                     "roll leans toward actual travel, including the mirrored side: " + direction);
-                yield return new WaitForSeconds(0.17f);
                 Vector2 localDirection = direction == Vector2.zero ? Vector2.up : direction;
-                Check(IsRolling(animator) && animator.GetLayerWeight(1) == 0f && !animationController.CanApplyAimPose &&
+                Check(motor.IsDashing && IsRolling(animator) && animator.GetLayerWeight(1) == 0f && !animationController.CanApplyAimPose &&
                     Mathf.Abs(animator.GetFloat("DashX") - localDirection.x) < 0.01f &&
                     Mathf.Abs(animator.GetFloat("DashZ") - localDirection.y) < 0.01f &&
                     Mathf.Abs(Mathf.DeltaAngle(input.transform.eulerAngles.y, yaw)) < 0.1f,
@@ -204,11 +224,19 @@ namespace ProjectU.Editor
                         (Mathf.Abs(localDirection.y) > 0.01f) &&
                     activeClips.Contains("Dash Roll Side") == (Mathf.Abs(localDirection.x) > 0.01f),
                     "cardinal or adjacent diagonal roll clips: " + direction);
-                Check(hips.up.y < -0.75f, "full-body roll passes through an inverted pose: " + direction);
-                while (motor.IsDashing) yield return null;
+                Check(Mathf.Abs(animator.GetFloat("DashProgress") - (1f - GetField<float>(motor, "dashRemaining") / dashDuration)) < 0.01f,
+                    "roll progress follows the actual dash duration: " + direction);
+                bool invertedPose = hips.up.y < -0.75f;
+                while (motor.IsDashing)
+                {
+                    yield return null;
+                    if (motor.IsDashing && hips.up.y < -0.75f) invertedPose = true;
+                }
+                Check(invertedPose, "full-body roll passes through an inverted pose: " + direction);
                 Vector3 displacement = input.transform.position - before;
                 displacement.y = 0f;
-                Check(Vector3.Distance(displacement, expected * 5f) < 0.03f,
+                Check(Vector3.Distance(displacement, expected * ExpectedDashDistance) < 0.03f &&
+                    Math.Abs(Time.timeAsDouble - dashStarted - dashDuration) <= 2f * Time.deltaTime,
                     "five-meter fixed direction: " + direction + " actual=" + displacement);
                 Check(motor.IsDashPostDelay && !motor.CanPerformActions && motor.CanJump,
                     "post-delay permits jump while blocking other actions");
@@ -347,17 +375,19 @@ namespace ProjectU.Editor
             ResetPosition();
             var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.name = "Dash Validation Wall";
-            wall.transform.position = input.transform.position + new Vector3(0f, 1f, 2f);
+            Vector3 shortDashStart = input.transform.position;
+            wall.transform.position = shortDashStart + new Vector3(0f, 1f, 2f);
             wall.transform.localScale = new Vector3(10f, 5f, 0.2f);
             Physics.SyncTransforms();
             typeof(PlayerCamera).GetProperty("Yaw").SetValue(cameraController, 0f);
             SetField(motor, "dashDuration", 0.005f);
-            SetField(motor, "dashPostDelay", 0f);
+            SetField(dashAction, "recoveryTime", 0f);
             stamina.Recover(100f);
             dashPress = true;
             yield return null;
             yield return null;
-            Check(input.transform.position.z > 0.5f && input.transform.position.z < 1.8f &&
+            float shortDashDistance = input.transform.position.z - shortDashStart.z;
+            Check(shortDashDistance > 0.5f && shortDashDistance < 1.8f &&
                 motor.CanPerformActions, "short dash respects wall collision and zero post-delay");
             Destroy(wall);
             yield return null;
@@ -368,7 +398,8 @@ namespace ProjectU.Editor
             var stat = input.GetComponent<PlayerStat>();
             stat.DashDistance = 3f;
             SetField(motor, "dashDuration", 0.4f);
-            SetField(motor, "dashPostDelay", 0.25f);
+            SetField(dashAction, "recoveryTime", 0.25f);
+            Vector3 customDashStart = input.transform.position;
             dashPress = true;
             yield return null;
             Vector3 pausePosition = input.transform.position;
@@ -384,7 +415,7 @@ namespace ProjectU.Editor
                 !motor.CanPerformActions, "pause freezes dash position and duration");
             Time.timeScale = 1f;
             while (motor.IsDashing) yield return null;
-            Check(Mathf.Abs(input.transform.position.z - 3f) < 0.03f, "custom distance and longer duration");
+            Check(Mathf.Abs(input.transform.position.z - customDashStart.z - 3f) < 0.03f, "custom distance and longer duration");
             remaining = motor.GetComponent<SoilderDashAction>().RecoveryRemaining;
             Time.timeScale = 0f;
             for (int i = 0; i < 4; i++) yield return null;
@@ -470,7 +501,7 @@ namespace ProjectU.Editor
         {
             CharacterController body = input.GetComponent<CharacterController>();
             body.enabled = false;
-            input.transform.position = new Vector3(0f, 1.05f, 0f);
+            input.transform.position = DashTestPosition;
             body.enabled = true;
             Physics.SyncTransforms();
             SetField(motor, "verticalSpeed", 0f);

@@ -7,6 +7,14 @@ namespace ProjectU
     [RequireComponent(typeof(PlayerAim), typeof(SoilderAnimation))]
     public sealed class SoilderRifleMagazine : MonoBehaviour
     {
+        private const float ExtractionStartProgress = 0.18f;
+        private const float InsertionStartProgress = 0.57f;
+        private const float CantStartTravel = 0.46f;
+        private const float CantFullTravel = 0.94f;
+        private const float GripReleaseStartProgress = 0.82f;
+        private const float GripReleaseEndProgress = 0.98f;
+        private const float GripReachStartProgress = 0.03f;
+
         [SerializeField] private Transform magazine;
         [SerializeField] private Transform magazineGrip;
         [SerializeField] private Vector3 extractedOffset = new Vector3(-0.055f, -0.13f, -0.055f);
@@ -49,11 +57,11 @@ namespace ProjectU
             if (Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
 
             float progress = animationController.ReloadVisualProgress;
-            float extraction = Ease(0.18f, SoilderReloadAction.MagazineRemovedProgress, progress);
-            float insertion = Ease(0.57f, SoilderReloadAction.MagazineInsertedProgress, progress);
+            float extraction = Ease(ExtractionStartProgress, SoilderReloadAction.MagazineRemovedProgress, progress);
+            float insertion = Ease(InsertionStartProgress, SoilderReloadAction.MagazineInsertedProgress, progress);
             float travel = extraction * (1f - insertion);
             // Clear the well along its axis before canting the magazine, and straighten before insertion.
-            float cant = Ease(0.46f, 0.94f, travel);
+            float cant = Ease(CantStartTravel, CantFullTravel, travel);
             Vector3 offset = new Vector3(extractedOffset.x * cant, extractedOffset.y * travel, extractedOffset.z * cant);
             if (travel > 0f)
             {
@@ -63,7 +71,7 @@ namespace ProjectU
             }
             else SeatMagazine();
             if (progress > 0f)
-                aim.ApplyReloadGrip(magazineGrip, 1f - Ease(0.82f, 0.98f, progress), Ease(0.03f, 0.18f, progress));
+                aim.ApplyReloadGrip(magazineGrip, 1f - Ease(GripReleaseStartProgress, GripReleaseEndProgress, progress), Ease(GripReachStartProgress, ExtractionStartProgress, progress));
         }
 
         private void OnDisable() => SeatMagazine();

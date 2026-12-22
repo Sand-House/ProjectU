@@ -4,12 +4,15 @@ namespace ProjectU
 {
     public abstract class EffectBase : MonoBehaviour
     {
-        [SerializeField, Min(0.01f), Tooltip("Game seconds per effect cycle and one-shot playback.")]
+        private const float MinCycleDuration = 0.01f;
+        private const float MinParentScale = 0.001f;
+
+        [SerializeField, Min(MinCycleDuration), Tooltip("Game seconds per effect cycle and one-shot playback.")]
         private float cycleDuration = 1f;
 
         private bool initialized;
         protected EffectActivator Activator { get; private set; }
-        public float CycleDuration => float.IsFinite(cycleDuration) ? Mathf.Max(0.01f, cycleDuration) : 1f;
+        public float CycleDuration => float.IsFinite(cycleDuration) ? Mathf.Max(MinCycleDuration, cycleDuration) : 1f;
 
         internal void Bind(EffectActivator activator) => Activator = activator;
         internal void Begin() => OnPlay();
@@ -34,8 +37,8 @@ namespace ProjectU
         {
             transform.SetPositionAndRotation(position, Quaternion.identity);
             Vector3 parentScale = Activator.transform.lossyScale;
-            transform.localScale = new Vector3(scale / Mathf.Max(0.001f, Mathf.Abs(parentScale.x)),
-                scale / Mathf.Max(0.001f, Mathf.Abs(parentScale.y)), scale / Mathf.Max(0.001f, Mathf.Abs(parentScale.z)));
+            transform.localScale = new Vector3(scale / Mathf.Max(MinParentScale, Mathf.Abs(parentScale.x)),
+                scale / Mathf.Max(MinParentScale, Mathf.Abs(parentScale.y)), scale / Mathf.Max(MinParentScale, Mathf.Abs(parentScale.z)));
         }
     }
 }

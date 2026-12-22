@@ -7,6 +7,8 @@ namespace ProjectU
     [RequireComponent(typeof(PlayerMotor), typeof(PlayerCombat))]
     public abstract class PlayerAnimationBase : MonoBehaviour, IPlayerStageSubscriber
     {
+        private const float MinMovementSpeedForNormalization = 0.001f;
+
         private static readonly int MoveX = Animator.StringToHash("MoveX");
         private static readonly int MoveZ = Animator.StringToHash("MoveZ");
         private static readonly int Grounded = Animator.StringToHash("Grounded");
@@ -89,7 +91,7 @@ namespace ProjectU
                 animatorPaused = false;
             }
             Vector3 localVelocity = transform.InverseTransformDirection(Motor.HorizontalVelocity);
-            float speed = Mathf.Max(0.001f, Motor.MoveSpeed);
+            float speed = Mathf.Max(MinMovementSpeedForNormalization, Motor.MoveSpeed);
             animator.SetFloat(MoveX, localVelocity.x / speed, movementDampTime, Time.deltaTime);
             animator.SetFloat(MoveZ, localVelocity.z / speed, movementDampTime, Time.deltaTime);
             animator.SetBool(Grounded, Motor.IsGrounded);

@@ -7,6 +7,8 @@ namespace ProjectU
     [DefaultExecutionOrder(-300), DisallowMultipleComponent]
     public sealed class SfxPlayer : MonoBehaviour
     {
+        private const float MinSpatialDistance = 0.01f;
+
         [System.Serializable]
         private sealed class ClipVolume
         {
@@ -21,8 +23,8 @@ namespace ProjectU
         [SerializeField, Range(0f, 1f)] private float masterVolume = 1f;
         [SerializeField] private ClipVolume[] clipVolumes = System.Array.Empty<ClipVolume>();
         [Header("Spatial Audio")]
-        [SerializeField, Min(0.01f)] private float minDistance = 2f;
-        [SerializeField, Min(0.01f)] private float maxDistance = 35f;
+        [SerializeField, Min(MinSpatialDistance)] private float minDistance = 2f;
+        [SerializeField, Min(MinSpatialDistance)] private float maxDistance = 35f;
 
         private sealed class Voice
         {
@@ -83,7 +85,7 @@ namespace ProjectU
             AudioSource output = voice.Source;
             output.transform.position = spatial ? position : transform.position;
             output.spatialBlend = spatial ? 1f : 0f;
-            output.minDistance = Mathf.Max(0.01f, minDistance);
+            output.minDistance = Mathf.Max(MinSpatialDistance, minDistance);
             output.maxDistance = Mathf.Max(output.minDistance, maxDistance);
             output.clip = clip;
             output.volume = GetVolume(clip);

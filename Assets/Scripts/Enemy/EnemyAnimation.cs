@@ -9,6 +9,8 @@ namespace ProjectU
     [DefaultExecutionOrder(120)]
     public sealed class EnemyAnimation : MonoBehaviour
     {
+        private const float AttackReleaseProgress = 0.5f;
+
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
         private static readonly int ChaseState = Animator.StringToHash("Base Layer.Chase");
         private static readonly int CombatState = Animator.StringToHash("Base Layer.Combat");
@@ -137,8 +139,8 @@ namespace ProjectU
                 EnemyActionBase action = combat.Actions[index];
                 if (!action.IsActive) continue;
                 float progress = action.Phase == ActionPhase.Windup
-                    ? action.WindupProgress * 0.5f
-                    : 0.5f + action.RecoveryProgress * 0.5f;
+                    ? action.WindupProgress * AttackReleaseProgress
+                    : AttackReleaseProgress + action.RecoveryProgress * (1f - AttackReleaseProgress);
                 attackClip.SampleAnimation(visual, progress * attackClip.length);
                 playing = true;
                 return;

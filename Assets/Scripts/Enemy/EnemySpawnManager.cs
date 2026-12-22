@@ -180,8 +180,7 @@ namespace ProjectU
                     { error = $"Duplicate prefab {prefab.name} in a spawn group."; return false; }
                     requests[group][index] = new EnemySpawner.PrefabRequest(prefab, entry.Value);
                     EnemyUnitData unit = prefab.GetComponent<UnitDataContainer>().UnitData;
-                    if (unit == null) continue;
-                    if (!unit.TryValidate(out ProjectileBase projectile))
+                    if (unit == null || !unit.TryValidate(out ProjectileBase projectile))
                     { error = $"Invalid attack settings on {prefab.name}."; return false; }
                     if (projectile != null && (projectilePool == null || !projectilePool.isActiveAndEnabled))
                     { error = $"A projectile pool is required for {prefab.name}."; return false; }

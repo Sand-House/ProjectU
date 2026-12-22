@@ -6,16 +6,19 @@ namespace ProjectU
     [RequireComponent(typeof(CharacterController), typeof(PlayerStat))]
     public sealed class PlayerMotor : MonoBehaviour, IPlayerStageSubscriber
     {
+        private const float MinGravity = 0.1f;
+        private const float MinDashDuration = 0.01f;
+
         private const float GroundStickSpeed = -2f;
 
         [Header("Movement")]
         [SerializeField, Min(0f), Tooltip("Jump height in meters.")]
         private float jumpHeight = 1.5f;
-        [SerializeField, Min(0.1f), Tooltip("Downward acceleration in meters per second squared.")]
+        [SerializeField, Min(MinGravity), Tooltip("Downward acceleration in meters per second squared.")]
         private float gravity = 25f;
 
         [Header("Dash")]
-        [SerializeField, Min(0.01f), Tooltip("Game seconds used to travel the dash distance.")]
+        [SerializeField, Min(MinDashDuration), Tooltip("Game seconds used to travel the dash distance.")]
         private float dashDuration = 0.6f;
 
         private CharacterController controller;
@@ -200,8 +203,8 @@ namespace ProjectU
         private void OnValidate()
         {
             jumpHeight = Mathf.Max(0f, jumpHeight);
-            gravity = Mathf.Max(0.1f, gravity);
-            dashDuration = AttackDataBase.FiniteAtLeast(dashDuration, 0.01f);
+            gravity = Mathf.Max(MinGravity, gravity);
+            dashDuration = AttackDataBase.FiniteAtLeast(dashDuration, MinDashDuration);
         }
 
         private static bool IsPositiveFinite(float value) => value > 0f && !float.IsInfinity(value);

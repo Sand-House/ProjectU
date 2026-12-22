@@ -5,17 +5,22 @@ namespace ProjectU
     // The same adapter accepts melee, hitscan and projectile executors.
     public class EnemyAttackAction : EnemyActionBase
     {
+        private const float MinAttackDistance = 0.1f;
+
         [SerializeField] private AttackBase attack;
-        [SerializeField, Min(0.1f), Tooltip("Used by ranged attacks. Melee reads its actual attack volume.")]
+        [SerializeField, Min(MinAttackDistance), Tooltip("Used by ranged attacks. Melee reads its actual attack volume.")]
         private float attackDistance = 10f;
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
         [SerializeField] private LayerMask obstructionMask = ~0;
+        [SerializeField] private bool useAttackAlert;
         [SerializeField, Tooltip("3D sound during the attack windup.")] private AudioClip preparationSfx;
+        private AttackAlert attackAlert;
         private Vector3 committedDirection;
         private EnemyUnitData unitData;
         private long preparationPlayback;
         protected EnemyUnitData UnitData => unitData;
         public AttackBase Attack => attack;
+        public bool UseAttackAlert => useAttackAlert;
         public float AttackMultiplier => unitData != null ? unitData.AttackMultiplier : 1f;
         public override bool IsAttackAction => true;
         public override float SpeedMultiplier => (unitData != null ? unitData.AttackSpeed : 1f) * base.SpeedMultiplier;
@@ -64,11 +69,72 @@ namespace ProjectU
         {
             StopPreparation();
             Vector3 origin = attack.Origin.position;
-            Vector3 aim = attack is MeleeAttack ? origin + committedDirection : EnemySensor.TargetPoint(request.Target);
+            Vector3 aim = GetAimPoint(origin, request.Target);
             return attack.TryExecute(this, origin, aim, AttackMultiplier) ? ActionResult.Completed : ActionResult.Failed;
         }
 
-        protected override void Cleanup(ActionCancelReason reason) => StopPreparation();
+        private Vector3 GetAimPoint(Vector3 origin, Combatant target)
+            => attack is MeleeAttack ? origin + committedDirection : EnemySensor.TargetPoint(target);
+
+        protected virtual bool TryGetAttackAlert(out AttackAlertArea area)
+        {
+            area = default;
+            if (!HasConfiguredAttack || Target == null) return false;
+            Vector3 origin = attack.Origin.position;
+            Vector3 aim = GetAimPoint(origin, Target);
+            origin = attack.GetExecutionOrigin(origin);
+            Vector3 direction = aim - origin;
+            if (direction.sqrMagnitude < AttackBase.MinDirectionSqrMagnitude) direction = transform.forward;
+            direction.Normalize();
+
+            if (attack is MeleeAttack melee && melee.Data is MeleeAttackData meleeData)
+            {
+                melee.GetVolume(origin, direction, out Vector3 center, out Vector3 forward);
+                area = new AttackAlertArea(meleeData.Shape == MeleeShape.Circle ? AttackAlertShape.Circle : AttackAlertShape.Sector,
+                    center, forward, meleeData.Range, sectorAngle: meleeData.SectorAngle);
+                return true;
+            }
+
+            if (attack is ProjectileAttack projectile && projectile.Data is ProjectileAttackData projectileData &&
+                projectileData.ProjectilePrefab.TryGetComponent(out SphereCollider sphere))
+            {
+                Vector3 horizontal = Vector3.ProjectOnPlane(projectile.GetLaunchDirection(direction), Vector3.up);
+                Vector3 scale = sphere.transform.localScale;
+                float width = sphere.radius * 2f * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)) * projectileData.SizeMultiplier;
+                area = new AttackAlertArea(AttackAlertShape.Rectangle, origin, horizontal,
+                    projectileData.Speed * projectileData.Lifetime * horizontal.magnitude, width);
+                return true;
+            }
+            return false;
+        }
+
+        protected override void LateUpdate()
+        {
+            // The execution frame samples 100%; recovery hides the alert on the next tick.
+            UpdateAttackAlert();
+            base.LateUpdate();
+        }
+
+        private void UpdateAttackAlert()
+        {
+            if (!useAttackAlert || Phase != ActionPhase.Windup || WindupTime <= 0f ||
+                !CanRequest || !IsValidTarget(Target) || !TryGetAttackAlert(out AttackAlertArea area))
+            {
+                HideAttackAlert();
+                return;
+            }
+
+            if (attackAlert == null) attackAlert = new AttackAlert(transform);
+            attackAlert.Show(area, WindupProgress);
+        }
+
+        private void HideAttackAlert() => attackAlert?.Hide();
+
+        protected override void Cleanup(ActionCancelReason reason)
+        {
+            StopPreparation();
+            HideAttackAlert();
+        }
 
         private void StopPreparation()
         {
@@ -79,20 +145,27 @@ namespace ProjectU
         protected override void OnEnable()
         {
             base.OnEnable();
+            OnStarted += UpdateAttackAlert;
+            OnFailed += HideAttackAlert;
             OnFailed += StopPreparation;
         }
 
         protected override void OnDisable()
         {
             base.OnDisable();
+            OnStarted -= UpdateAttackAlert;
+            OnFailed -= HideAttackAlert;
             OnFailed -= StopPreparation;
+            HideAttackAlert();
             StopPreparation();
         }
+
+        private void OnDestroy() => attackAlert?.Dispose();
 
         protected override void OnValidate()
         {
             base.OnValidate();
-            attackDistance = AttackDataBase.FiniteAtLeast(attackDistance, 0.1f);
+            attackDistance = AttackDataBase.FiniteAtLeast(attackDistance, MinAttackDistance);
             facingTolerance = Mathf.Clamp(AttackDataBase.FiniteAtLeast(facingTolerance, 0f), 0f, 180f);
         }
     }

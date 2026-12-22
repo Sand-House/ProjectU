@@ -432,7 +432,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1eb29a327e3bed24abc23b76fb2d0eff, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyCombat
-  actions: []
 --- !u!114 &275627329215410198
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -490,6 +489,7 @@ MonoBehaviour:
   cooldown: 0
   requiresGrounded: 0
   canMove: 1
+  useAttackAlert: 0
   attack: {fileID: 0}
   attackDistance: 10
   facingTolerance: 30
@@ -514,6 +514,7 @@ MonoBehaviour:
   cooldown: 0
   requiresGrounded: 0
   canMove: 1
+  useAttackAlert: 0
   attack: {fileID: 0}
   attackDistance: 10
   facingTolerance: 30

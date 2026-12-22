@@ -16,16 +16,20 @@ namespace ProjectU
         protected override bool ExecuteAttack(ActionBase action, Vector3 origin, Vector3 direction, in DamageContext context,
             int bonusEnemyPenetration)
         {
-            Vector3 right = Vector3.Cross(Vector3.up, direction);
-            if (right.sqrMagnitude < 0.0001f) right = transform.right;
-            direction = Quaternion.AngleAxis(-data.LaunchAngle, right.normalized) * direction;
-            float lifetime = data.Lifetime > 0f ? data.Lifetime / data.ProjectilePrefab.MaxLifeTime : 1f;
-            var launch = new ProjectileLaunchData(context, data.PiercesEnemies, data.SizeMultiplier,
-                data.ExplosionRadiusMultiplier, lifetime, data.Speed, data.ImpactSfx);
+            direction = GetLaunchDirection(direction);
+            var launch = new ProjectileLaunchData(context, data.PiercesEnemies, data.Speed, data.Lifetime,
+                data.SizeMultiplier, data.ExplosionRadiusMultiplier, impactSfx: data.ImpactSfx);
             if (action is IProjectileLaunchModifier modifier)
                 launch = modifier.ModifyProjectileLaunch(launch);
             LastProjectile = pool.Spawn(data.ProjectilePrefab, Owner.gameObject, origin, direction, launch);
             return LastProjectile != null;
+        }
+
+        internal Vector3 GetLaunchDirection(Vector3 direction)
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, direction);
+            if (right.sqrMagnitude < MinDirectionSqrMagnitude) right = transform.right;
+            return Quaternion.AngleAxis(-data.LaunchAngle, right.normalized) * direction;
         }
     }
 }

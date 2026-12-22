@@ -194,7 +194,7 @@ namespace ProjectU.Editor
             Check(secondaryShots == 0 && animationController.IsReloading, "secondary is blocked during reload");
             launcher.CancelReload();
             pressMask = 2;
-            yield return new WaitForSeconds(0.2f + 4f / bulletData.ProjectilePrefab.Speed);
+            yield return new WaitForSeconds(0.2f + 4f / bulletData.Speed);
             Check(primaryShots == 1 && secondaryShots == 1 && grenades == 0 && weaponShots == 2,
                 "right click launches only secondary bullet and gun animation event");
             Check(enemy.Mortal.HP == 200 - rifleDamage - 50 && friendly.Mortal.HP == 200,
@@ -312,7 +312,7 @@ namespace ProjectU.Editor
             heldMask = 7;
             pressMask = 7;
             // Already launched bullets still travel after the owner dies.
-            yield return new WaitForSeconds(0.1f + 4f / bulletData.ProjectilePrefab.Speed);
+            yield return new WaitForSeconds(0.1f + 4f / bulletData.Speed);
             Check(primaryShots == releasedPrimary && secondaryShots == releasedSecondary && grenades == 1 && pool.ActiveCount == 0,
                 "dead player cannot execute pressed or held attacks");
             heldMask = 0;

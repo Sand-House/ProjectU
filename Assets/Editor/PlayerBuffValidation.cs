@@ -375,6 +375,7 @@ namespace ProjectU.Editor
             var data = Instantiate(launcher.Data);
             PlayerActionValidationUtility.Set(launcher, "data", data);
             int charge = data.UltimateChargeOnHit;
+            PlayerActionValidationUtility.Set(data, "lifetime", 0.2f);
             Check(charge > 0 && skill.TryStart(), "saved E starts a grenade with its own positive charge award");
             yield return new WaitForSeconds(skill.WindupTime + 0.1f);
             var grenade = (ProjectileGrenade)launcher.LastProjectile;
@@ -393,7 +394,7 @@ namespace ProjectU.Editor
             immune.Mortal.IsInvincible = true;
             Physics.SyncTransforms();
             PlayerActionValidationUtility.Set(data, "ultimateChargeOnHit", charge + 100);
-            PlayerActionValidationUtility.Set(grenade, "maxLifeTime", 0.2f);
+            PlayerActionValidationUtility.Set(data, "lifetime", 2.5f);
             yield return new WaitForSeconds(skill.RecoveryTime + 0.3f);
             Check(first.Mortal.HP == 40 && second.Mortal.HP == 40 && immune.Mortal.HP == 100 && gauge.Current == 2 * charge,
                 "the grenade awards its launch-time charge once per damaged enemy and skips immune targets");

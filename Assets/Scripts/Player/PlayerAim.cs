@@ -7,6 +7,27 @@ namespace ProjectU
     [RequireComponent(typeof(PlayerCombat))]
     public sealed class PlayerAim : MonoBehaviour
     {
+        private const float MinDirectionSqrMagnitude = 0.0001f;
+        private const float MovementSeatStart = 0.08f;
+        private const float MovementSeatFull = 0.85f;
+        private const float MovingUpperBodyTurnWeight = 0.86f;
+        private const float StrafeUpBlendWeight = 0.45f;
+        private const float AimClearance = 0.08f;
+        private const float StockSeatingDepth = 0.07f;
+        private const float StrafeStockShiftMultiplier = 0.3f;
+        private const float ReloadReachMargin = 0.018f;
+        private const float MinReachRadiusProduct = 0.0001f;
+        private const float HipReachMargin = 0.006f;
+        private const float MaxHipBackwardSlide = 0.11f;
+        private const float MinStockSlideAlignment = 0.4f;
+        private const float HipReachTolerance = 0.018f;
+        private const float MaxHipForwardSlide = 0.12f;
+        private const float StockAlignmentStart = 0.3f;
+        private const float StockAlignmentFull = 0.7f;
+        private const float MinArmVectorSqrMagnitude = 0.000001f;
+        private const float ArmLengthEpsilon = 0.0001f;
+        private static readonly Vector3 DefaultAimWeaponPosition = new Vector3(0f, -0.16f, 0.35f);
+
         private static readonly int MoveX = Animator.StringToHash("MoveX");
         private static readonly int MoveZ = Animator.StringToHash("MoveZ");
         private static readonly int Grounded = Animator.StringToHash("Grounded");
@@ -37,7 +58,7 @@ namespace ProjectU
         private Vector3 forwardStockOffset;
         [Header("Aim Down Sights")]
         [SerializeField, Tooltip("Weapon aim axis position relative to the camera at full ADS.")]
-        private Vector3 aimWeaponPosition = new Vector3(0f, -0.16f, 0.35f);
+        private Vector3 aimWeaponPosition = DefaultAimWeaponPosition;
 
         private PlayerAnimationBase animationController;
         private PlayerCombat launcher;
@@ -95,7 +116,7 @@ namespace ProjectU
             if (aim)
             {
                 Vector3 bodyDirection = AimPoint - chest.position;
-                if (bodyDirection.sqrMagnitude > 0.0001f)
+                if (bodyDirection.sqrMagnitude > MinDirectionSqrMagnitude)
                 {
                     Quaternion turn = Quaternion.FromToRotation(transform.forward, bodyDirection.normalized);
                     turn = Quaternion.RotateTowards(Quaternion.identity, turn, maximumBodyAngle);
@@ -118,7 +139,7 @@ namespace ProjectU
             bool seatStock = grounded && stockPad != null;
             float longitudinal = seatStock ? Mathf.Clamp(animator.GetFloat(MoveZ), -1f, 1f) : 0f;
             float movementSpeed = new Vector2(strafe, longitudinal).magnitude;
-            float movementSeat = seatStock ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.08f, 0.85f, movementSpeed)) : 0f;
+            float movementSeat = seatStock ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(MovementSeatStart, MovementSeatFull, movementSpeed)) : 0f;
             Vector3 torsoRight = (rightUpperArm.position - leftUpperArm.position).normalized;
             Vector3 torsoUp = (chest.position - spine.position).normalized;
             if (movementSeat > 0f)
@@ -127,31 +148,31 @@ namespace ProjectU
                 Vector3 torsoHeading = Vector3.ProjectOnPlane(Vector3.Cross(torsoRight, torsoUp), transform.up);
                 Vector3 aimHeading = Vector3.ProjectOnPlane(AimPoint - chest.position, transform.up);
                 float yaw = Vector3.SignedAngle(torsoHeading, aimHeading, transform.up);
-                TurnUpperBody(Quaternion.AngleAxis(Mathf.Clamp(yaw, -maximumBodyAngle, maximumBodyAngle) * movementSeat * 0.86f, transform.up));
+                TurnUpperBody(Quaternion.AngleAxis(Mathf.Clamp(yaw, -maximumBodyAngle, maximumBodyAngle) * movementSeat * MovingUpperBodyTurnWeight, transform.up));
                 torsoRight = (rightUpperArm.position - leftUpperArm.position).normalized;
                 torsoUp = (chest.position - spine.position).normalized;
             }
             Vector3 wristPosition = rightHand.position + torsoRight * (strafe * strafeShift);
-            Vector3 up = Vector3.Slerp(transform.up, torsoUp, Mathf.Abs(strafe) * 0.45f);
+            Vector3 up = Vector3.Slerp(transform.up, torsoUp, Mathf.Abs(strafe) * StrafeUpBlendWeight);
             Quaternion roll = Quaternion.AngleAxis(-strafe * strafeRoll, Vector3.forward);
-            if ((AimPoint - weapon.position).sqrMagnitude > 0.0001f)
+            if ((AimPoint - weapon.position).sqrMagnitude > MinDirectionSqrMagnitude)
             {
                 weapon.rotation = Quaternion.LookRotation(AimPoint - weapon.position, up) * roll;
                 weapon.position = wristPosition - weapon.TransformVector(rightGripPosition);
             }
-            float minimumDistance = Vector3.Distance(weapon.position, muzzle.position) + 0.08f;
+            float minimumDistance = Vector3.Distance(weapon.position, muzzle.position) + AimClearance;
             FitAimRotation(up, roll, minimumDistance);
 
             Vector3 torsoForward = Vector3.Cross(torsoRight, torsoUp).normalized;
             if (seatStock)
             {
                 float stockDepth = Vector3.Dot(stockPad.position - rightUpperArm.position, torsoForward);
-                float seating = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.07f, minimumStockDepth - stockDepth));
+                float seating = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, StockSeatingDepth, minimumStockDepth - stockDepth));
                 float weight = seating * StockAlignment(torsoForward);
                 weapon.position += (torsoRight * stockSeatingShift.x + torsoUp * stockSeatingShift.y) * weight;
                 Vector3 stockOffset = strafeStockOffset + forwardStockOffset * Mathf.Max(0f, longitudinal) +
                     backpedalStockOffset * Mathf.Max(0f, -longitudinal);
-                Vector3 stockTarget = rightUpperArm.position + torsoRight * (stockOffset.x + strafe * strafeShift * 0.3f) +
+                Vector3 stockTarget = rightUpperArm.position + torsoRight * (stockOffset.x + strafe * strafeShift * StrafeStockShiftMultiplier) +
                     torsoUp * stockOffset.y + torsoForward * stockOffset.z;
                 weapon.position += (stockTarget - stockPad.position) * movementSeat;
                 FitAimRotation(up, roll, minimumDistance);
@@ -183,7 +204,7 @@ namespace ProjectU
             Vector3 direction = AimPoint - weapon.position;
             if (direction.magnitude < minimumDistance)
             {
-                direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : transform.forward;
+                direction = direction.sqrMagnitude > MinDirectionSqrMagnitude ? direction.normalized : transform.forward;
                 weapon.position = AimPoint - direction * minimumDistance;
             }
             weapon.rotation = Quaternion.LookRotation(AimPoint - weapon.position, up) * roll;
@@ -191,7 +212,7 @@ namespace ProjectU
 
         private void OnValidate()
         {
-            if (!AttackDataBase.IsFinite(aimWeaponPosition)) aimWeaponPosition = new Vector3(0f, -0.16f, 0.35f);
+            if (!AttackDataBase.IsFinite(aimWeaponPosition)) aimWeaponPosition = DefaultAimWeaponPosition;
             if (!AttackDataBase.IsFinite(rightGripPosition)) rightGripPosition = Vector3.zero;
             if (!AttackDataBase.IsFinite(backpedalStockOffset)) backpedalStockOffset = Vector3.zero;
             if (!AttackDataBase.IsFinite(forwardStockOffset)) forwardStockOffset = Vector3.zero;
@@ -208,14 +229,14 @@ namespace ProjectU
         {
             Vector3 shoulderToTarget = target - leftUpperArm.position;
             float reach = Vector3.Distance(leftUpperArm.position, leftForearm.position) +
-                Vector3.Distance(leftForearm.position, leftHand.position) - 0.018f;
+                Vector3.Distance(leftForearm.position, leftHand.position) - ReloadReachMargin;
             if (weight <= 0f || shoulderToTarget.sqrMagnitude <= reach * reach) return;
 
             // Pivot the rifle in the right hand so the left wrist can follow the magazine.
             Vector3 toTarget = target - rightHand.position;
             Vector3 toShoulder = leftUpperArm.position - rightHand.position;
             float radiusProduct = toTarget.magnitude * toShoulder.magnitude;
-            if (radiusProduct < 0.0001f) return;
+            if (radiusProduct < MinReachRadiusProduct) return;
             float cosine = (toTarget.sqrMagnitude + toShoulder.sqrMagnitude - reach * reach) / (2f * radiusProduct);
             float maximumAngle = Mathf.Acos(Mathf.Clamp(cosine, -1f, 1f));
             Vector3 reachableDirection = Vector3.RotateTowards(toShoulder.normalized, toTarget.normalized, maximumAngle, 0f);
@@ -229,24 +250,24 @@ namespace ProjectU
         {
             Vector3 shoulderToGrip = leftGrip.position - leftUpperArm.position;
             float reach = Vector3.Distance(leftUpperArm.position, leftForearm.position) +
-                Vector3.Distance(leftForearm.position, leftHand.position) - 0.006f;
+                Vector3.Distance(leftForearm.position, leftHand.position) - HipReachMargin;
             float depth = Vector3.Dot(shoulderToGrip, weapon.forward);
             float lateralDistanceSquared = shoulderToGrip.sqrMagnitude - depth * depth;
             float reachableDepth = Mathf.Sqrt(Mathf.Max(0f, reach * reach - lateralDistanceSquared));
-            float slide = Mathf.Clamp(reachableDepth - depth, -0.11f, 0f);
+            float slide = Mathf.Clamp(reachableDepth - depth, -MaxHipBackwardSlide, 0f);
 
             if (seatStock)
             {
                 // Fit the stock to the back edge of the shoulder even when the support grip pulls backward.
                 float alignment = Vector3.Dot(torsoForward, weapon.forward);
                 float stockDepth = Vector3.Dot(stockPad.position - rightUpperArm.position, torsoForward);
-                float stockSlide = (minimumStockDepth - stockDepth) / Mathf.Max(0.4f, alignment);
+                float stockSlide = (minimumStockDepth - stockDepth) / Mathf.Max(MinStockSlideAlignment, alignment);
                 float requestedSlide = Mathf.Lerp(slide, Mathf.Max(slide, stockSlide), StockAlignment(torsoForward));
                 float room = Mathf.Max(0f, Vector3.Distance(weapon.position, AimPoint) - minimumAimDistance);
                 // Keep the support wrist within its reach when the shoulder and grip compete for space.
-                float reachWithTolerance = reach + 0.018f;
+                float reachWithTolerance = reach + HipReachTolerance;
                 float gripLimit = Mathf.Sqrt(Mathf.Max(0f, reachWithTolerance * reachWithTolerance - lateralDistanceSquared)) - depth;
-                float forwardLimit = Mathf.Min(0.12f, Mathf.Max(slide, gripLimit));
+                float forwardLimit = Mathf.Min(MaxHipForwardSlide, Mathf.Max(slide, gripLimit));
                 slide = Mathf.Min(requestedSlide, Mathf.Min(room, forwardLimit));
             }
             // Sliding along the barrel keeps the muzzle ray aligned with the aim point.
@@ -254,7 +275,7 @@ namespace ProjectU
         }
 
         private float StockAlignment(Vector3 torsoForward)
-            => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.7f, Vector3.Dot(torsoForward, weapon.forward)));
+            => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StockAlignmentStart, StockAlignmentFull, Vector3.Dot(torsoForward, weapon.forward)));
 
         private void ApplyLeftHandGrip(Transform grip, float gripWeight, float poseWeight)
         {
@@ -272,15 +293,15 @@ namespace ProjectU
             float upperLength = Vector3.Distance(shoulder, elbow);
             float lowerLength = Vector3.Distance(elbow, hand.position);
             Vector3 offset = target - shoulder;
-            if (offset.sqrMagnitude < 0.000001f || upperLength < 0.0001f || lowerLength < 0.0001f)
+            if (offset.sqrMagnitude < MinArmVectorSqrMagnitude || upperLength < ArmLengthEpsilon || lowerLength < ArmLengthEpsilon)
                 return;
             Vector3 direction = offset.normalized;
             float distance = Mathf.Clamp(offset.magnitude,
-                Mathf.Abs(upperLength - lowerLength) + 0.0001f, upperLength + lowerLength - 0.0001f);
+                Mathf.Abs(upperLength - lowerLength) + ArmLengthEpsilon, upperLength + lowerLength - ArmLengthEpsilon);
             Vector3 bend = Vector3.ProjectOnPlane(elbow - shoulder, direction);
-            if (bend.sqrMagnitude < 0.000001f)
+            if (bend.sqrMagnitude < MinArmVectorSqrMagnitude)
                 bend = Vector3.ProjectOnPlane(fallbackBend, direction);
-            if (bend.sqrMagnitude < 0.000001f)
+            if (bend.sqrMagnitude < MinArmVectorSqrMagnitude)
                 bend = Vector3.ProjectOnPlane(transform.up, direction);
             float along = (upperLength * upperLength - lowerLength * lowerLength + distance * distance) / (2f * distance);
             float height = Mathf.Sqrt(Mathf.Max(0f, upperLength * upperLength - along * along));

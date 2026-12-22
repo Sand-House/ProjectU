@@ -8,6 +8,10 @@ namespace ProjectU
     [RequireComponent(typeof(PlayerStat), typeof(PlayerCombat))]
     public sealed class PlayerHUD : MonoBehaviour
     {
+        private const float LowHealthThreshold = 0.3f;
+        private const float CooldownIconAlpha = 0.25f;
+        private static readonly Color UltimateReadyColor = new Color(1f, 0.81f, 0.37f);
+
         [SerializeField] private GameManager game;
         [Header("Scene UI")]
         [SerializeField] private Canvas canvas;
@@ -114,7 +118,7 @@ namespace ProjectU
                     healthNumber.text = current.ToString();
                     float ratio = Mathf.Clamp01((float)current / maximum);
                     healthFill.rectTransform.anchorMax = new Vector2(ratio, 1f);
-                    Color color = ratio <= 0.3f ? lowHealthColor : healthColor;
+                    Color color = ratio <= LowHealthThreshold ? lowHealthColor : healthColor;
                     healthNumber.color = healthFill.color = color;
                 }
             }
@@ -190,7 +194,7 @@ namespace ProjectU
             displayedUltimatePercent = percent;
             displayedUltimateReady = ready;
             ultimateNumber.text = ready && ultimateIconWidget == null ? $"[Q] {percent}%" : $"{percent}%";
-            ultimateNumber.color = ultimateFill.color = ready ? new Color(1f, 0.81f, 0.37f) : healthColor;
+            ultimateNumber.color = ultimateFill.color = ready ? UltimateReadyColor : healthColor;
         }
 
         private void RefreshPrompt(bool hasInteractionPrompt)
@@ -229,7 +233,7 @@ namespace ProjectU
                 float remaining = action != null ? action.CooldownRemaining : 0f;
                 bool coolingDown = remaining > 0f;
                 Color iconColor = icon.color;
-                iconColor.a = coolingDown ? 0.25f : 1f;
+                iconColor.a = coolingDown ? CooldownIconAlpha : 1f;
                 icon.color = iconColor;
                 cooldownOverlay.SetActive(coolingDown);
                 if (!coolingDown) return;

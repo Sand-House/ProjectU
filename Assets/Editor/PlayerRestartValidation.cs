@@ -183,8 +183,9 @@ namespace ProjectU.Editor
             controller.enabled = true;
             Check(Vector3.Distance(player.transform.position, startingPosition) > 4f, "fixture moves away from saved spawn");
             ProjectilePool pool = FindFirstObjectByType<ProjectilePool>();
-            ProjectileBase prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Grenade.prefab").GetComponent<ProjectileBase>();
-            Check(pool.Spawn(prefab, player.gameObject, new Vector3(0f, 8f, 0f), Vector3.up) != null, "fixture has a live projectile before death");
+            ProjectileAttackData grenadeData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
+            Check(pool.Spawn(grenadeData.ProjectilePrefab, player.gameObject, new Vector3(0f, 8f, 0f), Vector3.up,
+                grenadeData.Speed, grenadeData.Lifetime) != null, "fixture has a live projectile before death");
             Check(buffs.GetStatModifier(PlayerStatType.MoveSpeed) > 0f && gauge.Current == 0,
                 "the player is still under Overclock with charge blocked immediately before lethal damage");
             int deaths = 0;

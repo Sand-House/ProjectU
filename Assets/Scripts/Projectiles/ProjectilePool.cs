@@ -62,12 +62,12 @@ namespace ProjectU
             return instance;
         }
 
-        public ProjectileBase Spawn(ProjectileBase prefab, GameObject owner, Vector3 position, Vector3 direction)
-            => Spawn(prefab, owner, position, direction, default);
+        public ProjectileBase Spawn(ProjectileBase prefab, GameObject owner, Vector3 position, Vector3 direction, float speed, float lifetime)
+            => Spawn(prefab, owner, position, direction, new ProjectileLaunchData(default, false, speed, lifetime));
 
         public ProjectileBase Spawn(ProjectileBase prefab, GameObject owner, Vector3 position, Vector3 direction, in ProjectileLaunchData attackInfo)
         {
-            if (!isActiveAndEnabled || prefab == null || !buckets.TryGetValue(prefab, out Bucket bucket)) return null;
+            if (!isActiveAndEnabled || prefab == null || !attackInfo.HasFlightData || !buckets.TryGetValue(prefab, out Bucket bucket)) return null;
             ProjectileBase instance;
             if (bucket.available.Count > 0) instance = bucket.available.Dequeue();
             else if (bucket.count < bucket.settings.capacity) instance = Create(bucket);

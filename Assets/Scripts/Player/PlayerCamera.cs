@@ -6,6 +6,10 @@ namespace ProjectU
     [RequireComponent(typeof(Camera))]
     public sealed class PlayerCamera : MonoBehaviour
     {
+        private const float MinCollisionCastDistance = 0.0001f;
+        private const float CollisionClearance = 0.05f;
+        private static readonly Vector3 DefaultAimOffset = new Vector3(0f, 0f, 0.25f);
+
         [SerializeField] private Transform target;
         [SerializeField] private PlayerInputReader input;
         [Header("Look")]
@@ -25,7 +29,7 @@ namespace ProjectU
         [SerializeField] private LayerMask obstructionMask = 1;
         [Header("Aim Down Sights")]
         [SerializeField, Tooltip("Camera offset from the follow pivot in view space at full ADS. Field of view is unchanged.")]
-        private Vector3 aimOffset = new Vector3(0f, 0f, 0.25f);
+        private Vector3 aimOffset = DefaultAimOffset;
 
         public float Yaw { get; private set; }
         public float AimBlend { get; private set; }
@@ -82,9 +86,9 @@ namespace ProjectU
         private Vector3 ResolvePosition(Vector3 pivot, Vector3 offset)
         {
             float length = offset.magnitude;
-            if (length > 0.0001f && Physics.SphereCast(pivot, collisionRadius, offset / length, out RaycastHit hit,
+            if (length > MinCollisionCastDistance && Physics.SphereCast(pivot, collisionRadius, offset / length, out RaycastHit hit,
                 length, obstructionMask, QueryTriggerInteraction.Ignore))
-                offset = offset.normalized * Mathf.Max(0f, hit.distance - 0.05f);
+                offset = offset.normalized * Mathf.Max(0f, hit.distance - CollisionClearance);
 
             return pivot + offset;
         }
@@ -113,7 +117,7 @@ namespace ProjectU
 
         private void OnValidate()
         {
-            if (!AttackDataBase.IsFinite(aimOffset)) aimOffset = new Vector3(0f, 0f, 0.25f);
+            if (!AttackDataBase.IsFinite(aimOffset)) aimOffset = DefaultAimOffset;
         }
     }
 }

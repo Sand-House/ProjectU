@@ -6,11 +6,12 @@ namespace ProjectU.Editor
     [CustomPropertyDrawer(typeof(RewardRarityChances))]
     public sealed class RewardRarityChancesDrawer : PropertyDrawer
     {
-        private static readonly string[] Names = { "common", "rare", "epic", "unique" };
         private const float Gap = 2f;
+        private const float HelpBoxHeight = 52f;
+        private static readonly string[] Names = { "common", "rare", "epic", "unique" };
 
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label) =>
-            (EditorGUIUtility.singleLineHeight + Gap) * 6f + 54f;
+            (EditorGUIUtility.singleLineHeight + Gap) * (Names.Length + 2) + (HelpBoxHeight + Gap);
 
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
@@ -36,7 +37,7 @@ namespace ProjectU.Editor
             row.y += line + Gap;
             EditorGUI.LabelField(row, "입력 합계", total + "% / 100%");
             row.y += line + Gap;
-            row.height = 52f;
+            row.height = HelpBoxHeight;
             EditorGUI.HelpBox(EditorGUI.IndentedRect(row),
                 "선택 가능한 카드가 남은 등급끼리 입력 비율을 적용합니다. 0인 등급은 제외하며, 모두 0이면 기본값 50 / 30 / 15 / 5로 복구합니다.", MessageType.Info);
             EditorGUI.indentLevel--;

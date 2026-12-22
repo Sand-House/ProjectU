@@ -5,6 +5,10 @@ namespace ProjectU
     [DefaultExecutionOrder(50)]
     public sealed class SoilderAnimation : PlayerAnimationBase
     {
+        private const float DashBlendInTime = 0.035f;
+        private const float UpperBodySkillBlendTime = 0.045f;
+        private const float RifleAimBlendTime = 0.05f;
+
         private const int UpperBodyLayer = 1;
         private static readonly int Fire = Animator.StringToHash("Fire");
         private static readonly int Reload = Animator.StringToHash("Reload");
@@ -152,7 +156,7 @@ namespace ProjectU
                     AnimatorComponent.SetFloat(DashX, direction.x);
                     AnimatorComponent.SetFloat(DashZ, direction.z);
                     AnimatorComponent.SetLayerWeight(UpperBodyLayer, 0f);
-                    AnimatorComponent.CrossFadeInFixedTime(DashRoll, 0.035f, 0);
+                    AnimatorComponent.CrossFadeInFixedTime(DashRoll, DashBlendInTime, 0);
                     dashVisualActive = true;
                     dashBlendOutRemaining = 0f;
                 }
@@ -211,7 +215,7 @@ namespace ProjectU
             if (activeCastState != state)
             {
                 activeCastState = state;
-                AnimatorComponent.CrossFadeInFixedTime(state, 0.045f, UpperBodyLayer);
+                AnimatorComponent.CrossFadeInFixedTime(state, UpperBodySkillBlendTime, UpperBodyLayer);
             }
 
             // Keep contact aligned to successful execution even if the action timings are tuned.
@@ -291,7 +295,7 @@ namespace ProjectU
             AnimatorComponent.ResetTrigger(Fire);
             AnimatorComponent.ResetTrigger(Reload);
             AnimatorComponent.ResetTrigger(Skill1);
-            AnimatorComponent.CrossFadeInFixedTime(RifleAim, 0.05f, UpperBodyLayer);
+            AnimatorComponent.CrossFadeInFixedTime(RifleAim, RifleAimBlendTime, UpperBodyLayer);
         }
 
         private void ApplyReloadProgress(float progress)

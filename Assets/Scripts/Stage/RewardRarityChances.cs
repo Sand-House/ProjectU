@@ -8,10 +8,17 @@ namespace ProjectU
     [Serializable]
     public sealed class RewardRarityChances
     {
-        [Range(0, 100), SerializeField] private int common = 50;
-        [Range(0, 100), SerializeField] private int rare = 30;
-        [Range(0, 100), SerializeField] private int epic = 15;
-        [Range(0, 100), SerializeField] private int unique = 5;
+        private const int MaxTotalWeight = 100;
+        private const int DefaultCommonWeight = 50;
+        private const int DefaultRareWeight = 30;
+        private const int DefaultEpicWeight = 15;
+        private const int DefaultUniqueWeight = 5;
+        private const int AllRarityMask = 0b1111;
+
+        [Range(0, MaxTotalWeight), SerializeField] private int common = DefaultCommonWeight;
+        [Range(0, MaxTotalWeight), SerializeField] private int rare = DefaultRareWeight;
+        [Range(0, MaxTotalWeight), SerializeField] private int epic = DefaultEpicWeight;
+        [Range(0, MaxTotalWeight), SerializeField] private int unique = DefaultUniqueWeight;
 
         public int Common => common;
         public int Rare => rare;
@@ -22,17 +29,17 @@ namespace ProjectU
         // Also guard data edited outside the regular Inspector (Debug mode or YAML).
         public void Validate()
         {
-            common = Mathf.Clamp(common, 0, 100);
-            rare = Mathf.Clamp(rare, 0, 100 - common);
-            epic = Mathf.Clamp(epic, 0, 100 - common - rare);
-            unique = Mathf.Clamp(unique, 0, 100 - common - rare - epic);
+            common = Mathf.Clamp(common, 0, MaxTotalWeight);
+            rare = Mathf.Clamp(rare, 0, MaxTotalWeight - common);
+            epic = Mathf.Clamp(epic, 0, MaxTotalWeight - common - rare);
+            unique = Mathf.Clamp(unique, 0, MaxTotalWeight - common - rare - epic);
             if (Total != 0) return;
-            common = 50; rare = 30; epic = 15; unique = 5;
+            common = DefaultCommonWeight; rare = DefaultRareWeight; epic = DefaultEpicWeight; unique = DefaultUniqueWeight;
         }
 
         public RewardRarity Roll()
         {
-            TryRoll(0b1111, out RewardRarity rarity);
+            TryRoll(AllRarityMask, out RewardRarity rarity);
             return rarity;
         }
 

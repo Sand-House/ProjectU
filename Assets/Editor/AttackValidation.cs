@@ -228,6 +228,9 @@ namespace ProjectU.Editor
 
             ProjectileBase bulletPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Bullet.prefab").GetComponent<ProjectileBase>();
             ProjectileBase grenadePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Grenade.prefab").GetComponent<ProjectileBase>();
+            ProjectileAttackData bulletData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempSecondaryFire.asset");
+            ProjectileAttackData normalGrenade = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
+            ProjectileAttackData empGrenade = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierEmpGrenadeAttack.asset");
             ProjectilePool pool = Pool(bulletPrefab, grenadePrefab);
             Combatant projectileSource = Unit("Projectile Source", Vector3.right * 60f, Faction.Player);
             Combatant projectileFriendly = Unit("Projectile Friendly", new Vector3(60f, 0f, 1f), Faction.Player);
@@ -237,6 +240,8 @@ namespace ProjectU.Editor
             Box("Projectile Wall", new Vector3(60f, 0f, 6f), new Vector3(2f, 2f, 0.3f));
             ProjectileAttackData projectile = Data<ProjectileAttackData>(10f);
             Set(projectile, "projectilePrefab", bulletPrefab);
+            Set(projectile, "speed", bulletData.Speed);
+            Set(projectile, "lifetime", bulletData.Lifetime);
             Set(projectile, "piercesEnemies", true);
             Set(projectile, "sizeMultiplier", 2f);
             ProjectileAttack projectileAttack = Attack<ProjectileAttack>(projectileSource, projectile);
@@ -248,24 +253,37 @@ namespace ProjectU.Editor
             ProjectileBase shotInstance = projectileAttack.LastProjectile;
             Check(shotInstance != null && shotInstance.HasAttackData &&
                 Vector3.Distance(shotInstance.transform.localScale, bulletPrefab.transform.localScale * 2f) < 0.001f, "projectile executes and scales");
+            Check(Mathf.Approximately(shotInstance.Speed, projectile.Speed) &&
+                Mathf.Approximately(shotInstance.MaxLifeTime, projectile.Lifetime) &&
+                Mathf.Approximately(shotInstance.GetComponent<Rigidbody>().linearVelocity.magnitude, projectile.Speed),
+                "projectile uses attack data speed and lifetime");
+            Set(projectile, "speed", bulletData.Speed * 2f);
+            Set(projectile, "lifetime", bulletData.Lifetime * 0.5f);
+            Check(Mathf.Approximately(shotInstance.Speed, bulletData.Speed) &&
+                Mathf.Approximately(shotInstance.EffectiveLifeTime, bulletData.Lifetime), "active projectile retains its launch snapshot");
             projectileSource.Faction = Faction.Enemy;
             projectileStats.AttackMultiplier = 3f;
-            yield return new WaitForSeconds(0.3f + 6f / bulletPrefab.Speed);
+            yield return new WaitForSeconds(0.3f + 6f / bulletData.Speed);
             Check(projectileNear.Mortal.HP == 90 && projectileFar.Mortal.HP == 90 && projectileFriendly.Mortal.HP == 100,
                 "projectile piercing, ally passage and launch snapshot");
             Check(!shotInstance.IsActive && behindWall.Mortal.HP == 100, "wall stops piercing projectile");
             Check(!Physics.GetIgnoreCollision(shotInstance.GetComponent<Collider>(), projectileNear.GetComponent<Collider>()), "piercing collision exclusions restored");
             projectileSource.Faction = Faction.Player;
-            ProjectileBase legacy = pool.Spawn(bulletPrefab, projectileSource.gameObject, projectileSource.transform.position, Vector3.forward);
-            Check(!legacy.HasAttackData && Vector3.Distance(legacy.transform.localScale, bulletPrefab.transform.localScale) < 0.001f, "legacy spawn resets payload and scale");
+            ProjectileBase legacy = pool.Spawn(bulletPrefab, projectileSource.gameObject, projectileSource.transform.position,
+                Vector3.forward, projectile.Speed, projectile.Lifetime);
+            Check(!legacy.HasAttackData && Vector3.Distance(legacy.transform.localScale, bulletPrefab.transform.localScale) < 0.001f &&
+                Mathf.Approximately(legacy.Speed, projectile.Speed) && Mathf.Approximately(legacy.MaxLifeTime, projectile.Lifetime),
+                "direct spawn resets payload and scale and uses explicit flight data");
             legacy.Despawn();
             Set(projectile, "piercesEnemies", false);
             projectileStats.AttackMultiplier = 1f;
             PlayerActionValidationUtility.For(projectileAttack).TryStart();
-            yield return new WaitForSeconds(0.15f + 2f / bulletPrefab.Speed);
+            yield return new WaitForSeconds(0.15f + 2f / projectile.Speed);
             Check(projectileNear.Mortal.HP == 80 && projectileFar.Mortal.HP == 90 && !projectileAttack.LastProjectile.IsActive, "nonpiercing projectile stops at first target");
-            ProjectileBase first = pool.Spawn(bulletPrefab, null, root.transform.position + Vector3.up * 100f, Vector3.forward);
-            ProjectileBase second = pool.Spawn(bulletPrefab, null, root.transform.position + Vector3.up * 110f, Vector3.forward);
+            ProjectileBase first = pool.Spawn(bulletPrefab, null, root.transform.position + Vector3.up * 100f,
+                Vector3.forward, bulletData.Speed, bulletData.Lifetime);
+            ProjectileBase second = pool.Spawn(bulletPrefab, null, root.transform.position + Vector3.up * 110f,
+                Vector3.forward, bulletData.Speed, bulletData.Lifetime);
             int failed = 0;
             PlayerActionValidationUtility.For(projectileAttack).OnFailed += () => failed++;
             Check(PlayerActionValidationUtility.For(projectileAttack).TryStart(), "capacity failure accepts windup request");
@@ -280,24 +298,22 @@ namespace ProjectU.Editor
             AddHitbox(explosionInner, Vector3.zero, true);
             Set(projectile, "damage", 12f);
             var blastContext = new DamageContext(projectileSource, projectile);
-            var blastLaunch = new ProjectileLaunchData(blastContext, false, 2f, 0.5f);
+            var blastLaunch = new ProjectileLaunchData(blastContext, false, normalGrenade.Speed, 0.08f, 2f, 0.5f);
             var grenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, projectileSource.gameObject, explosion, Vector3.forward, blastLaunch);
-            Set(grenade, "maxLifeTime", 0.08f);
             grenade.GetComponent<Rigidbody>().linearVelocity = Vector3.zero;
             grenade.GetComponent<Rigidbody>().useGravity = false;
             Physics.SyncTransforms();
             Check(Mathf.Abs(grenade.ExplosionRadius - 2f) < 0.001f, "explosion radius independent of projectile size");
             yield return new WaitForSeconds(0.4f);
             Check(explosionInner.Mortal.HP == 88 && explosionOuter.Mortal.HP == 100 && !grenade.IsActive, "fuse explosion, scaled area, deduplication and return");
-            Set(grenade, "maxLifeTime", grenadePrefab.MaxLifeTime);
-            var reusedGrenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, null, explosion + Vector3.up * 20f, Vector3.forward);
+            var reusedGrenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, null, explosion + Vector3.up * 20f,
+                Vector3.forward, normalGrenade.Speed, normalGrenade.Lifetime);
             Check(!reusedGrenade.HasAttackData && Mathf.Abs(reusedGrenade.ExplosionRadius - 4f) < 0.001f, "grenade reuse resets radius multiplier");
             reusedGrenade.Despawn();
 
-            ProjectileAttackData normalGrenade = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
-            ProjectileAttackData empGrenade = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierEmpGrenadeAttack.asset");
-            var normalLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, normalGrenade), false);
-            var empLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, empGrenade), false);
+            var normalLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, normalGrenade), false,
+                normalGrenade.Speed, normalGrenade.Lifetime);
+            var empLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, empGrenade), false, empGrenade.Speed, empGrenade.Lifetime);
             Vector3 contactOrigin = root.transform.position + Vector3.right * 200f;
             Combatant grenadeAlly = Unit("Grenade Ally", new Vector3(200f, 0f, 1f), Faction.Player);
             AddHitbox(grenadeAlly, Vector3.zero, false);
@@ -425,6 +441,8 @@ namespace ProjectU.Editor
             Transform muzzle = Origin(angledSource, new Vector3(0.35f, 0.55f, 0.65f));
             ProjectileAttackData angledData = Data<ProjectileAttackData>(10f);
             Set(angledData, "projectilePrefab", grenadePrefab);
+            Set(angledData, "speed", normalGrenade.Speed);
+            Set(angledData, "lifetime", normalGrenade.Lifetime);
             Set(angledData, "launchAngle", 12f);
             Set(angledData, "windupTime", 0.05f);
             ProjectileAttack angledAttack = Attack<ProjectileAttack>(angledSource, angledData);
@@ -511,6 +529,8 @@ namespace ProjectU.Editor
                 "corrected hitscan recalculates aim and debug line stops on intervening wall");
             ProjectileAttackData blockedBulletData = Data<ProjectileAttackData>(10f);
             Set(blockedBulletData, "projectilePrefab", bulletPrefab);
+            Set(blockedBulletData, "speed", bulletData.Speed);
+            Set(blockedBulletData, "lifetime", bulletData.Lifetime);
             ProjectileAttack blockedBullet = Attack<ProjectileAttack>(blockedSource, blockedBulletData);
             blockedBullet.Pool = pool;
             Vector3 blockedSpawn = Vector3.zero;
@@ -561,6 +581,8 @@ namespace ProjectU.Editor
 
             ProjectileAttackData headBulletData = Data<ProjectileAttackData>(6f);
             Set(headBulletData, "projectilePrefab", bulletPrefab);
+            Set(headBulletData, "speed", bulletData.Speed);
+            Set(headBulletData, "lifetime", bulletData.Lifetime);
             Set(headBulletData, "sizeMultiplier", 0.25f);
             Set(headBulletData, "canCritical", true);
             ProjectileAttack headBullet = Attack<ProjectileAttack>(tempSource, headBulletData);

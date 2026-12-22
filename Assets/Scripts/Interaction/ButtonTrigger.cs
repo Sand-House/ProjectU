@@ -10,6 +10,8 @@ namespace ProjectU
     [DisallowMultipleComponent]
     public sealed class ButtonTrigger : MonoBehaviour
     {
+        private const float ContainmentToleranceSqr = 0.000001f;
+
         [SerializeField, Tooltip("Trigger collider defining the usable volume. A mesh is not required.")]
         private Collider triggerRange;
         [SerializeField] private ButtonTriggerInputMode inputMode;
@@ -53,7 +55,7 @@ namespace ProjectU
         private void OnDisable() { AvailabilityVersion++; activeButtons.Remove(this); }
 
         public bool Contains(Vector3 position) => IsAvailable &&
-            (triggerRange.ClosestPoint(position) - position).sqrMagnitude <= 0.000001f;
+            (triggerRange.ClosestPoint(position) - position).sqrMagnitude <= ContainmentToleranceSqr;
 
         internal static ButtonTrigger FindNearest(Vector3 position)
         {

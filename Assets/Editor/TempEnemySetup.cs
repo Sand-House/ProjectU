@@ -10,6 +10,10 @@ namespace ProjectU.Editor
 {
     public static class TempEnemySetup
     {
+        private const int PreviewWidth = 1600;
+        private const int PreviewHeight = 1000;
+        private const int PreviewDepthBufferBits = 24;
+
         public const string PrefabPath = "Assets/Prefabs/Enemies/TempEnemy.prefab";
         public const string ProjectilePrefabPath = "Assets/Prefabs/Enemies/TempProjectileEnemy.prefab";
         public const string NavPath = "Assets/Scenes/Navigation/SampleSceneNavMesh.asset";
@@ -116,15 +120,15 @@ namespace ProjectU.Editor
 
         private static void Render(Camera camera, string path)
         {
-            var texture = new RenderTexture(1600, 1000, 24);
-            var pixels = new Texture2D(1600, 1000, TextureFormat.RGB24, false);
+            var texture = new RenderTexture(PreviewWidth, PreviewHeight, PreviewDepthBufferBits);
+            var pixels = new Texture2D(PreviewWidth, PreviewHeight, TextureFormat.RGB24, false);
             RenderTexture previous = RenderTexture.active;
             try
             {
                 camera.targetTexture = texture;
                 camera.Render();
                 RenderTexture.active = texture;
-                pixels.ReadPixels(new Rect(0, 0, 1600, 1000), 0, 0);
+                pixels.ReadPixels(new Rect(0, 0, PreviewWidth, PreviewHeight), 0, 0);
                 pixels.Apply();
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
             }

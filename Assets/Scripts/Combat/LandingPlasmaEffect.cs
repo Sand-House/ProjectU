@@ -5,6 +5,12 @@ namespace ProjectU
 {
     public sealed class LandingPlasmaEffect : MeshEffectBase
     {
+        private const float GroundOffset = 0.04f;
+        private const float MinBodyRadius = 0.25f;
+        private const float BodyRadiusMultiplier = 2.7f;
+        private const float CylinderRadius = 0.69f;
+        private const float CylinderHeight = 1.12f;
+
         private static readonly int Progress = Shader.PropertyToID("_Progress");
         private Vector3 landingPosition;
         private float landingRadius;
@@ -12,8 +18,8 @@ namespace ProjectU
         protected override void OnPlay()
         {
             Bounds bounds = Activator.BodyBounds;
-            landingPosition = new Vector3(bounds.center.x, bounds.min.y + 0.04f, bounds.center.z);
-            landingRadius = Mathf.Max(0.25f, Mathf.Max(bounds.extents.x, bounds.extents.z)) * 2.7f;
+            landingPosition = new Vector3(bounds.center.x, bounds.min.y + GroundOffset, bounds.center.z);
+            landingRadius = Mathf.Max(MinBodyRadius, Mathf.Max(bounds.extents.x, bounds.extents.z)) * BodyRadiusMultiplier;
         }
 
         protected override void UpdateVisual(float progress)
@@ -42,10 +48,10 @@ namespace ProjectU
             {
                 float fraction = (float)i / segments;
                 float angle = fraction * Mathf.PI * 2f;
-                Vector3 edge = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.69f;
+                Vector3 edge = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * CylinderRadius;
                 int index = vertices.Count;
                 vertices.Add(edge);
-                vertices.Add(edge + Vector3.up * 1.12f);
+                vertices.Add(edge + Vector3.up * CylinderHeight);
                 uv.Add(new Vector3(fraction, 0f, 1f));
                 uv.Add(new Vector3(fraction, 1f, 1f));
                 if (i < segments)

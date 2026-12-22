@@ -6,6 +6,9 @@ namespace ProjectU
     [RequireComponent(typeof(PlayerMotor), typeof(Combatant))]
     public sealed class SoilderSfx : MonoBehaviour
     {
+        private const float MinFootstepSpeedSqr = 0.01f;
+        private const float MinFootstepInterval = 0.08f;
+
         [Header("Movement")]
         [SerializeField] private AudioClip[] footsteps;
         // Preserve the single-clip setting for older scenes and prefabs.
@@ -93,9 +96,9 @@ namespace ProjectU
             if (!isActiveAndEnabled || motor == null || owner == null || !owner.IsAlive ||
                 owner.IsGameplayBlocked || !motor.isActiveAndEnabled || Time.deltaTime <= 0f ||
                 !motor.IsGrounded || motor.IsDashActionLocked || owner.IsStunned ||
-                motor.HorizontalVelocity.sqrMagnitude < 0.01f) return;
+                motor.HorizontalVelocity.sqrMagnitude < MinFootstepSpeedSqr) return;
             // A direction change can advance two blended contacts closely together.
-            if (Time.time - lastFootstepTime < 0.08f) return;
+            if (Time.time - lastFootstepTime < MinFootstepInterval) return;
             lastFootstepTime = Time.time;
             AudioClip clip = footsteps != null && footsteps.Length > 0
                 ? footsteps[Random.Range(0, footsteps.Length)] : footstep;

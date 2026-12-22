@@ -312,8 +312,9 @@ namespace ProjectU.Editor
             for (int frame = 0; frame < 40 && combat.GetAction(PlayerActionSlot.PrimaryFire).IsActive; frame++) yield return null;
             Check(combat.TryReload() && combat.IsReloading, "reload is active when stage clears");
             ProjectilePool pool = FindFirstObjectByType<ProjectilePool>();
-            ProjectileBase prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Grenade.prefab").GetComponent<ProjectileBase>();
-            Check(pool.Spawn(prefab, player.gameObject, new Vector3(0f, 8f, 0f), Vector3.up) != null, "hazard exists before stage cleanup");
+            ProjectileAttackData grenadeData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
+            Check(pool.Spawn(grenadeData.ProjectilePrefab, player.gameObject, new Vector3(0f, 8f, 0f), Vector3.up,
+                grenadeData.Speed, grenadeData.Lifetime) != null, "hazard exists before stage cleanup");
             health.IsInvincible = false;
             health.TakeDamage(37, null);
             Check(health.HP == player.GetComponent<PlayerStat>().MaxHealth - 37, "player carries damage during stage");
