@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Striker
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyUnitData
   maxHealth: 100
-  moveSpeed: 3.5
+  moveSpeed: 5.5
   attackMultiplier: 15
   attackSpeed: 1
   landDuration: 1.3

@@ -579,6 +579,9 @@ namespace ProjectU.Editor
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.State == StageState.BeforeStage && game.CurrentStageIndex == 0 && runner.RemainingEnemyCount == 0,
                 "saved SampleScene waits for interaction with no enemies");
+            Check(game.Stages.Count == 2 && game.Stages[0] == AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath) &&
+                game.Stages[1] == AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.UpgradeStagePath),
+                "saved game uses separate standard and upgrade stage data");
             Check(ui != null && !ui.IsRewardVisible && !player.GetComponent<Combatant>().IsGameplayBlocked, "saved UI leaves preparation freely controllable");
             InputAction interaction = (InputAction)typeof(PlayerInputReader).GetField("interact", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(probe.Reader);
             Check(interaction.bindings.Any(binding => binding.path == "<Keyboard>/g"), "start interaction is bound to G without changing skill keys");
@@ -651,6 +654,7 @@ namespace ProjectU.Editor
             Check(!button.IsAvailable && !prompt.enabled && hud.Canvas.transform.Find("Crosshair").gameObject.activeSelf,
                 "combat disables the start device, hides the prompt and restores the crosshair");
             Check(runner.CurrentWaveIndex == 0 && runner.RemainingEnemyCount == 4, "saved first wave spawns four enemies");
+            CheckWaveAssets(false, 2);
             Check(!ui.enabled && !ui.Canvas.gameObject.activeInHierarchy,
                 "the central device starts combat independently of the disabled presenter");
             ui.enabled = true;
@@ -682,6 +686,54 @@ namespace ProjectU.Editor
             Check(!player.GetComponent<Combatant>().IsGameplayBlocked && Time.timeScale == 1f, "saved completion restores gameplay input");
             Check(button.IsAvailable == !isFinalStage, "the device reopens only when another stage is waiting");
             Capture("Saved-Completed");
+
+            yield return probe.HoldInteract(button.HoldDuration);
+            Check(game.State == StageState.OnStage && game.CurrentStageIndex == 1 && runner.CurrentStage == game.Stages[1],
+                "saved stage two starts through the central device and uses the upgrade stage data");
+            for (int waveIndex = 0; waveIndex < 3; waveIndex++)
+            {
+                int pairs = waveIndex + 2;
+                Check(runner.CurrentWaveIndex == waveIndex && runner.RemainingEnemyCount == pairs * 2,
+                    "upgraded stage spawns wave " + (waveIndex + 1) + " with the saved count");
+                CheckWaveAssets(true, pairs);
+                foreach (EnemyAI enemy in Enemies())
+                {
+                    enemy.enabled = false;
+                    enemy.GetComponent<Mortal>().Dead();
+                }
+                for (int frame = 0; frame < 7; frame++) yield return null;
+            }
+            Check(game.State == StageState.AfterStage && runner.IsComplete && runner.RemainingEnemyCount == 0 && ui.IsRewardVisible,
+                "upgraded stage clears and opens the final reward");
+            ClickReward();
+            for (int frame = 0; frame < 4; frame++) yield return null;
+            Check(game.Result == GameResult.Won && game.CurrentStageIndex == 1 && !ui.IsRewardVisible,
+                "final reward after the upgraded stage finishes the run");
+        }
+
+        private void CheckWaveAssets(bool upgraded, int pairs)
+        {
+            string variant = upgraded ? "Upgrade" : "Tripo";
+            string dataSuffix = upgraded ? " Upgrade" : "";
+            Material striker = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/Striker/Striker {variant}.mat");
+            Material gunner = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/Gunner/Gunner {variant}.mat");
+            EnemyUnitData strikerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/Striker{dataSuffix}.asset");
+            EnemyUnitData gunnerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/Gunner{dataSuffix}.asset");
+            EnemyAI[] enemies = Enemies();
+            Check(striker != null && gunner != null && strikerData != null && gunnerData != null && enemies.Length == pairs * 2 &&
+                enemies.Count(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == strikerData &&
+                    enemy.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.sharedMaterials.Contains(striker))) == pairs &&
+                enemies.Count(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == gunnerData &&
+                    enemy.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.sharedMaterials.Contains(gunner))) == pairs,
+                $"wave uses {pairs} Striker and {pairs} Gunner {variant} body materials and unit data assets");
+            Check(enemies.All(enemy =>
+            {
+                EnemyUnitData data = enemy.GetComponent<UnitDataContainer>().UnitData;
+                return enemy.GetComponent<Mortal>().HP == data.MaxHealth &&
+                    Mathf.Approximately(enemy.Motor.Agent.speed, data.MoveSpeed) &&
+                    enemy.Combat.Actions.All(action => action is EnemyAttackAction attack &&
+                        Mathf.Approximately(attack.AttackMultiplier, data.AttackMultiplier));
+            }), "spawned enemies initialize health, movement speed and damage from their unit data");
         }
 
         private IEnumerator ValidateDebugPanel()

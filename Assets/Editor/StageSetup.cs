@@ -12,12 +12,20 @@ namespace ProjectU.Editor
     public static class StageSetup
     {
         public const string StagePath = "Assets/Data/Stages/TempStage.asset";
+        public const string UpgradeStagePath = "Assets/Data/Stages/TempStage2.asset";
         internal const string StrikerPrefabPath = "Assets/Prefabs/Enemies/Striker.prefab";
         internal const string GunnerPrefabPath = "Assets/Prefabs/Enemies/Gunner.prefab";
+        internal const string StrikerUpgradePrefabPath = "Assets/Prefabs/Enemies/Striker Upgrade.prefab";
+        internal const string GunnerUpgradePrefabPath = "Assets/Prefabs/Enemies/Gunner Upgrade.prefab";
         private static readonly (EnemyType Type, string PrefabPath)[] stageEnemies =
         {
             (EnemyType.Striker, StrikerPrefabPath),
             (EnemyType.Gunner, GunnerPrefabPath)
+        };
+        private static readonly (EnemyType Type, string PrefabPath)[] upgradeStageEnemies =
+        {
+            (EnemyType.StrikerUpgrade, StrikerUpgradePrefabPath),
+            (EnemyType.GunnerUpgrade, GunnerUpgradePrefabPath)
         };
 
         [MenuItem("ProjectU/Setup/Prepare Stage Arena")]
@@ -92,34 +100,8 @@ namespace ProjectU.Editor
         {
             Directory.CreateDirectory("Assets/Data/Stages");
             AssetDatabase.Refresh();
-            StageData data = AssetDatabase.LoadAssetAtPath<StageData>(StagePath);
-            if (data == null)
-            {
-                data = ScriptableObject.CreateInstance<StageData>();
-                var stageSettings = new SerializedObject(data);
-                SerializedProperty waves = stageSettings.FindProperty("waves"); waves.arraySize = 3;
-                for (int wave = 0; wave < waves.arraySize; wave++)
-                {
-                    SerializedProperty value = waves.GetArrayElementAtIndex(wave);
-                    value.FindPropertyRelative("nextWaveRemainingEnemyThreshold").intValue = wave < 2 ? 1 : 0;
-                    SerializedProperty groups = value.FindPropertyRelative("spawnGroups"); groups.arraySize = wave + 2;
-                    for (int group = 0; group < groups.arraySize; group++)
-                    {
-                        SerializedProperty enemies = groups.GetArrayElementAtIndex(group).FindPropertyRelative("enemies")
-                            .FindPropertyRelative("_serializedList");
-                        enemies.arraySize = stageEnemies.Length;
-                        for (int index = 0; index < stageEnemies.Length; index++)
-                        {
-                            SerializedProperty entry = enemies.GetArrayElementAtIndex(index);
-                            entry.FindPropertyRelative("Key").intValue = (int)stageEnemies[index].Type;
-                            entry.FindPropertyRelative("Value").intValue = 1;
-                        }
-                    }
-                }
-                stageSettings.ApplyModifiedPropertiesWithoutUndo();
-                if (!data.TryValidate(out string error)) throw new InvalidOperationException(error);
-                AssetDatabase.CreateAsset(data, StagePath);
-            }
+            StageData data = GetOrCreateStage(StagePath, stageEnemies);
+            StageData upgradeData = GetOrCreateStage(UpgradeStagePath, upgradeStageEnemies);
             EnemySpawner[] spawners = UnityEngine.Object.FindObjectsByType<EnemySpawner>(FindObjectsSortMode.None).OrderBy(s => s.name).ToArray();
             if (spawners.Length != 4) throw new InvalidOperationException("Expected four stage spawners.");
             GameObject root = GameObject.Find("Enemy Spawn Manager");
@@ -128,7 +110,7 @@ namespace ProjectU.Editor
             if (manager == null) manager = root.AddComponent<EnemySpawnManager>();
             var settings = new SerializedObject(manager);
             SerializedProperty entries = settings.FindProperty("entries");
-            foreach ((EnemyType type, string prefabPath) in stageEnemies)
+            foreach ((EnemyType type, string prefabPath) in stageEnemies.Concat(upgradeStageEnemies))
             {
                 if (manager.Entries.Any(entry => entry != null && entry.Type == type)) continue;
                 EnemyAI prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath)?.GetComponent<EnemyAI>();
@@ -152,10 +134,43 @@ namespace ProjectU.Editor
                 settings.FindProperty("projectilePool").objectReferenceValue = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
             settings.FindProperty("player").objectReferenceValue = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
             settings.ApplyModifiedPropertiesWithoutUndo();
-            ConfigureGameFlow(manager, data);
+            ConfigureGameFlow(manager, data, upgradeData);
         }
 
-        private static void ConfigureGameFlow(EnemySpawnManager manager, StageData data)
+        private static StageData GetOrCreateStage(string path, (EnemyType Type, string PrefabPath)[] enemiesToSpawn)
+        {
+            StageData data = AssetDatabase.LoadAssetAtPath<StageData>(path);
+            if (data == null)
+            {
+                data = ScriptableObject.CreateInstance<StageData>();
+                var stageSettings = new SerializedObject(data);
+                SerializedProperty waves = stageSettings.FindProperty("waves"); waves.arraySize = 3;
+                for (int wave = 0; wave < waves.arraySize; wave++)
+                {
+                    SerializedProperty value = waves.GetArrayElementAtIndex(wave);
+                    value.FindPropertyRelative("nextWaveRemainingEnemyThreshold").intValue = wave < 2 ? 1 : 0;
+                    SerializedProperty groups = value.FindPropertyRelative("spawnGroups"); groups.arraySize = wave + 2;
+                    for (int group = 0; group < groups.arraySize; group++)
+                    {
+                        SerializedProperty enemies = groups.GetArrayElementAtIndex(group).FindPropertyRelative("enemies")
+                            .FindPropertyRelative("_serializedList");
+                        enemies.arraySize = enemiesToSpawn.Length;
+                        for (int index = 0; index < enemiesToSpawn.Length; index++)
+                        {
+                            SerializedProperty entry = enemies.GetArrayElementAtIndex(index);
+                            entry.FindPropertyRelative("Key").intValue = (int)enemiesToSpawn[index].Type;
+                            entry.FindPropertyRelative("Value").intValue = 1;
+                        }
+                    }
+                }
+                stageSettings.ApplyModifiedPropertiesWithoutUndo();
+                if (!data.TryValidate(out string error)) throw new InvalidOperationException(error);
+                AssetDatabase.CreateAsset(data, path);
+            }
+            return data;
+        }
+
+        private static void ConfigureGameFlow(EnemySpawnManager manager, StageData data, StageData upgradeData)
         {
             GameObject player = GameObject.FindGameObjectWithTag("Player");
             PlayerMortal health = player.GetComponent<PlayerMortal>();
@@ -174,11 +189,11 @@ namespace ProjectU.Editor
             gameSettings.FindProperty("stageRunner").objectReferenceValue = runner;
             gameSettings.FindProperty("player").objectReferenceValue = health;
             SerializedProperty stages = gameSettings.FindProperty("stages");
-            if (stages.arraySize == 0) stages.arraySize = 1;
+            if (stages.arraySize == 0) stages.arraySize = 2;
             for (int index = 0; index < stages.arraySize; index++)
             {
                 SerializedProperty stage = stages.GetArrayElementAtIndex(index);
-                if (stage.objectReferenceValue == null) stage.objectReferenceValue = data;
+                if (stage.objectReferenceValue == null) stage.objectReferenceValue = index == 1 ? upgradeData : data;
             }
             ProjectilePool[] pools = UnityEngine.Object.FindObjectsByType<ProjectilePool>(FindObjectsSortMode.None);
             SerializedProperty poolSettings = gameSettings.FindProperty("projectilePools");

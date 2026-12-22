@@ -84,11 +84,17 @@ namespace ProjectU.Editor
             EnemyAI prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath).GetComponent<EnemyAI>();
             EnemyAI strikerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath).GetComponent<EnemyAI>();
             EnemyAI gunnerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.GunnerPrefabPath).GetComponent<EnemyAI>();
+            EnemyAI strikerUpgrade = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerUpgradePrefabPath).GetComponent<EnemyAI>();
+            EnemyAI gunnerUpgrade = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.GunnerUpgradePrefabPath).GetComponent<EnemyAI>();
             EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
-            Check(savedManager != null && savedManager.Entries.Count == 2 && savedManager.Spawners.Count == 4 &&
+            Check(savedManager != null && savedManager.Entries.Count == 4 && savedManager.Spawners.Count == 4 &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.Striker && entry.Prefab == strikerPrefab) &&
-                savedManager.Entries.Any(entry => entry.Type == EnemyType.Gunner && entry.Prefab == gunnerPrefab),
-                "one saved manager registers both enemy prefabs and four spawners");
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.Gunner && entry.Prefab == gunnerPrefab) &&
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.StrikerUpgrade && entry.Prefab == strikerUpgrade) &&
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.GunnerUpgrade && entry.Prefab == gunnerUpgrade),
+                "one saved manager registers both standard and upgraded enemy prefabs and four spawners");
+            CheckUpgradePrefab(strikerPrefab, strikerUpgrade, "Striker");
+            CheckUpgradePrefab(gunnerPrefab, gunnerUpgrade, "Gunner");
             Combatant player = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
             Check(!player.GetComponentsInChildren<Hitbox>(true).Any(hitbox => hitbox.IsCritical) &&
                 Hitbox.TryResolve(player.GetComponent<Collider>(), out Combatant playerTarget, out bool playerCritical) &&
@@ -195,6 +201,9 @@ namespace ProjectU.Editor
             StageData savedData = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath);
             Check(savedData != null && savedData.TryValidate(out _) && savedData.Waves.Count == 3, "saved authoring-only stage data validates");
             Check(savedManager.CanSpawnStage(savedData, out _), "shared catalog resolves all saved stage waves");
+            StageData upgradeData = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.UpgradeStagePath);
+            Check(upgradeData != null && upgradeData.TryValidate(out _) && savedManager.CanSpawnStage(upgradeData, out _),
+                "shared catalog resolves all upgraded stage waves");
             Check(EnemyCount() == 0, "data and manager do not execute a stage automatically");
 
             var permutations = new HashSet<string>();
@@ -264,6 +273,37 @@ namespace ProjectU.Editor
 
         private static EnemySpawnGroup Group(int count, EnemyType type = EnemyType.TempEnemy)
             => new EnemySpawnGroup(new SerializedDictionary<EnemyType, int> { { type, count } });
+
+        private void CheckUpgradePrefab(EnemyAI standard, EnemyAI upgrade, string unit)
+        {
+            Check(PrefabUtility.GetPrefabAssetType(upgrade.gameObject) == PrefabAssetType.Variant &&
+                PrefabUtility.GetCorrespondingObjectFromSource(upgrade.gameObject) == standard.gameObject,
+                unit + " upgrade inherits the standard prefab");
+            Material original = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/{unit}/{unit} Tripo.mat");
+            Material recolor = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/{unit}/{unit} Upgrade.mat");
+            Texture2D color = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Characters/{unit}/{unit} Upgrade Base Color.jpg");
+            Check(original != null && recolor != null && color != null && recolor.GetTexture("_BaseMap") == color &&
+                original.GetTexture("_BaseMap") != color && original.GetTexture("_BumpMap") == recolor.GetTexture("_BumpMap") &&
+                original.GetTexture("_MetallicGlossMap") == recolor.GetTexture("_MetallicGlossMap"),
+                unit + " upgrade uses only its new base color with shared normal and metallic smoothness");
+            Check(standard.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(renderer => renderer.sharedMesh)
+                .SequenceEqual(upgrade.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(renderer => renderer.sharedMesh)) &&
+                standard.GetComponentsInChildren<Renderer>(true).SelectMany(renderer => renderer.sharedMaterials)
+                .Select(material => material == original ? recolor : material)
+                .SequenceEqual(upgrade.GetComponentsInChildren<Renderer>(true).SelectMany(renderer => renderer.sharedMaterials)),
+                unit + " upgrade shares meshes and replaces only its body material");
+            Animator baseAnimator = standard.GetComponentInChildren<Animator>(true);
+            Animator upgradeAnimator = upgrade.GetComponentInChildren<Animator>(true);
+            Check(baseAnimator.avatar == upgradeAnimator.avatar && baseAnimator.runtimeAnimatorController == upgradeAnimator.runtimeAnimatorController &&
+                standard.GetComponentsInChildren<Hitbox>(true).Length == upgrade.GetComponentsInChildren<Hitbox>(true).Length,
+                unit + " upgrade shares rig, animation and hitboxes");
+            EnemyUnitData standardData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/{unit}.asset");
+            EnemyUnitData upgradeData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/{unit} Upgrade.asset");
+            Check(standardData != null && upgradeData != null && standardData != upgradeData &&
+                standard.GetComponent<UnitDataContainer>().UnitData == standardData &&
+                upgrade.GetComponent<UnitDataContainer>().UnitData == upgradeData,
+                unit + " upgrade uses an independently editable unit data asset");
+        }
 
         private EnemySpawnManager NewSpawner(Vector3 position, EnemyAI prefab, EnemyAI second = null)
         {

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Gunner
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyUnitData
   maxHealth: 80
-  moveSpeed: 3
+  moveSpeed: 3.5
   attackMultiplier: 10
   attackSpeed: 1
   landDuration: 0.6

@@ -682,7 +682,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.GameManager
   stages:
   - {fileID: 11400000, guid: 6807fc16a4d344fd839be8601c2c496f, type: 2}
-  - {fileID: 11400000, guid: 6807fc16a4d344fd839be8601c2c496f, type: 2}
+  - {fileID: 11400000, guid: f3629bd2e2dfd6b45b042df017551943, type: 2}
   stageRunner: {fileID: 83339672}
   player: {fileID: 1295477704}
   projectilePools:
@@ -7038,6 +7038,10 @@ MonoBehaviour:
     prefab: {fileID: 1626502900456722800, guid: cef48ae678381074d81216136d9a9a92, type: 3}
   - type: 6
     prefab: {fileID: 8486913631144630849, guid: 3720bb3d2fdce93468b76a4690edb5fc, type: 3}
+  - type: 7
+    prefab: {fileID: 1636968415514082225, guid: a9b06b3338aae9f4bbeee786ecb53e7a, type: 3}
+  - type: 8
+    prefab: {fileID: 4956837030071368475, guid: ae794813abb9b8a49ab7331dbe6da191, type: 3}
   spawners:
   - {fileID: 754218011}
   - {fileID: 924368633}
