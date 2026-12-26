@@ -375,6 +375,7 @@ namespace ProjectU.Editor
             Check(!game.TrySelectReward(firstRewardId, firstRewardCard), "prior-stage completion cannot affect the next stage");
             for (int frame = 0; frame < 8; frame++) yield return null;
             Check(runner.RemainingEnemyCount == 0, "next stage waits indefinitely for a fresh start interaction");
+            yield return probe.WaitForStarter();
             probe.PlaceNearStarter();
             yield return probe.HoldInteract(probe.StartButton.HoldDuration);
             Check(game.State == StageState.OnStage && runner.RemainingEnemyCount == 1, "central hold starts the prepared next stage");
@@ -599,9 +600,34 @@ namespace ProjectU.Editor
             PlayerInteraction playerInteraction = player.GetComponent<PlayerInteraction>();
             PlayerHUD hud = player.GetComponent<PlayerHUD>();
             var prompt = hud.Canvas.GetComponentInChildren<InteractionPrompt>().GetComponent<UnityEngine.UI.Text>();
-            Check(starter.transform.position == Vector3.zero && starter.GetComponentsInChildren<MeshRenderer>().Length > 0 &&
-                button.TriggerRange.isTrigger && button.InputMode == ButtonTriggerInputMode.Hold && button.HoldDuration == 1f,
-                "scene saves a central mesh and a one-second hold range");
+            var starterSettings = new SerializedObject(starter);
+            var body = (Transform)starterSettings.FindProperty("deviceBody").objectReferenceValue;
+            var bodyCollider = (Collider)starterSettings.FindProperty("bodyCollider").objectReferenceValue;
+            float travelDuration = starterSettings.FindProperty("travelDuration").floatValue;
+            MeshFilter[] meshes = starter.GetComponentsInChildren<MeshFilter>();
+            MeshRenderer[] renderers = starter.GetComponentsInChildren<MeshRenderer>();
+            const string devicePath = "Assets/Environment/Central Start Device/Central Start Device";
+            Material deviceMaterial = AssetDatabase.LoadAssetAtPath<Material>(devicePath + ".mat");
+            Check(starter.transform.position == Vector3.zero && meshes.Length > 0 &&
+                meshes.All(mesh => AssetDatabase.GetAssetPath(mesh.sharedMesh) == devicePath + ".fbx") &&
+                renderers.All(renderer => renderer.sharedMaterial == deviceMaterial) &&
+                deviceMaterial != null && deviceMaterial.GetTexture("_BaseMap") != null &&
+                deviceMaterial.GetTexture("_BumpMap") != null && deviceMaterial.GetTexture("_MetallicGlossMap") != null,
+                "the saved device uses the imported FBX and its textured URP material");
+            var bodyRenderer = renderers.Single(renderer => renderer.name == "DeviceBody");
+            var frameRenderer = renderers.Single(renderer => renderer.name == "DeviceFrame");
+            Bounds frameBounds = frameRenderer.bounds;
+            bool FrameIsFixed() => frameRenderer.enabled && frameRenderer.gameObject.activeInHierarchy &&
+                frameRenderer.bounds == frameBounds;
+            Check(body == bodyRenderer.transform && bodyCollider != null && bodyCollider.transform == body &&
+                !frameRenderer.transform.IsChildOf(body) && frameBounds.min.y >= -0.001f && frameBounds.max.y > 0f,
+                "only DeviceBody owns the moving collider and DeviceFrame sits independently on the floor");
+            Check(bodyCollider.enabled && !bodyCollider.isTrigger &&
+                button.IsAvailable && button.TriggerRange is SphereCollider { radius: 3f } &&
+                button.InputMode == ButtonTriggerInputMode.Hold && button.HoldDuration == 1f,
+                "the device starts raised and solid with the saved three-meter, one-second hold range");
+            Vector3 raisedPosition = body.position;
+            float retractDistance = starterSettings.FindProperty("retractDistance").floatValue;
             Check(button.OnTriggered.GetPersistentEventCount() == 1 && button.OnTriggered.GetPersistentTarget(0) == starter &&
                 button.OnTriggered.GetPersistentMethodName(0) == nameof(GameStarter.StartGame),
                 "the saved button event targets the central GameStarter");
@@ -663,6 +689,24 @@ namespace ProjectU.Editor
             Check(game.State == StageState.OnStage && runner.CurrentWaveIndex == 0 && runner.RemainingEnemyCount == 4,
                 "presenter reenable does not repeat the start interaction");
             foreach (EnemyAI enemy in Enemies()) enemy.enabled = false;
+            probe.Interact = probe.InteractHeld = true;
+            yield return new WaitForSeconds(travelDuration * 0.35f);
+            float descendingY = body.position.y;
+            Check(descendingY < raisedPosition.y && bodyRenderer.bounds.max.y > frameBounds.max.y && FrameIsFixed() &&
+                !bodyCollider.enabled && !button.TriggerRange.enabled && !playerInteraction.IsHolding,
+                "DeviceBody descends through the stationary frame with both colliders and G disabled");
+            Capture("Central-Device-Descending", hud.Canvas);
+            Time.timeScale = 0f;
+            for (int frame = 0; frame < 4; frame++) yield return null;
+            Check(body.position.y == descendingY, "pausing game time stops the device animation");
+            Time.timeScale = 1f;
+            probe.InteractHeld = false;
+            yield return new WaitForSeconds(travelDuration);
+            Check(body.position == raisedPosition + Vector3.down * retractDistance &&
+                bodyRenderer.bounds.max.y < frameBounds.min.y && FrameIsFixed() &&
+                !bodyCollider.enabled && !button.TriggerRange.enabled,
+                "DeviceBody travels vertically below the floor while DeviceFrame remains visible during combat");
+            Capture("Central-Device-Retracted", hud.Canvas);
             foreach (EnemyAI enemy in Enemies().Take(3)) enemy.GetComponent<Mortal>().Dead();
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(runner.CurrentWaveIndex == 1 && runner.RemainingEnemyCount == 7, "saved second wave adds six to one carryover");
@@ -673,19 +717,36 @@ namespace ProjectU.Editor
             foreach (EnemyAI enemy in Enemies()) enemy.GetComponent<Mortal>().Dead();
             for (int frame = 0; frame < 7; frame++) yield return null;
             Check(game.State == StageState.AfterStage && runner.IsComplete && runner.RemainingEnemyCount == 0 && ui.IsRewardVisible,
-                "saved stage clears and shows real dummy reward UI");
+                "saved stage clears and shows the reward UI");
             Check(Time.timeScale == 1f && player.GetComponent<Combatant>().IsGameplayBlocked, "saved reward blocks input without pausing world time");
+            float retractedY = body.position.y;
+            Check(bodyRenderer.bounds.max.y < frameBounds.min.y && FrameIsFixed() && !bodyCollider.enabled && !button.IsAvailable,
+                "only the frame remains above the floor until reward selection");
             Capture("Saved-AfterStage-Reward");
-            int clearedIndex = game.CurrentStageIndex;
-            bool isFinalStage = clearedIndex == game.Stages.Count - 1;
             ClickReward();
             for (int frame = 0; frame < 4; frame++) yield return null;
-            Check(game.Result == (isFinalStage ? GameResult.Won : GameResult.None) &&
-                game.CurrentStageIndex == (isFinalStage ? clearedIndex : clearedIndex + 1) &&
+            Check(game.Result == GameResult.None && game.CurrentStageIndex == 1 &&
                 game.State == StageState.BeforeStage && !ui.IsRewardVisible,
-                "saved dummy reward selection closes UI and returns BeforeStage");
+                "saved reward selection closes UI and prepares the second stage");
             Check(!player.GetComponent<Combatant>().IsGameplayBlocked && Time.timeScale == 1f, "saved completion restores gameplay input");
-            Check(button.IsAvailable == !isFinalStage, "the device reopens only when another stage is waiting");
+            probe.PlaceNearStarter();
+            probe.Interact = probe.InteractHeld = true;
+            starter.StartGame();
+            yield return new WaitForSeconds(travelDuration * 0.35f);
+            Check(body.position.y > retractedY && body.position.y < raisedPosition.y && FrameIsFixed() &&
+                !bodyCollider.enabled && !button.TriggerRange.enabled && !playerInteraction.IsHolding &&
+                game.State == StageState.BeforeStage && runner.RemainingEnemyCount == 0,
+                "the body rises through the stationary frame and rejects G and direct start requests");
+            Capture("Central-Device-Rising", hud.Canvas);
+            yield return probe.WaitForStarter();
+            Check(body.position == raisedPosition && FrameIsFixed() &&
+                bodyCollider.enabled && button.TriggerRange.enabled && button.IsAvailable,
+                "the body returns to its original position within the frame and restores collision and interaction");
+            yield return new WaitForSeconds(button.HoldDuration + 0.1f);
+            Check(game.State == StageState.BeforeStage && !playerInteraction.IsHolding,
+                "holding G throughout the rise never starts the next stage");
+            probe.InteractHeld = false;
+            yield return null;
             Capture("Saved-Completed");
 
             yield return probe.HoldInteract(button.HoldDuration);
@@ -710,6 +771,9 @@ namespace ProjectU.Editor
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.Result == GameResult.Won && game.CurrentStageIndex == 1 && !ui.IsRewardVisible,
                 "final reward after the upgraded stage finishes the run");
+            yield return new WaitForSeconds(travelDuration);
+            Check(bodyRenderer.bounds.max.y < frameBounds.min.y && FrameIsFixed() && !bodyCollider.enabled && !button.IsAvailable,
+                "final victory leaves the frame in place and the body retracted and unavailable");
         }
 
         private void CheckWaveAssets(bool upgraded, int pairs)
@@ -953,7 +1017,7 @@ namespace ProjectU.Editor
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null || ui == null) return;
             string folder = SessionState.GetBool(StageProgressionValidation.DebugPanel, false) ? "Logs/DebugPanel_20261207/Screenshots" :
-                SessionState.GetBool(StageProgressionValidation.Automatic, false) ? "Logs/GameStarter_20261125/Screenshots" :
+                SessionState.GetBool(StageProgressionValidation.Automatic, false) ? "Logs/StageProgressionValidation/Screenshots" :
                 "Logs/StageFlowRefactor_20261106/Screenshots";
             Directory.CreateDirectory(folder);
             Camera camera = player.GetComponent<PlayerController>().GetComponentInChildren<Camera>();
@@ -1033,10 +1097,17 @@ namespace ProjectU.Editor
 
         public void PlaceNearStarter()
         {
-            Vector3 position = StartButton.TriggerRange.bounds.center + Vector3.back * 2.5f;
+            var range = (SphereCollider)StartButton.TriggerRange;
+            Vector3 position = range.transform.TransformPoint(range.center) + Vector3.back * 2.5f;
             position.y = Reader.transform.position.y;
             Reader.transform.position = position;
             Physics.SyncTransforms();
+        }
+
+        public IEnumerator WaitForStarter()
+        {
+            ButtonTrigger button = StartButton;
+            for (int frame = 0; frame < 240 && !button.IsAvailable; frame++) yield return null;
         }
 
         public IEnumerator HoldInteract(float duration)

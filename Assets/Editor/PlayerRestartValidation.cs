@@ -154,6 +154,7 @@ namespace ProjectU.Editor
             Click(ui.RewardButton);
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.CurrentStageIndex == 1 && game.State == StageState.BeforeStage, "fixture reaches second-stage preparation");
+            yield return probe.WaitForStarter();
             yield return probe.HoldInteract(probe.StartButton.HoldDuration);
             foreach (EnemyAI enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None)) enemy.enabled = false;
             Check(game.CurrentStageIndex == 1 && game.State == StageState.OnStage, "death fixture is actually on the second stage");
@@ -279,6 +280,8 @@ namespace ProjectU.Editor
             var gauge = player.GetComponent<PlayerUltimateGauge>();
             Check(gauge.Current == 0 && gauge.Max == 3000, "scene reload restores the empty ultimate gauge and base capacity");
             Check(health.IsInvincible, "scene restart initializes first-stage protection through the stage subscription");
+            Check(probe.StartButton.IsAvailable && probe.StartButton.GetComponentInChildren<BoxCollider>().enabled,
+                "scene restart restores the fully raised and usable central device");
             Check(player.GetComponent<PlayerCombat>().CurrentAmmo == player.GetComponent<PlayerCombat>().MaxAmmo &&
                 Mathf.Approximately(player.GetComponent<PlayerStamina>().Current, startingStamina), "new run restores starting magazine and stamina");
             Check(player.GetComponents<ActionBase>().All(action => action.CooldownRemaining <= 0f && action.Phase == ActionPhase.Ready),

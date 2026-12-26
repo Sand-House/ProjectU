@@ -1,6 +1,6 @@
 # ProjectU 개발 기록
 
-기준일 **2026-12-22**. 저장된 `SampleScene`의 상태, 이전 개발 작업의 검증 결과, 남은 구현을 기록한다. 검증 수는 각 작업 당시의 결과이며 반복 실행한 검사를 포함한다. 작업별 수를 합산하지 않는다.
+기준일 **2026-12-26**. 저장된 `SampleScene`의 상태, 이전 개발 작업의 검증 결과, 남은 구현을 기록한다. 검증 수는 각 작업 당시의 결과이며 반복 실행한 검사를 포함한다. 작업별 수를 합산하지 않는다.
 
 ## 현재 구현
 
@@ -142,6 +142,8 @@
 | 12-23 투사체 발사 설정 일원화 | `ProjectileBase`의 직렬화된 `speed`·`maxLifeTime`을 제거하고 `ProjectileAttackData.Speed`·`Lifetime`에서만 설정한다. 기존 실제 발사값을 기준으로 Gunner와 임시 적 공격은 8m/s·3초, 기본·EMP·임시 수류탄은 14m/s·2.5초, 임시 보조 사격은 10m/s·5초를 저장했다. `ProjectileLaunchData`에 발사 시점의 속도와 기본 수명을 담고 `ProjectileBase`의 읽기 프로퍼티와 수명 계산에 사용한다. 직접 풀 발사에도 속도·수명을 전달하며 재사용 시 이전 발사 데이터를 초기화한다. 적 공격 경고 표시의 사각형 범위와 수류탄 강화의 수명 배율도 같은 설정을 사용한다. 이번 Unity 6000.3.25f1 격리 `SampleScene`에서 공격 108개, 적 전투 214개, 공격 경고 32개, Gunner 에너지 41개, 플레이어 공격 61개, 버프 87개, 보상 카드 467개, 사망 재시작 62개, 스테이지 진행 140개 및 투사체 검증을 통과했다. 격리 보상 검증기의 실행 제한 시간은 90초에서 240초로 연장했다. Gunner 최초 검증에서 과거 주황색 파티클 기준으로 실패했으며 푸른색 검증기로 다시 실행해 통과했다. 기존 에디터 Search 인덱싱 예외가 기록됐다. 공격과 피해 PDF 2쪽을 갱신하고 한글 렌더링 및 텍스트 검색을 확인했다. 기록은 `Logs/ProjectileAttackDataOwnership_20261222/`에 있다. |
 | 12-23 공격 CC 데이터 분리 | `CrowdControlData`를 별도 직렬화 구조체로 정의하고 `AttackDataBase.CrowdControl`에 종류·지속 시간·이동/공격 속도 배율을 구성한다. 지속 시간 0초는 효과 미적용이다. `DamageContext`가 공격 실행 시 CC 설정을 값으로 보관하고 `DamageResolver`가 생존한 명중 대상에게 `CrowdControl.Apply()`로 Slow·Stun을 적용한다. 기존 `StunDuration` 읽기 API와 역직렬화 이관을 유지하고 공격 에셋 9개를 새 형식으로 변경했다. EMP는 기본 피해 30, 기절 1.5초를 유지한다. 이번 Unity 6000.3.25f1에서 이전 YAML 에셋 이관 검사, 공격 검증 112개와 SampleScene 보상 검증 427개를 통과했다. CC 설정 변경 후 발사별 정보 보존, 아군 제외, Slow 배율·만료·0초 미적용, EMP 카드 조합과 실제 피해·기절·일시정지·새 런 복원을 확인했다. 공격과 피해·능력치와 전투 자원·강화 카드 구현 PDF 4개 변경 페이지의 한글 렌더링과 텍스트 검색을 확인했다. 기록은 `Logs/CrowdControlData_20261223/`에 있다. |
 | 12-23 CC 지속 시간 통합 | `CrowdControlData`·`AttackDataBase`·`DamageContext`의 `StunDuration` 프로퍼티를 제거했다. EMP 카드 획득 조건과 명중 효과 검증은 `CrowdControl.Type` 및 `Duration`을 직접 사용한다. 구형 공격 에셋을 읽기 위한 숨김 이관 필드를 유지했다. 이번 Unity 6000.3.25f1에서 이전 YAML 에셋 이관 검사, 공격 검증 112개 및 SampleScene 보상 검증 427개를 통과했다. 기존 기능 PDF는 공통 CC API를 설명하고 있다. 기록은 `Logs/CrowdControlDuration_20261223/`에 있다. |
+| 12-26 중앙 시작 장치 메시 및 승강 | `SampleScene`의 임시 장치를 `Modeling/central_start_device_tripo`의 FBX와 URP 머티리얼로 교체했다. 최초 `BeforeStage`에는 본체가 올라와 있다. `OnStage` 진입 시 1.5초 동안 1.4m 내려가고, 다음 스테이지가 있으면 강화 보상 확정 후 올라온다. 승강 중에는 본체 콜라이더와 3m 상호작용 트리거를 끈다. 완전히 올라온 뒤 새로 G를 1초간 누르면 전투가 시작된다. 최초 구현에서는 공통 부모를 움직여 프레임도 함께 내려갔다. 당시 저장 씬 진행 59개, 수동 스테이지 진행 140개, 사망 재시작 64개, 버튼 53개를 통과했다. |
+| 12-26 중앙 장치 바닥 프레임 고정 | `DeviceFrame`을 바닥에 고정하고 `GameStarter`의 승강 대상과 BoxCollider를 `DeviceBody`에 연결했다. FBX 부모의 회전과 배율을 반영해 본체를 월드 수직 방향으로 이동한다. 전투·보상 대기·최종 승리 중에도 프레임이 남는다. 이번 Unity 6000.3.25f1에서 저장 씬 진행 60개, 수동 스테이지 진행 140개, 사망 재시작 64개(씬 재로드 2회), 버튼 53개를 통과했다. 프레임 위치와 표시 상태, 본체 수납·복귀, 승강 중 입력과 충돌 차단을 검사하고 각 단계의 렌더를 확인했다. 기록은 `Logs/CentralStartDevice_20261226/Split*.log`, 캡처는 `Logs/StageProgressionValidation/Screenshots/`에 있다. |
 
 ## 과거 검증 기록
 
