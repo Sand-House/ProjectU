@@ -10,6 +10,8 @@ namespace ProjectU
     public sealed class EnemyAnimation : MonoBehaviour
     {
         private const float AttackReleaseProgress = 0.5f;
+        private const string ToonTransparency = "_Tweak_transparency";
+        private const string ToonTransparentClipping = "_IS_CLIPPING_TRANSMODE";
 
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
         private static readonly int ChaseState = Animator.StringToHash("Base Layer.Chase");
@@ -32,7 +34,7 @@ namespace ProjectU
         private bool playing;
         private bool playingDeath;
         private Action deathCompleted;
-        private readonly List<(Material Material, Color InitialColor)> fadeMaterials = new List<(Material, Color)>();
+        private readonly List<(Material Material, Color InitialColor, bool UsesToon)> fadeMaterials = new List<(Material, Color, bool)>();
 
         private void Awake()
         {
@@ -182,6 +184,11 @@ namespace ProjectU
                 float opacity = 1f - Mathf.Clamp01(elapsed / deathFadeDuration);
                 foreach (var fadeMaterial in fadeMaterials)
                 {
+                    if (fadeMaterial.UsesToon)
+                    {
+                        fadeMaterial.Material.SetFloat(ToonTransparency, opacity - 1f);
+                        continue;
+                    }
                     Color color = fadeMaterial.InitialColor;
                     color.a *= opacity;
                     fadeMaterial.Material.SetColor("_BaseColor", color);
@@ -199,27 +206,51 @@ namespace ProjectU
                 for (int index = 0; index < materials.Length; index++)
                 {
                     Material source = materials[index];
-                    if (source == null || !source.HasProperty("_BaseColor") || !source.HasProperty("_Surface")) continue;
+                    if (source == null || !source.HasProperty("_BaseColor")) continue;
+                    bool usesToon = source.HasProperty(ToonTransparency);
+                    if (!usesToon && !source.HasProperty("_Surface")) continue;
                     Material material = new Material(source);
-                    material.SetFloat("_Surface", 1f);
-                    material.SetFloat("_Blend", 0f);
-                    material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                    material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                    material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-                    material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-                    material.SetFloat("_ZWrite", 0f);
-                    material.SetFloat("_BlendModePreserveSpecular", 0f);
-                    material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                    material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-                    material.DisableKeyword("_ALPHAMODULATE_ON");
+                    if (usesToon) PrepareToonFade(material);
+                    else PrepareLitFade(material);
                     material.SetOverrideTag("RenderType", "Transparent");
                     material.renderQueue = (int)RenderQueue.Transparent;
                     material.SetShaderPassEnabled("ShadowCaster", false);
-                    fadeMaterials.Add((material, material.GetColor("_BaseColor")));
+                    fadeMaterials.Add((material, material.GetColor("_BaseColor"), usesToon));
                     materials[index] = material;
                 }
                 renderer.sharedMaterials = materials;
             }
+        }
+
+        private static void PrepareToonFade(Material material)
+        {
+            material.SetFloat("_TransparentEnabled", 1f);
+            material.SetFloat("_ClippingMode", 2f);
+            material.SetFloat("_ZWriteMode", 0f);
+            material.SetFloat("_IsBaseMapAlphaAsClippingMask", 0f);
+            material.SetTexture("_ClippingMask", Texture2D.whiteTexture);
+            material.SetFloat("_Inverse_Clipping", 0f);
+            material.SetFloat(ToonTransparency, 0f);
+            material.DisableKeyword("_IS_CLIPPING_OFF");
+            material.DisableKeyword("_IS_CLIPPING_MODE");
+            // The enemy body materials keep this clipping variant available in player builds.
+            material.EnableKeyword(ToonTransparentClipping);
+            material.SetShaderPassEnabled("SRPDefaultUnlit", false);
+        }
+
+        private static void PrepareLitFade(Material material)
+        {
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_BlendModePreserveSpecular", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.DisableKeyword("_ALPHAMODULATE_ON");
         }
 
         private void OnDisable()

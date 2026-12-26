@@ -898,14 +898,18 @@ namespace ProjectU.Editor
                 "death motion plays for its full authored duration in game time before fading");
             Debug.Log($"STRIKER DEATH: fade begins after {deathDuration:F4}s; clip duration={death.length:F4}s, normalized time={animator.GetCurrentAnimatorStateInfo(0).normalizedTime:F4}");
             for (int frame = 0; frame < 20; frame++) yield return null;
-            float opacity = skin.sharedMaterial.GetColor("_BaseColor").a;
+            Material bodyFade = skin.sharedMaterial;
+            float opacity = 1f + bodyFade.GetFloat("_Tweak_transparency");
             Check(opacity > 0f && opacity < 1f && Mathf.Abs(blade.sharedMaterial.GetColor("_BaseColor").a - opacity) < .001f &&
                 bodyMaterial.GetColor("_BaseColor").a == 1f && saberMaterial.GetColor("_BaseColor").a == 1f &&
-                skin.sharedMaterial.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"),
+                bodyMaterial.GetFloat("_Tweak_transparency") == 0f && bodyFade.IsKeywordEnabled("_IS_CLIPPING_TRANSMODE") &&
+                bodyFade.GetFloat("_ZWriteMode") == 0f && !bodyFade.GetShaderPassEnabled("SRPDefaultUnlit") &&
+                bodyFade.renderQueue == (int)UnityEngine.Rendering.RenderQueue.Transparent &&
+                blade.sharedMaterial.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"),
                 "body and glowing blade fade gradually without changing shared materials");
             Time.timeScale = 0f;
             for (int frame = 0; frame < 5; frame++) yield return null;
-            Check(Mathf.Abs(skin.sharedMaterial.GetColor("_BaseColor").a - opacity) < .001f, "pause freezes death fade");
+            Check(Mathf.Abs(1f + bodyFade.GetFloat("_Tweak_transparency") - opacity) < .001f, "pause freezes death fade");
             Time.timeScale = 1f;
             for (int frame = 0; frame < 90 && striker.gameObject.activeSelf; frame++) yield return null;
             Check(striker != null && !striker.gameObject.activeSelf && !animator.isActiveAndEnabled &&

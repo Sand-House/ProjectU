@@ -15,14 +15,14 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.457, g: 0.497, b: 0.651, a: 1}
+  m_FogColor: {r: 0.37, g: 0.42, b: 0.55, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 19
-  m_LinearFogEnd: 176
-  m_AmbientSkyColor: {r: 0.63, g: 0.745, b: 0.965, a: 1}
-  m_AmbientEquatorColor: {r: 0.55, g: 0.635, b: 0.774, a: 1}
-  m_AmbientGroundColor: {r: 0.355, g: 0.43, b: 0.515, a: 1}
+  m_LinearFogStart: 44
+  m_LinearFogEnd: 212
+  m_AmbientSkyColor: {r: 0.46, g: 0.55, b: 0.69, a: 1}
+  m_AmbientEquatorColor: {r: 0.39, g: 0.46, b: 0.59, a: 1}
+  m_AmbientGroundColor: {r: 0.28, g: 0.33, b: 0.44, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
@@ -37,7 +37,7 @@ RenderSettings:
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 0.91
   m_CustomReflection: {fileID: 0}
-  m_Sun: {fileID: 0}
+  m_Sun: {fileID: 410087040}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -2068,7 +2068,7 @@ GameObject:
   - component: {fileID: 410087040}
   - component: {fileID: 410087042}
   m_Layer: 0
-  m_Name: Directional Light
+  m_Name: Sunset Key Light
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2084,8 +2084,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
-  m_Color: {r: 1, g: 0.745, b: 0.576, a: 1}
-  m_Intensity: 1.5
+  m_Color: {r: 1, g: 0.895, b: 0.79, a: 1}
+  m_Intensity: 1.32
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -2094,9 +2094,9 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.89
+    m_Strength: 0.94
     m_Bias: 0.05
-    m_NormalBias: 0.4
+    m_NormalBias: 0.28
     m_NearPlane: 0.2
     m_CullingMatrixOverride:
       e00: 1
@@ -2147,13 +2147,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 410087039}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.13242048, y: 0.86377424, z: -0.2974213, w: 0.38457704}
+  m_LocalRotation: {x: 0.12586926, y: 0.8631466, z: -0.2638904, w: 0.41169981}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+  m_LocalEulerAnglesHint: {x: 34, y: 129, z: 0}
 --- !u!114 &410087042
 MonoBehaviour:
   m_ObjectHideFlags: 0

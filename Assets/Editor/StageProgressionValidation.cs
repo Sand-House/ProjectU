@@ -611,9 +611,9 @@ namespace ProjectU.Editor
             Check(starter.transform.position == Vector3.zero && meshes.Length > 0 &&
                 meshes.All(mesh => AssetDatabase.GetAssetPath(mesh.sharedMesh) == devicePath + ".fbx") &&
                 renderers.All(renderer => renderer.sharedMaterial == deviceMaterial) &&
-                deviceMaterial != null && deviceMaterial.GetTexture("_BaseMap") != null &&
-                deviceMaterial.GetTexture("_BumpMap") != null && deviceMaterial.GetTexture("_MetallicGlossMap") != null,
-                "the saved device uses the imported FBX and its textured URP material");
+                deviceMaterial != null && deviceMaterial.shader.name == "Toon/Toon" && deviceMaterial.GetTexture("_MainTex") != null &&
+                deviceMaterial.GetTexture("_NormalMap") != null && deviceMaterial.GetTexture("_Set_HighColorMask") != null,
+                "the saved device uses the imported FBX and its textured toon material");
             var bodyRenderer = renderers.Single(renderer => renderer.name == "DeviceBody");
             var frameRenderer = renderers.Single(renderer => renderer.name == "DeviceFrame");
             Bounds frameBounds = frameRenderer.bounds;

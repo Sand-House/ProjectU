@@ -310,9 +310,10 @@ namespace ProjectU.Editor
             Material recolor = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/{unit}/{unit} Upgrade.mat");
             Texture2D color = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Characters/{unit}/{unit} Upgrade Base Color.jpg");
             Check(original != null && recolor != null && color != null && recolor.GetTexture("_BaseMap") == color &&
-                original.GetTexture("_BaseMap") != color && original.GetTexture("_BumpMap") == recolor.GetTexture("_BumpMap") &&
-                original.GetTexture("_MetallicGlossMap") == recolor.GetTexture("_MetallicGlossMap"),
-                unit + " upgrade uses only its new base color with shared normal and metallic smoothness");
+                original.GetTexture("_BaseMap") != color && recolor.GetTexture("_MainTex") == color &&
+                original.GetTexture("_NormalMap") != null && original.GetTexture("_NormalMap") == recolor.GetTexture("_NormalMap") &&
+                original.GetTexture("_Set_HighColorMask") != null && original.GetTexture("_Set_HighColorMask") == recolor.GetTexture("_Set_HighColorMask"),
+                unit + " upgrade uses its own color with the standard body's toon normal and highlight maps");
             Check(standard.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(renderer => renderer.sharedMesh)
                 .SequenceEqual(upgrade.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(renderer => renderer.sharedMesh)) &&
                 standard.GetComponentsInChildren<Renderer>(true).SelectMany(renderer => renderer.sharedMaterials)
