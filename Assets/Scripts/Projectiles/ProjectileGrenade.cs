@@ -5,15 +5,13 @@ namespace ProjectU
 {
     public sealed class ProjectileGrenade : ProjectileBase
     {
-        private const float ExplosionVisualDuration = 0.2f;
-        private const float InitialExplosionScale = 0.1f;
-
         [SerializeField, Min(0.1f)] private float explosionRadius = 4f;
         [SerializeField] private Transform explosionVisual;
         [SerializeField] private Renderer bodyVisual;
         [SerializeField] private AudioClip bounceSfx;
         [SerializeField, Min(0f)] private float minimumBounceSpeed = 1f;
         [SerializeField, Min(0f)] private float bounceSoundInterval = 0.08f;
+        private ParticleSystem explosionParticles;
         private double nextBounceSoundAt;
         public float ExplosionRadius => explosionRadius * (HasAttackData ? AttackInfo.ExplosionRadiusMultiplier : 1f);
 
@@ -55,24 +53,29 @@ namespace ProjectU
                 DamageResolver.ApplyArea(AttackInfo.Damage, Physics.OverlapSphere(position, ExplosionRadius,
                     AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide));
             if (!IsActive) return;
-            if (explosionVisual == null) Despawn();
+            if (explosionVisual == null || !explosionVisual.TryGetComponent(out explosionParticles)) Despawn();
             else StartCoroutine(ShowExplosion());
         }
 
         private IEnumerator ShowExplosion()
         {
+            // One local unit represents the blast radius, independent of the grenade's size and spin.
+            explosionVisual.localScale = Vector3.one * (ExplosionRadius / transform.lossyScale.x);
+            explosionVisual.rotation = Quaternion.identity;
             explosionVisual.gameObject.SetActive(true);
-            float time = 0f;
-            while (time < ExplosionVisualDuration)
-            {
-                // Account for the prefab root scale: the displayed radius is world-space.
-                float diameter = ExplosionRadius * 2f * Mathf.Lerp(InitialExplosionScale, 1f, time / ExplosionVisualDuration);
-                explosionVisual.localScale = Vector3.one * diameter / transform.lossyScale.x;
-                time += Time.deltaTime;
-                yield return null;
-            }
-            explosionVisual.gameObject.SetActive(false);
+            explosionParticles.Play(true);
+            yield return new WaitForSeconds(explosionParticles.main.duration);
             Despawn();
+        }
+
+        protected override void OnDisable()
+        {
+            if (explosionParticles != null && explosionParticles.gameObject.activeSelf)
+            {
+                explosionParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                explosionVisual.gameObject.SetActive(false);
+            }
+            base.OnDisable();
         }
     }
 }

@@ -79,34 +79,51 @@ namespace ProjectU.Editor
         private IEnumerator Validate()
         {
             EffectCatalog catalog = Resources.Load<EffectCatalog>("EffectCatalog");
-            Check(catalog != null && catalog.TryGetPrefab(EffectType.LandingPlasma, out EffectBase landingPrefab) &&
+            Check(catalog != null, "shared effect catalog is available");
+            Check(catalog.TryGetPrefab(EffectType.LandingPlasma, out EffectBase landingPrefab) &&
                 landingPrefab is LandingPlasmaEffect && Mathf.Approximately(landingPrefab.CycleDuration, 0.85f) &&
                 AssetDatabase.Contains(landingPrefab), "LandingPlasma enum maps to a prefab with a 0.85 second cycle");
             Check(catalog.TryGetPrefab(EffectType.StunStars, out EffectBase stunPrefab) &&
                 stunPrefab is StunStarsEffect && Mathf.Approximately(stunPrefab.CycleDuration, 2f) &&
                 AssetDatabase.Contains(stunPrefab), "StunStars enum maps to a prefab with a two second cycle");
 
+            Check(catalog.TryGetPrefab(EffectType.PulseRifle, out EffectBase pulsePrefab) &&
+                pulsePrefab is SoilderPulseRifleEffect && pulsePrefab.GetComponentInChildren<TrailRenderer>(true) != null,
+                "PulseRifle maps to the authored particle and trail prefab");
+            foreach (var effect in new[] { landingPrefab, stunPrefab, pulsePrefab })
+            {
+                ParticleSystem[] layers = effect.GetComponentsInChildren<ParticleSystem>(true);
+                Check(layers.Length > 0 && effect.GetComponentInChildren<MeshFilter>(true) == null,
+                    effect.name + " uses particle layers saved in the prefab");
+                foreach (var layer in layers)
+                {
+                    var renderer = layer.GetComponent<ParticleSystemRenderer>();
+                    Check(!layer.main.playOnAwake && !layer.main.useUnscaledTime && renderer.sharedMaterial != null &&
+                        renderer.sharedMaterial.mainTexture != null, layer.name + " uses a textured, game-time particle system");
+                }
+            }
+
             var effectOnly = new GameObject("Explicit Effect Probe");
             EffectActivator output = effectOnly.AddComponent<EffectActivator>();
             Check(effectOnly.GetComponent<CrowdControl>() == null && effectOnly.GetComponent<Mortal>() == null,
                 "effect output requires no gameplay components");
             output.PlayEffect(EffectType.StunStars);
-            MeshRenderer explicitStars = FindEffect(effectOnly, "Stun Stars");
+            ParticleSystem explicitStars = FindEffect(effectOnly, "Stun Stars");
             Check(explicitStars != null && IsVisible(explicitStars), "explicit request starts stun stars without CC");
             output.enabled = false;
             Check(!IsVisible(explicitStars), "disabling output hides requested stars");
             output.enabled = true;
             Check(IsVisible(explicitStars), "re-enabling output restores the active visual request");
             output.PlayEffectAtOnce(EffectType.LandingPlasma);
-            MeshRenderer explicitLanding = FindEffect(effectOnly, "Landing Plasma");
+            ParticleSystem explicitLanding = FindEffect(effectOnly, "Landing Plasma");
             Check(IsVisible(explicitLanding) && IsVisible(explicitStars), "different enum effects play concurrently");
-            Material sharedLandingMaterial = explicitLanding.sharedMaterial;
+            Material sharedLandingMaterial = explicitLanding.GetComponent<ParticleSystemRenderer>().sharedMaterial;
             yield return new WaitForSeconds(0.95f);
             Check(!IsVisible(explicitLanding) && IsVisible(explicitStars), "one-shot expiry leaves the looping effect active");
 
             output.PlayEffect(EffectType.LandingPlasma, 1.2f);
             yield return new WaitForSeconds(0.95f);
-            Check(IsVisible(explicitLanding) && ReadProperty(explicitLanding, "_Progress") < 0.3f,
+            Check(IsVisible(explicitLanding) && explicitLanding.time < 0.3f,
                 "timed playback repeats an asset cycle until its requested deadline");
             yield return new WaitForSeconds(0.35f);
             Check(!IsVisible(explicitLanding) && IsVisible(explicitStars), "timed playback expires independently");
@@ -118,10 +135,18 @@ namespace ProjectU.Editor
             Check(!IsVisible(explicitLanding) && IsVisible(explicitStars), "Stop disables only the requested enum");
 
             output.PlayEffect(EffectType.StunStars, 0.3f);
+            var starsAtStart = new ParticleSystem.Particle[4];
+            Check(explicitStars.GetParticles(starsAtStart) == 3, "one burst emits exactly three stars");
+            float orbitStart = explicitStars.time;
             yield return new WaitForSeconds(0.18f);
-            float beforeRefresh = ReadProperty(explicitStars, "_Elapsed");
+            var starsInMotion = new ParticleSystem.Particle[4];
+            Check(explicitStars.GetParticles(starsInMotion) == 3, "all stars remain visible while orbiting");
+            float swept = Vector3.Angle(starsAtStart[0].position, starsInMotion[0].position);
+            float expected = (explicitStars.time - orbitStart) * 360f / stunPrefab.CycleDuration;
+            Check(expected > 0f && Mathf.Abs(swept - expected) < 1f, "stars orbit once per cycle");
+            float beforeRefresh = explicitStars.time;
             output.PlayEffect(EffectType.StunStars, 0.3f);
-            Check(Mathf.Abs(ReadProperty(explicitStars, "_Elapsed") - beforeRefresh) < 0.04f,
+            Check(Mathf.Abs(explicitStars.time - beforeRefresh) < 0.04f,
                 "refreshing an active effect preserves its animation phase");
             yield return new WaitForSeconds(0.18f);
             Check(IsVisible(explicitStars), "refresh renews a finite deadline");
@@ -132,7 +157,7 @@ namespace ProjectU.Editor
             output.PlayEffectAtOnce(EffectType.LandingPlasma);
             yield return new WaitForSeconds(0.25f);
             output.PlayEffectAtOnce(EffectType.LandingPlasma);
-            Check(IsVisible(explicitLanding) && ReadProperty(explicitLanding, "_Progress") < 0.01f &&
+            Check(IsVisible(explicitLanding) && explicitLanding.time < 0.01f &&
                 FindEffect(effectOnly, "Landing Plasma") == explicitLanding, "one-shot replay restarts and reuses the same instance");
             yield return new WaitForSeconds(0.7f);
             Check(IsVisible(explicitLanding) && IsVisible(explicitStars), "restarted one-shot gets its full duration");
@@ -145,7 +170,8 @@ namespace ProjectU.Editor
             output.PlayEffect(EffectType.StunStars);
             output.PlayEffect(EffectType.LandingPlasma);
             output.StopAll();
-            Check(!IsVisible(explicitLanding) && !IsVisible(explicitStars), "StopAll clears simultaneous requests");
+            Check(!IsVisible(explicitLanding) && !IsVisible(explicitStars) &&
+                explicitLanding.particleCount == 0 && explicitStars.particleCount == 0, "StopAll clears simultaneous particles");
             Destroy(effectOnly);
 
             PlayerMotor motor = FindFirstObjectByType<PlayerMotor>();
@@ -203,14 +229,14 @@ namespace ProjectU.Editor
                 GameObject enemy = Instantiate(prefab, new Vector3(8f + i * 4f, 0f, 8f), Quaternion.identity);
                 enemies[i] = enemy;
                 enemy.GetComponent<EnemySensor>().enabled = false;
-                MeshRenderer plasma = FindEffect(enemy, "Landing Plasma");
+                ParticleSystem plasma = FindEffect(enemy, "Landing Plasma");
                 EnemyAI enemyAI = enemy.GetComponent<EnemyAI>();
                 Check(enemyAI.Effects != null && enemyAI.Effects == enemy.GetComponent<EffectActivator>() && enemyAI.State == EnemyState.Land &&
                     plasma != null && IsVisible(plasma), prefab.name + " plays shared plasma on Land");
             }
             GameObject striker = enemies[0];
-            MeshRenderer landing = FindEffect(striker, "Landing Plasma");
-            Check(landing.GetComponent<Collider>() == null && landing.sharedMaterial == sharedLandingMaterial,
+            ParticleSystem landing = FindEffect(striker, "Landing Plasma");
+            Check(landing.GetComponent<Collider>() == null && landing.GetComponent<ParticleSystemRenderer>().sharedMaterial == sharedLandingMaterial,
                 "landing uses shared material and no collision");
             yield return new WaitForSeconds(0.16f);
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
@@ -224,38 +250,38 @@ namespace ProjectU.Editor
                 "enemy landing plasma stays at the point of impact");
             Time.timeScale = 0f;
             yield return null;
-            float progress = ReadProperty(landing, "_Progress");
+            float progress = landing.time;
             yield return null;
-            Check(Mathf.Approximately(progress, ReadProperty(landing, "_Progress")), "pause freezes landing plasma");
+            Check(Mathf.Approximately(progress, landing.time), "pause freezes landing plasma");
             Time.timeScale = 1f;
 
             CrowdControl.Effect first = player.CrowdControl.ApplyStun(0.3f);
             player.CrowdControl.ApplyStun(1.2f);
-            MeshRenderer playerStars = FindEffect(player.gameObject, "Stun Stars");
+            ParticleSystem playerStars = FindEffect(player.gameObject, "Stun Stars");
             Check(playerStars != null && IsVisible(playerStars) &&
                 player.CrowdControl.Remove(first) && IsVisible(playerStars), "overlapping player stun keeps one star effect");
             foreach (GameObject enemy in enemies)
             {
                 CrowdControl cc = enemy.GetComponent<CrowdControl>();
                 cc.ApplyStun(1.2f);
-                MeshRenderer stars = FindEffect(enemy, "Stun Stars");
-                Check(stars != null && IsVisible(stars) && stars.sharedMaterial == playerStars.sharedMaterial &&
+                ParticleSystem stars = FindEffect(enemy, "Stun Stars");
+                Check(stars != null && IsVisible(stars) && stars.GetComponent<ParticleSystemRenderer>().sharedMaterial == playerStars.GetComponent<ParticleSystemRenderer>().sharedMaterial &&
                     stars.GetComponent<Collider>() == null, enemy.name + " uses common non-colliding stun stars");
             }
             yield return null;
             yield return new WaitForSeconds(0.25f);
-            MeshRenderer strikerStars = FindEffect(striker, "Stun Stars");
+            ParticleSystem strikerStars = FindEffect(striker, "Stun Stars");
             Transform head = striker.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Head);
             Check(Vector3.Distance(Vector3.ProjectOnPlane(strikerStars.transform.position - head.position, Vector3.up), Vector3.zero) < 0.01f &&
                 strikerStars.transform.position.y > head.position.y, "stars follow the animated humanoid head");
             Check(FindEffect(enemies[1], "Stun Stars").transform.position.y > enemies[1].transform.position.y + 1.6f,
                 "non-humanoid stars sit above the head");
-            Check(ReadProperty(strikerStars, "_Elapsed") > 0.1f, "star orbit advances in game time");
+            Check(strikerStars.time > 0.1f, "star orbit advances in game time");
             Time.timeScale = 0f;
             yield return null;
-            float elapsed = ReadProperty(strikerStars, "_Elapsed");
+            float elapsed = strikerStars.time;
             yield return null;
-            Check(Mathf.Approximately(elapsed, ReadProperty(strikerStars, "_Elapsed")) && IsVisible(playerStars),
+            Check(Mathf.Approximately(elapsed, strikerStars.time) && IsVisible(playerStars),
                 "pause freezes star orbit while stun remains active");
             Time.timeScale = 1f;
             yield return new WaitForSeconds(0.5f);
@@ -292,9 +318,9 @@ namespace ProjectU.Editor
             GameObject deathEnemy = Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.GunnerPrefabPath),
                 new Vector3(20f, 0f, 12f), Quaternion.identity);
             deathEnemy.GetComponent<EnemySensor>().enabled = false;
-            MeshRenderer deathLanding = FindEffect(deathEnemy, "Landing Plasma");
+            ParticleSystem deathLanding = FindEffect(deathEnemy, "Landing Plasma");
             deathEnemy.GetComponent<CrowdControl>().ApplyStun(5f);
-            MeshRenderer deathStars = FindEffect(deathEnemy, "Stun Stars");
+            ParticleSystem deathStars = FindEffect(deathEnemy, "Stun Stars");
             Check(IsVisible(deathLanding) && IsVisible(deathStars), "enemy landing and stun effects are active before death");
             deathEnemy.GetComponent<Mortal>().Dead();
             Check(!IsVisible(deathLanding) && !IsVisible(deathStars), "enemy death hides both effects");
@@ -307,25 +333,19 @@ namespace ProjectU.Editor
                 "player death hides stars without creating landing plasma");
         }
 
-        private static MeshRenderer FindEffect(GameObject unit, string effectName)
+        private static ParticleSystem FindEffect(GameObject unit, string effectName)
         {
             Transform child = unit.transform.Find(effectName);
-            return child != null ? child.GetComponent<MeshRenderer>() : null;
+            return child != null ? child.GetComponent<ParticleSystem>() : null;
         }
 
-        private static bool IsVisible(MeshRenderer renderer)
+        private static bool IsVisible(ParticleSystem system)
         {
-            return renderer != null && renderer.enabled && renderer.gameObject.activeInHierarchy;
+            return system != null && system.gameObject.activeInHierarchy && system.particleCount > 0 &&
+                system.GetComponent<ParticleSystemRenderer>().enabled;
         }
 
-        private static float ReadProperty(Renderer renderer, string property)
-        {
-            var block = new MaterialPropertyBlock();
-            renderer.GetPropertyBlock(block);
-            return block.GetFloat(property);
-        }
-
-        private void Capture(GameObject unit, MeshRenderer effect, string name, bool blue)
+        private void Capture(GameObject unit, ParticleSystem effect, string name, bool blue)
         {
             if (preview == null)
             {
@@ -341,9 +361,10 @@ namespace ProjectU.Editor
             Vector3 center = unit.transform.position + Vector3.up * 1.15f;
             preview.transform.position = center + new Vector3(2f, 1.6f, 5f);
             preview.transform.LookAt(center);
-            effect.enabled = false;
+            var layers = effect.GetComponentsInChildren<ParticleSystemRenderer>();
+            foreach (var layer in layers) layer.enabled = false;
             Color32[] baseline = Render();
-            effect.enabled = true;
+            foreach (var layer in layers) layer.enabled = true;
             Color32[] visible = Render();
             int colored = 0;
             for (int i = 0; i < visible.Length; i++)
@@ -356,7 +377,7 @@ namespace ProjectU.Editor
             }
             Directory.CreateDirectory(Output);
             File.WriteAllBytes(Path.Combine(Output, name + ".png"), pixels.EncodeToPNG());
-            Check(!ShaderUtil.ShaderHasError(effect.sharedMaterial.shader) && colored > 120,
+            Check(!ShaderUtil.ShaderHasError(effect.GetComponent<ParticleSystemRenderer>().sharedMaterial.shader) && colored > 120,
                 $"{name} shader renders visible colored pixels ({colored})");
         }
 

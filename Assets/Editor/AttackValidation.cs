@@ -333,8 +333,15 @@ namespace ProjectU.Editor
             grenade.GetComponent<Rigidbody>().useGravity = false;
             Physics.SyncTransforms();
             Check(Mathf.Abs(grenade.ExplosionRadius - 2f) < 0.001f, "explosion radius independent of projectile size");
-            yield return new WaitForSeconds(0.4f);
+            var blast = grenade.GetComponentInChildren<ParticleSystem>(true);
+            Check(blast != null && !blast.IsAlive(true) && Mathf.Approximately(blast.main.duration, 0.2f),
+                "the grenade carries a dormant particle explosion");
+            yield return new WaitForSeconds(0.14f);
+            Check(blast.particleCount > 0 && Mathf.Abs(blast.transform.lossyScale.x - grenade.ExplosionRadius) < 0.001f,
+                "the blast scales to the world damage radius");
+            yield return new WaitForSeconds(0.26f);
             Check(explosionInner.Mortal.HP == 88 && explosionOuter.Mortal.HP == 100 && !grenade.IsActive, "fuse explosion, scaled area, deduplication and return");
+            Check(!blast.IsAlive(true) && !blast.gameObject.activeSelf, "returning to the pool clears the grenade particles");
             var reusedGrenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, null, explosion + Vector3.up * 20f,
                 Vector3.forward, normalGrenade.Speed, normalGrenade.Lifetime);
             Check(!reusedGrenade.HasAttackData && Mathf.Abs(reusedGrenade.ExplosionRadius - 4f) < 0.001f, "grenade reuse resets radius multiplier");

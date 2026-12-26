@@ -45,7 +45,7 @@
 | --- | --- |
 | [조작과 입력](Docs/01-input-and-control.pdf) | 입력 스냅샷, 선입력, 이동, 카메라, ADS, 버튼 트리거 |
 | [플레이어 액션과 애니메이션](Docs/02-player-actions.pdf) | 액션 단계와 슬롯, Soldier 동작과 애니메이션 동기화 |
-| [공격과 피해](Docs/03-attacks-and-damage.pdf) | 공격 데이터, 원점, 명중, 피해, 투사체와 풀 |
+| [공격과 피해](Docs/03-attacks-and-damage.pdf) | 공격 데이터, 원점, 명중, 피해, 투사체와 풀, 전투 이펙트의 Particle System 설정 |
 | [능력치와 전투 자원](Docs/04-stats-and-resources.pdf) | 스탯, HP, 스태미나, 탄창, 버프, 궁극기 게이지, CC |
 | [적 AI와 스폰](Docs/05-enemies-and-spawning.pdf) | 적의 상태 전이, 감지와 추적, 웨이브 데이터와 배치, 공격 경고 표시 |
 | [스테이지와 UI](Docs/06-stage-and-ui.pdf) | 런 진행, 웨이브, 보상·재시작, HUD |

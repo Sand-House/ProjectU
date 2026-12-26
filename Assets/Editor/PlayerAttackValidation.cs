@@ -185,12 +185,13 @@ namespace ProjectU.Editor
                 "primary receives actual muzzle position from launcher");
 
             var pulse = input.GetComponentInChildren<SoilderPulseRifleEffect>();
-            Check(pulse != null && pulse.GetComponent<MeshRenderer>().sharedMaterial != null &&
+            Check(pulse != null && pulse.GetComponentsInChildren<ParticleSystem>().Any(system => system.particleCount > 0) &&
                 pulse.GetComponentInChildren<Light>().enabled && input.transform.Find("Hitscan Debug Line") == null,
-                "saved rifle emits a lit pulse without the yellow debug line");
-            Mesh pulseMesh = pulse.GetComponent<MeshFilter>().sharedMesh;
-            // The final quad is the glowing head. Damage has already landed while it is in flight.
-            Vector3 head = pulse.transform.TransformPoint(pulseMesh.vertices[^1]);
+                "saved rifle emits lit particles without the yellow debug line");
+            var trail = pulse.GetComponentInChildren<TrailRenderer>();
+            Check(trail != null && trail.positionCount >= 2 && trail.GetComponentInChildren<ParticleSystem>().particleCount > 0,
+                "the visible pulse head draws a trail");
+            Vector3 head = trail.transform.position;
             Vector3 end = primaryAttack.LastShotEndPoint;
             Check(Vector3.Distance(pulse.transform.position, muzzle) < 0.001f &&
                 Vector3.Dot(head - muzzle, end - head) > 0f &&
@@ -199,16 +200,18 @@ namespace ProjectU.Editor
             Time.timeScale = 0f;
             // Let EffectActivator finish this frame's LateUpdate before comparing paused samples.
             yield return null;
-            Vector3 pausedHead = pulse.transform.TransformPoint(pulseMesh.vertices[^1]);
+            Vector3 pausedHead = trail.transform.position;
             yield return null;
-            Check(pulse.isActiveAndEnabled && Vector3.Distance(pausedHead, pulse.transform.TransformPoint(pulseMesh.vertices[^1])) < 0.001f,
+            Check(pulse.isActiveAndEnabled && Vector3.Distance(pausedHead, trail.transform.position) < 0.001f,
                 "pausing freezes pulse travel");
             Time.timeScale = 1f;
             yield return new WaitForSeconds(0.05f);
-            Check(pulse.isActiveAndEnabled && Vector3.Distance(end, pulse.transform.TransformPoint(pulseMesh.vertices[^1])) < 0.001f,
+            Check(pulse.isActiveAndEnabled && Vector3.Distance(end, trail.transform.position) < 0.001f,
                 "pulse stops on the hit surface");
             yield return new WaitForSeconds(0.21f);
-            Check(!pulse.gameObject.activeSelf, "flash and tracer expire together");
+            Check(!pulse.gameObject.activeSelf && trail.positionCount == 0 &&
+                pulse.GetComponentsInChildren<ParticleSystem>(true).All(system => system.particleCount == 0),
+                "shot expiry clears the trail and all particles");
             Check(primaryShots == 1, "released primary does not repeat after a short tap");
 
             pressMask = 8;
@@ -271,8 +274,8 @@ namespace ProjectU.Editor
             pressMask = 1;
             yield return new WaitForSeconds(0.1f);
             Check(scaledTarget.Mortal.HP == 200 - 2 * rifleDamage && primaryShots == 2, "player stat multiplier applies to connected attack");
-            Check(pulse.isActiveAndEnabled && pulse.GetComponent<MeshFilter>().sharedMesh == pulseMesh,
-                "subsequent shots reuse the pulse instance and mesh");
+            Check(pulse.isActiveAndEnabled && pulse.GetComponentInChildren<TrailRenderer>() == trail,
+                "subsequent shots reuse the pulse instance and trail");
             stat.AttackMultiplier = savedAttackMultiplier;
 
             // Runtime-only data copies exercise held fire with nonzero timings; never save them.
