@@ -800,6 +800,11 @@ namespace ProjectU.Editor
                 RewardCardValidation.Check(targets[0].IsStunned == (duration > 0f) &&
                     targets[3].IsStunned == (duration > 0f) && !targets[1].IsStunned && !targets[2].IsStunned,
                     "only surviving hostile targets in range receive the configured stun");
+                var blast = grenade.GetComponentInChildren<ParticleSystem>();
+                string effectName = duration > 0f ? "EMP Magnetic Field" : "Explosion";
+                RewardCardValidation.Check(blast != null && blast.name == effectName && blast.isPlaying &&
+                    Mathf.Abs(blast.transform.lossyScale.x - radius) < 0.001f,
+                    $"Skill1 plays the prefab's {effectName} at the {radius} meter damage radius");
                 if (duration > 0f)
                 {
                     double stunnedAt = Time.timeAsDouble;

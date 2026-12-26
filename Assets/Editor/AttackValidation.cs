@@ -257,10 +257,13 @@ namespace ProjectU.Editor
 
             ProjectileBase bulletPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Bullet.prefab").GetComponent<ProjectileBase>();
             ProjectileBase grenadePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectiles/Grenade.prefab").GetComponent<ProjectileBase>();
+            var empPrefab = AssetDatabase.LoadAssetAtPath<ProjectileGrenade>("Assets/Prefabs/Projectiles/EMPGrenade.prefab");
             ProjectileAttackData bulletData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempSecondaryFire.asset");
             ProjectileAttackData normalGrenade = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
             ProjectileAttackData empGrenade = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierEmpGrenadeAttack.asset");
-            ProjectilePool pool = Pool(bulletPrefab, grenadePrefab);
+            Check(empPrefab != null && empGrenade.ProjectilePrefab == empPrefab && normalGrenade.ProjectilePrefab == grenadePrefab,
+                "tactical and EMP attack assets use their own grenade prefabs");
+            ProjectilePool pool = Pool(bulletPrefab, grenadePrefab, empPrefab);
             Combatant projectileSource = Unit("Projectile Source", Vector3.right * 60f, Faction.Player);
             Combatant projectileFriendly = Unit("Projectile Friendly", new Vector3(60f, 0f, 1f), Faction.Player);
             Combatant projectileNear = Unit("Projectile Near", new Vector3(60f, 0f, 2f), Faction.Enemy);
@@ -383,7 +386,8 @@ namespace ProjectU.Editor
 
             var normalLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, normalGrenade), false,
                 normalGrenade.Speed, normalGrenade.Lifetime);
-            var empLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, empGrenade), false, empGrenade.Speed, empGrenade.Lifetime);
+            var empLaunch = new ProjectileLaunchData(new DamageContext(projectileSource, empGrenade), false,
+                empGrenade.Speed, empGrenade.Lifetime);
             Vector3 contactOrigin = root.transform.position + Vector3.right * 200f;
             Combatant grenadeAlly = Unit("Grenade Ally", new Vector3(200f, 0f, 1f), Faction.Player);
             AddHitbox(grenadeAlly, Vector3.zero, false);
@@ -417,11 +421,16 @@ namespace ProjectU.Editor
             movementCollider.center = Vector3.up * 0.965f;
             AddHitbox(landingEnemy, Vector3.up * 2.4f, false);
             Physics.SyncTransforms();
-            grenade = (ProjectileGrenade)pool.Spawn(grenadePrefab, projectileSource.gameObject, movementOrigin, Vector3.forward, empLaunch);
+            grenade = (ProjectileGrenade)pool.Spawn(empPrefab, projectileSource.gameObject, movementOrigin, Vector3.forward, empLaunch);
             grenade.GetComponent<Rigidbody>().useGravity = false;
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(0.26f);
+            var field = grenade.GetComponentInChildren<ParticleSystem>();
+            Check(field != null && field.name == "EMP Magnetic Field" && field.particleCount > 0 &&
+                grenade.transform.Find("Explosion") == null, "EMP contact plays the magnetic field built into its prefab");
+            yield return new WaitForSeconds(0.24f);
             Check(landingEnemy.Mortal.HP == 70 && landingEnemy.IsStunned && !grenade.IsActive,
                 "EMP grenade detonates on the movement capsule below an elevated hitbox and applies area damage and stun");
+            Check(!field.IsAlive(true) && !field.gameObject.activeSelf, "pool return clears the EMP field and its children");
 
             Box("Grenade Landing Surface", new Vector3(300f, -0.5f, 0f), new Vector3(20f, 1f, 30f));
             Vector3 landingOrigin = root.transform.position + new Vector3(300f, 0.65f, -6f);

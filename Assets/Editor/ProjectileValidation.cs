@@ -12,6 +12,7 @@ namespace ProjectU.Editor
         private static ProjectilePool pool;
         private static ProjectileBase bullet;
         private static ProjectileBase grenade;
+        private static ProjectileBase empGrenade;
         private static ProjectileAttackData bulletData;
         private static ProjectileAttackData grenadeData;
         private static GameObject owner;
@@ -56,11 +57,16 @@ namespace ProjectU.Editor
                     owner = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>().gameObject;
                     bulletData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempSecondaryFire.asset");
                     grenadeData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
-                    Check(pool.TotalCount == 32, "Prewarm count");
+                    var empData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierEmpGrenadeAttack.asset");
+                    Check(pool.TotalCount == 40, "Bullet, tactical grenade and EMP grenade prewarm count");
                     Check(pool.Spawn(bulletData.ProjectilePrefab, owner, Vector3.zero, Vector3.forward, default(ProjectileLaunchData)) == null &&
                         pool.ActiveCount == 0, "Missing flight data does not rent a projectile");
                     bullet = pool.Spawn(bulletData.ProjectilePrefab, owner, new Vector3(0, 10, 0), Vector3.forward, bulletData.Speed, bulletData.Lifetime);
                     grenade = pool.Spawn(grenadeData.ProjectilePrefab, owner, new Vector3(2, 10, 0), Vector3.forward, grenadeData.Speed, grenadeData.Lifetime);
+                    empGrenade = pool.Spawn(empData.ProjectilePrefab, owner, new Vector3(4, 10, 0), Vector3.forward, empData.Speed, empData.Lifetime);
+                    Check(grenade != null && empGrenade != null && grenade.GetComponentInChildren<ParticleSystem>(true).name == "Explosion" &&
+                        empGrenade.GetComponentInChildren<ParticleSystem>(true).name == "EMP Magnetic Field" && pool.TotalCount == 40,
+                        "Both grenade types rent the correct prewarmed prefab");
                     Check(Mathf.Approximately(bullet.GetComponent<Rigidbody>().linearVelocity.magnitude, bulletData.Speed) &&
                         Mathf.Approximately(grenade.MaxLifeTime, grenadeData.Lifetime), "Explicit launch speed and lifetime");
                     Check(Physics.GetIgnoreCollision(bullet.GetComponent<Collider>(), owner.GetComponent<Collider>()), "Owner collision ignored");
@@ -84,7 +90,7 @@ namespace ProjectU.Editor
                     bullet.OnImpacted -= CountImpact;
                     Check(impactCount == 1, "Floor collision reports one impact at the contact surface");
                     Check(!bullet.IsActive, "Bullet collision return");
-                    Check(!grenade.IsActive && pool.ActiveCount == 0, "Grenade fuse and return");
+                    Check(!grenade.IsActive && !empGrenade.IsActive && pool.ActiveCount == 0, "Both grenade fuses and returns");
                     ProjectileBase prefab = bulletData.ProjectilePrefab;
                     for (int i = 0; i < 128; i++)
                         Check(pool.Spawn(prefab, owner, new Vector3(i * 2, 100, 0), Vector3.forward, bulletData.Speed, bulletData.Lifetime) != null, "Pool growth");
