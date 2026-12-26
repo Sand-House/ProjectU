@@ -22,19 +22,16 @@ namespace ProjectU
             base.OnDisable();
         }
 
-        protected override void OnImpact(Collision collision)
-        {
-            TryDamage(collision.collider);
-            SfxPlayer.Play3D(AttackInfo.ImpactSfx, collision.contactCount > 0 ? collision.GetContact(0).point : transform.position);
-            Despawn();
-        }
-
-        protected override void OnSweptImpact(Collider collider)
+        protected override void OnContact(Collider collider, Vector3 point, Vector3 normal)
         {
             bool isCharacter = Hitbox.TryResolve(collider, out _, out _);
             bool firstDamage = TryDamage(collider);
             bool stops = !isCharacter || !AttackInfo.PiercesEnemies;
-            if (stops || firstDamage) SfxPlayer.Play3D(AttackInfo.ImpactSfx, collider.ClosestPoint(transform.position));
+            if (stops || firstDamage)
+            {
+                SfxPlayer.Play3D(AttackInfo.ImpactSfx, point);
+                ReportImpact(point, normal);
+            }
             if (stops) Despawn();
         }
     }

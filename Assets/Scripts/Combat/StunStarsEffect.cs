@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    public sealed class StunStarsEffect : ParticleEffectBase
+    public sealed class StunStarsEffect : EffectBase
     {
         private const float MinOrbitRadius = 0.25f;
         private const float OrbitRadiusPerHeight = 0.24f;
@@ -14,7 +14,7 @@ namespace ProjectU
 
         protected override void OnPlay() => head = Activator.FindHead();
 
-        protected override void UpdatePose(float progress)
+        protected override void UpdateVisual(float progress)
         {
             Bounds bounds = Activator.BodyBounds;
             float radius = Mathf.Max(MinOrbitRadius, bounds.size.y * OrbitRadiusPerHeight);

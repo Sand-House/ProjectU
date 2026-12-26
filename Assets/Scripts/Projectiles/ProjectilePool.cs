@@ -19,6 +19,7 @@ namespace ProjectU
         {
             public Entry settings;
             public readonly Queue<ProjectileBase> available = new Queue<ProjectileBase>();
+            public readonly List<ParticleSystem> impacts = new List<ParticleSystem>();
             public int count;
         }
         private readonly Dictionary<ProjectileBase, Bucket> buckets = new Dictionary<ProjectileBase, Bucket>();
@@ -57,9 +58,25 @@ namespace ProjectU
             ProjectileBase instance = Instantiate(bucket.settings.prefab, inactiveRoot);
             instance.gameObject.SetActive(false);
             instance.AttachPool(this);
+            if (instance.ImpactEffect != null) instance.OnImpacted += PlayImpact;
             instances.Add(instance, bucket);
             bucket.count++;
             return instance;
+        }
+
+        private void PlayImpact(ProjectileBase shot, Vector3 point, Vector3 normal)
+        {
+            // Impacts outlive their shot. The root particle system disables itself after the burst.
+            List<ParticleSystem> impacts = instances[shot].impacts;
+            ParticleSystem effect = impacts.Find(item => !item.gameObject.activeSelf);
+            if (effect == null)
+            {
+                effect = Instantiate(shot.ImpactEffect, transform);
+                impacts.Add(effect);
+            }
+            effect.transform.SetPositionAndRotation(point, Quaternion.LookRotation(normal));
+            effect.gameObject.SetActive(true);
+            effect.Play(true);
         }
 
         public ProjectileBase Spawn(ProjectileBase prefab, GameObject owner, Vector3 position, Vector3 direction, float speed, float lifetime)
@@ -90,6 +107,15 @@ namespace ProjectU
         public void ReturnAll()
         {
             foreach (ProjectileBase instance in new List<ProjectileBase>(rented)) Return(instance);
+            foreach (Bucket bucket in buckets.Values)
+            {
+                foreach (ParticleSystem impact in bucket.impacts)
+                {
+                    if (!impact.gameObject.activeSelf) continue;
+                    impact.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    impact.gameObject.SetActive(false);
+                }
+            }
         }
 
         private void OnDisable() => ReturnAll();

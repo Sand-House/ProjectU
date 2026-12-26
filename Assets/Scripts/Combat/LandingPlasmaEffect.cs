@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    public sealed class LandingPlasmaEffect : ParticleEffectBase
+    public sealed class LandingPlasmaEffect : EffectBase
     {
         private const float GroundOffset = 0.04f;
         private const float MinBodyRadius = 0.25f;
@@ -17,7 +17,7 @@ namespace ProjectU
             landingRadius = Mathf.Max(MinBodyRadius, Mathf.Max(bounds.extents.x, bounds.extents.z)) * BodyRadiusMultiplier;
         }
 
-        protected override void UpdatePose(float progress)
+        protected override void UpdateVisual(float progress)
         {
             // Keep the portal at the point of impact as the unit moves away.
             Place(landingPosition, landingRadius);

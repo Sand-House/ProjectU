@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    public sealed class SoilderPulseRifleEffect : ParticleEffectBase
+    public sealed class SoilderPulseRifleEffect : EffectBase
     {
         [SerializeField] private Transform muzzleFlash;
         [SerializeField] private TrailRenderer tracer;
@@ -19,7 +19,6 @@ namespace ProjectU
 
         protected override void InitializeVisual()
         {
-            base.InitializeVisual();
             tracer.gameObject.layer = gameObject.layer;
         }
 
@@ -38,7 +37,7 @@ namespace ProjectU
             return base.TryBegin(source);
         }
 
-        protected override void UpdatePose(float progress)
+        protected override void UpdateVisual(float progress)
         {
             Place(origin, 1f);
             transform.rotation = rotation;

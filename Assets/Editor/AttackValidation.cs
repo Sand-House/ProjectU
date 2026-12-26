@@ -282,6 +282,9 @@ namespace ProjectU.Editor
             ProjectileBase shotInstance = projectileAttack.LastProjectile;
             Check(shotInstance != null && shotInstance.HasAttackData &&
                 Vector3.Distance(shotInstance.transform.localScale, bulletPrefab.transform.localScale * 2f) < 0.001f, "projectile executes and scales");
+            var impactPoints = new List<Vector3>();
+            void RecordImpact(ProjectileBase shot, Vector3 point, Vector3 normal) => impactPoints.Add(point);
+            shotInstance.OnImpacted += RecordImpact;
             Check(Mathf.Approximately(shotInstance.Speed, projectile.Speed) &&
                 Mathf.Approximately(shotInstance.MaxLifeTime, projectile.Lifetime) &&
                 Mathf.Approximately(shotInstance.GetComponent<Rigidbody>().linearVelocity.magnitude, projectile.Speed),
@@ -296,6 +299,9 @@ namespace ProjectU.Editor
             Check(projectileNear.Mortal.HP == 90 && projectileFar.Mortal.HP == 90 && projectileFriendly.Mortal.HP == 100,
                 "projectile piercing, ally passage and launch snapshot");
             Check(!shotInstance.IsActive && behindWall.Mortal.HP == 100, "wall stops piercing projectile");
+            shotInstance.OnImpacted -= RecordImpact;
+            Check(impactPoints.Count == 3 && Mathf.Abs(impactPoints[2].z - root.transform.position.z - 5.85f) < .005f,
+                "piercing reports two distinct enemies and the wall surface, skipping the ally");
             Check(!Physics.GetIgnoreCollision(shotInstance.GetComponent<Collider>(), projectileNear.GetComponent<Collider>()), "piercing collision exclusions restored");
             projectileSource.Faction = Faction.Player;
             ProjectileBase legacy = pool.Spawn(bulletPrefab, projectileSource.gameObject, projectileSource.transform.position,
@@ -320,6 +326,34 @@ namespace ProjectU.Editor
             Check(failed == 1 && PlayerActionValidationUtility.For(projectileAttack).CooldownRemaining == 0f && projectileAttack.LastProjectile == null, "pool failure does not claim execution or cooldown");
             first.Despawn();
             second.Despawn();
+
+            var gunnerData = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/GunnerProjectileAttack.asset");
+            ProjectileBase energy = gunnerData.ProjectilePrefab;
+            ProjectilePool energyPool = Pool(energy);
+            Vector3 start = root.transform.position + Vector3.right * 70f;
+            Box("Energy Wall", Vector3.right * 70f + Vector3.forward, new Vector3(3f, 2f, .2f));
+            Physics.SyncTransforms();
+            var launch = new ProjectileLaunchData(new DamageContext(projectileSource, gunnerData), false,
+                gunnerData.Speed, gunnerData.Lifetime, gunnerData.SizeMultiplier);
+            ProjectileBase energyShot = energyPool.Spawn(energy, projectileSource.gameObject, start, Vector3.forward, launch);
+            impactPoints.Clear();
+            energyShot.OnImpacted += RecordImpact;
+            yield return new WaitForSeconds(.18f);
+            var burst = energyPool.GetComponentInChildren<ParticleSystem>();
+            Check(!energyShot.IsActive && burst != null && burst.isPlaying && impactPoints.Count == 1 &&
+                Vector3.Distance(burst.transform.position, start + Vector3.forward * .9f) < .005f,
+                "Gunner burst stays on the wall after the shot returns");
+            ProjectileBase recycled = energyPool.Spawn(energy, null, start, Vector3.back, gunnerData.Speed, .05f);
+            yield return new WaitForSeconds(.5f);
+            Check(recycled == energyShot && !recycled.IsActive && impactPoints.Count == 1 && !burst.gameObject.activeSelf,
+                "expiry produces no impact and the previous burst finishes independently");
+            energyPool.Spawn(energy, projectileSource.gameObject, start + Vector3.right, Vector3.forward, launch);
+            yield return new WaitForSeconds(.18f);
+            energyShot.OnImpacted -= RecordImpact;
+            Check(impactPoints.Count == 2 && burst.isPlaying && Vector3.Distance(burst.transform.position, impactPoints[1]) < .001f,
+                "a reused Gunner projectile emits once and repositions the existing burst");
+            energyPool.ReturnAll();
+            Check(!burst.gameObject.activeSelf && !burst.IsAlive(true), "stage cleanup clears active impact particles");
 
             Vector3 explosion = root.transform.position + Vector3.right * 80f;
             Combatant explosionInner = Unit("Explosion Inner", new Vector3(80f, 0f, 1f), Faction.Enemy);

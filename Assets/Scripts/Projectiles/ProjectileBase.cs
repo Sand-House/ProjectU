@@ -11,7 +11,11 @@ namespace ProjectU
         private const float MinSweepDistance = 0.0001f;
 
         [SerializeField] private bool useGravity;
+        [SerializeField] private ParticleSystem impactEffect;
 
+        // The projectile, contact point and outward normal are valid before the pool reclaims the shot.
+        public event Action<ProjectileBase, Vector3, Vector3> OnImpacted;
+        internal ParticleSystem ImpactEffect => impactEffect;
         public GameObject Owner { get; private set; }
         public bool IsActive { get; private set; }
         public float Speed => AttackInfo.Speed;
@@ -101,11 +105,11 @@ namespace ProjectU
                 AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             foreach (RaycastHit hit in hits)
-                if (ProcessSweptContact(hit.collider)) break;
+                if (ProcessSweptContact(hit.collider, hit)) break;
         }
 
         // True stops this sweep at the first blocking object.
-        private bool ProcessSweptContact(Collider collider)
+        private bool ProcessSweptContact(Collider collider, RaycastHit hit = default)
         {
             if (collider == null || collider == HitCollider || BelongsToOwner(collider) ||
                 collider.GetComponentInParent<ProjectileBase>() != null) return false;
@@ -116,18 +120,32 @@ namespace ProjectU
                 {
                     foreach (Collider bodyCollider in target.GetComponentsInChildren<Collider>())
                         IgnoreCollider(bodyCollider);
-                    if (allowed) OnSweptImpact(collider);
-                    return !IsActive;
+                    if (!allowed) return false;
                 }
-                OnSweptImpact(collider);
-                return true;
             }
-            if (collider.isTrigger || IgnoreUnitCollision(collider)) return false;
-            OnSweptImpact(collider);
-            return true;
+            else if (collider.isTrigger || IgnoreUnitCollision(collider)) return false;
+
+            // Sphere casts starting inside a collider may report the world origin as their hit point.
+            Vector3 point = hit.point;
+            Vector3 normal = hit.normal;
+            if (hit.distance <= 0f)
+            {
+                point = collider is MeshCollider mesh && !mesh.convex ? Body.position : collider.ClosestPoint(Body.position);
+                normal = Body.position - point;
+            }
+            bool blocks = target == null || !AttackInfo.PiercesEnemies;
+            OnContact(collider, point, normal);
+            return blocks || !IsActive;
         }
 
-        protected virtual void OnSweptImpact(Collider collider) { }
+        protected virtual void OnContact(Collider collider, Vector3 point, Vector3 normal) { }
+
+        protected void ReportImpact(Vector3 point, Vector3 normal)
+        {
+            if (!IsActive) return;
+            Vector3 outward = normal.sqrMagnitude > MinDirectionSqrMagnitude ? normal.normalized : -transform.forward;
+            OnImpacted?.Invoke(this, point, outward);
+        }
 
         protected virtual bool PassesThroughUnitCollision => false;
 
@@ -181,7 +199,7 @@ namespace ProjectU
                     if (AttackInfo.PiercesEnemies)
                     {
                         IgnoreCollider(collider);
-                        OnSweptImpact(collider);
+                        ProcessContact(collision);
                         return;
                     }
                 }
@@ -193,7 +211,20 @@ namespace ProjectU
         protected bool BelongsToOwner(Collider target) => Owner != null &&
             (target.gameObject == Owner || target.transform.IsChildOf(Owner.transform));
 
-        protected abstract void OnImpact(Collision collision);
+        // Bouncing projectiles need the physical collision before deciding if they landed.
+        protected virtual void OnImpact(Collision collision) => ProcessContact(collision);
+
+        private void ProcessContact(Collision collision)
+        {
+            if (collision.contactCount == 0)
+            {
+                OnContact(collision.collider, Body.position, -transform.forward);
+                return;
+            }
+            ContactPoint contact = collision.GetContact(0);
+            OnContact(collision.collider, contact.point, contact.normal);
+        }
+
         protected virtual void OnLifeTimeExpired() => Despawn();
 
         public void Despawn()

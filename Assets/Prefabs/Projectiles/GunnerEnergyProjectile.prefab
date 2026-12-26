@@ -96,6 +96,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileBullet
   useGravity: 0
+  impactEffect: {fileID: 2315916548006205506, guid: 6147446fb3977724da3216b9cc3ff15a, type: 3}
   flightParticles: {fileID: 6509691680691777006}
 --- !u!1 &3813786111678307501
 GameObject:

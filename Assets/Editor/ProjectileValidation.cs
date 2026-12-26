@@ -17,6 +17,12 @@ namespace ProjectU.Editor
         private static GameObject owner;
         private static float started;
         private static int phase;
+        private static int impactCount;
+
+        private static void CountImpact(ProjectileBase shot, Vector3 point, Vector3 normal)
+        {
+            if (shot.IsActive && normal.y > 0.9f && Mathf.Abs(point.y) < 0.1f) impactCount++;
+        }
 
         static ProjectileValidation()
         {
@@ -69,10 +75,14 @@ namespace ProjectU.Editor
                     Check(!Physics.GetIgnoreCollision(bullet.GetComponent<Collider>(), owner.GetComponent<Collider>()), "Owner collision restored");
                     // Fire into the arena floor to check collision-driven return.
                     bullet = pool.Spawn(bulletData.ProjectilePrefab, owner, new Vector3(5, 2, 0), Vector3.down, bulletData.Speed, bulletData.Lifetime);
+                    impactCount = 0;
+                    bullet.OnImpacted += CountImpact;
                     phase = 2;
                 }
                 else if (phase == 2 && Time.time - started > 3.2f)
                 {
+                    bullet.OnImpacted -= CountImpact;
+                    Check(impactCount == 1, "Floor collision reports one impact at the contact surface");
                     Check(!bullet.IsActive, "Bullet collision return");
                     Check(!grenade.IsActive && pool.ActiveCount == 0, "Grenade fuse and return");
                     ProjectileBase prefab = bulletData.ProjectilePrefab;

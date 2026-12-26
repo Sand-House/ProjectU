@@ -27,6 +27,11 @@ namespace ProjectU
         {
             if (HasAttackData && AttackInfo.Damage.CanHit(collision.collider.GetComponentInParent<Combatant>()))
             {
+                if (collision.contactCount > 0)
+                {
+                    ContactPoint contact = collision.GetContact(0);
+                    ReportImpact(contact.point, contact.normal);
+                }
                 EndFlight();
                 return;
             }

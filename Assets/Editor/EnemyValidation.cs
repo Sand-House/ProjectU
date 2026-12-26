@@ -186,8 +186,25 @@ namespace ProjectU.Editor
                 Mathf.Approximately(bullet.EffectiveLifeTime, 3f) && Mathf.Approximately(bullet.GetComponent<Rigidbody>().linearVelocity.magnitude, 8f) &&
                 playerHealth.HP == hpBeforeShot && rangedActionComponent.CooldownRemaining > 0f, "configured projectile launches before impact");
             Check(releasePose, "Gunner aims the cannon and fires from its animated muzzle");
+            int impactCount = 0;
+            Vector3 hitPoint = Vector3.zero;
+            Vector3 hitNormal = Vector3.zero;
+            void RecordImpact(ProjectileBase shot, Vector3 point, Vector3 normal)
+            {
+                if (shot.IsActive && shot.Owner == shooterAI.gameObject) impactCount++;
+                hitPoint = point;
+                hitNormal = normal;
+            }
+            bullet.OnImpacted += RecordImpact;
             for (int frame = 0; frame < 90 && bullet.IsActive; frame++) yield return null;
+            bullet.OnImpacted -= RecordImpact;
             Check(!bullet.IsActive && playerHealth.HP == hpBeforeShot - 10, "pooled shot damages the scene player once");
+            Check(impactCount == 1 && Mathf.Approximately(hitNormal.sqrMagnitude, 1f),
+                "the Gunner shot reports one surface impact before pool return");
+            var impact = launcher.Pool.GetComponentsInChildren<ParticleSystem>().FirstOrDefault(system =>
+                system.transform.parent == launcher.Pool.transform && Vector3.Distance(system.transform.position, hitPoint) < .001f);
+            Check(impact != null && impact.isPlaying && Vector3.Dot(impact.transform.forward, hitNormal) > .999f,
+                "the energy burst remains at the hit point facing out of the surface");
             Check(gunnerAnimator.GetCurrentAnimatorStateInfo(0).IsName("Idle") && launcher.Origin.forward.y < -.45f,
                 "Gunner recovery restores the lowered guard pose");
             shooterAI.GetComponent<Mortal>().Dead();
@@ -207,6 +224,7 @@ namespace ProjectU.Editor
             Check(maximumSettledHipHeight < 0.30f && settledHipHeight > 0f && settledHipHeight < 0.25f,
                 "Gunner remains close to the floor after falling onto its back");
             Check(!shooterAI.gameObject.activeSelf, "Gunner completes its death fade");
+            Check(!impact.gameObject.activeSelf, "the Gunner impact finishes independently and is available for reuse");
             IEnumerator projectileSpeedTests = ValidateProjectileAttackSpeed(input.GetComponent<Combatant>(), launcher.Pool);
             while (projectileSpeedTests.MoveNext()) yield return projectileSpeedTests.Current;
             IEnumerator landingTests = ValidateHeroLanding(input.GetComponent<Combatant>(), launcher.Pool);
