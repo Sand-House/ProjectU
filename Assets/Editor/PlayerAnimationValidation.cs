@@ -181,6 +181,7 @@ namespace ProjectU.Editor
         private int phase;
         private float phaseStarted;
         private bool shotRequested;
+        private int lastShotFrame = -1;
         private bool jumpRequested;
         private bool reloadRequested;
         private bool captured;
@@ -223,6 +224,8 @@ namespace ProjectU.Editor
             EnemyValidationIsolation.DisableDemoEnemies();
             try
             {
+                // The forward run and grenade phases cross the raised start device at arena center.
+                FindFirstObjectByType<GameStarter>().gameObject.SetActive(false);
                 input = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>();
                 motor = input.GetComponent<PlayerMotor>();
                 cameraController = UnityEngine.Object.FindFirstObjectByType<PlayerCamera>();
@@ -550,6 +553,14 @@ namespace ProjectU.Editor
 
         private void CheckFrame()
         {
+            if (lastShotFrame == Time.frameCount)
+            {
+                var rifle = (HitscanAttack)launcher.GetBinding(PlayerActionSlot.PrimaryFire).Attack;
+                var pulse = input.GetComponentInChildren<SoilderPulseRifleEffect>();
+                Check(pulse != null && Vector3.Distance(pulse.transform.position, rifle.LastAttackPosition) < 0.001f &&
+                    Vector3.Angle(pulse.transform.forward, rifle.LastShotDirection) < 0.1f,
+                    "Pulse matches the resolved origin and direction on the firing frame at phase " + phase);
+            }
             float elapsed = Time.time - phaseStarted;
             string baseState = StateName(0);
             string upperState = StateName(1);
@@ -1002,6 +1013,7 @@ namespace ProjectU.Editor
                     Check(muzzleDistance < 0.001f, "Hitscan starts at the same-frame animated muzzle.");
                 }
                 report.shots++;
+                lastShotFrame = Time.frameCount;
                 if (phase == 20)
                 {
                     Check(!animationController.IsReloading, "Shot works after explicit reload cancellation.");

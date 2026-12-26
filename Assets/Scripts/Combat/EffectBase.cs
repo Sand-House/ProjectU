@@ -15,7 +15,11 @@ namespace ProjectU
         public float CycleDuration => float.IsFinite(cycleDuration) ? Mathf.Max(MinCycleDuration, cycleDuration) : 1f;
 
         internal void Bind(EffectActivator activator) => Activator = activator;
-        internal void Begin() => OnPlay();
+        internal virtual bool TryBegin(Component source)
+        {
+            OnPlay();
+            return true;
+        }
 
         internal void Sample(double elapsed)
         {

@@ -9,6 +9,13 @@ namespace ProjectU
         private PlayerADS ads;
         private PlayerADS ADS => ads != null ? ads : (ads = GetComponent<PlayerADS>());
 
+        protected override void OnExecutionSucceeded()
+        {
+            base.OnExecutionSucceeded();
+            if (Attack is HitscanAttack rifle && TryGetComponent(out EffectActivator effects))
+                effects.PlayEffectAtOnce(EffectType.PulseRifle, rifle);
+        }
+
         protected override bool CheckRequirements(in ActionContext request)
         {
             Camera camera = Combat != null ? Combat.AimCamera : null;

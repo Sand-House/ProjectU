@@ -6,7 +6,8 @@ namespace ProjectU
     public enum EffectType
     {
         LandingPlasma = 0,
-        StunStars = 1
+        StunStars = 1,
+        PulseRifle = 2
     }
 
     [CreateAssetMenu(menuName = "ProjectU/Effects/Catalog")]

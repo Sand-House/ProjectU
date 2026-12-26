@@ -20,11 +20,13 @@ namespace ProjectU
                 RequestPlayback(playback, playTime, false);
         }
 
-        public void PlayEffectAtOnce(EffectType effectType)
+        public void PlayEffectAtOnce(EffectType effectType) => PlayEffectAtOnce(effectType, null);
+
+        public void PlayEffectAtOnce(EffectType effectType, Component source)
         {
             if (!gameObject.activeInHierarchy) return;
             if (TryGetPlayback(effectType, out Playback playback))
-                RequestPlayback(playback, playback.Instance.CycleDuration, true);
+                RequestPlayback(playback, playback.Instance.CycleDuration, true, source);
         }
 
         public void Stop(EffectType effectType)
@@ -59,13 +61,13 @@ namespace ProjectU
             return true;
         }
 
-        private void RequestPlayback(Playback playback, float playTime, bool restart)
+        private void RequestPlayback(Playback playback, float playTime, bool restart, Component source = null)
         {
             double now = Time.timeAsDouble;
             if (restart || !playback.Requested || now >= playback.EndsAt)
             {
+                if (!playback.Instance.TryBegin(source)) return;
                 playback.StartedAt = now;
-                playback.Instance.Begin();
             }
 
             // Repeated loop requests extend the lifetime without resetting its animation phase.

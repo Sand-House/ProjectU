@@ -6809,7 +6809,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.HitscanAttack
   origin: {fileID: 962656585}
   data: {fileID: 11400000, guid: 21ed73ba690e4a37ad423753e1ca2d3b, type: 2}
-  drawDebugLine: 1
+  drawDebugLine: 0
   debugLineColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
   debugLineDuration: 0.1
   debugLineWidth: 0.02

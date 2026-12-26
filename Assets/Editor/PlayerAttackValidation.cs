@@ -176,14 +176,39 @@ namespace ProjectU.Editor
             };
 
             pressMask = 1;
-            yield return new WaitForSeconds(0.15f);
+            yield return new WaitForSeconds(0.035f);
             Check(primaryShots == 1 && secondaryShots == 0 && grenades == 0 && weaponShots == 1,
                 "left click executes only primary and gun animation event");
             Check(enemy.Mortal.HP == 200 - rifleDamage && friendly.Mortal.HP == 200, "primary applies exactly 20 hostile hitscan damage");
             Check(pool.ActiveCount == 0, "primary creates no physical bullet");
             Check(Vector3.Distance(primaryAttack.LastAttackPosition, muzzle) < 0.001f,
                 "primary receives actual muzzle position from launcher");
-            yield return new WaitForSeconds(0.15f);
+
+            var pulse = input.GetComponentInChildren<SoilderPulseRifleEffect>();
+            Check(pulse != null && pulse.GetComponent<MeshRenderer>().sharedMaterial != null &&
+                pulse.GetComponentInChildren<Light>().enabled && input.transform.Find("Hitscan Debug Line") == null,
+                "saved rifle emits a lit pulse without the yellow debug line");
+            Mesh pulseMesh = pulse.GetComponent<MeshFilter>().sharedMesh;
+            // The final quad is the glowing head. Damage has already landed while it is in flight.
+            Vector3 head = pulse.transform.TransformPoint(pulseMesh.vertices[^1]);
+            Vector3 end = primaryAttack.LastShotEndPoint;
+            Check(Vector3.Distance(pulse.transform.position, muzzle) < 0.001f &&
+                Vector3.Dot(head - muzzle, end - head) > 0f &&
+                Vector3.Cross(head - muzzle, primaryAttack.LastShotDirection).magnitude < 0.001f,
+                "pulse travels along the actual muzzle-to-hit ray");
+            Time.timeScale = 0f;
+            // Let EffectActivator finish this frame's LateUpdate before comparing paused samples.
+            yield return null;
+            Vector3 pausedHead = pulse.transform.TransformPoint(pulseMesh.vertices[^1]);
+            yield return null;
+            Check(pulse.isActiveAndEnabled && Vector3.Distance(pausedHead, pulse.transform.TransformPoint(pulseMesh.vertices[^1])) < 0.001f,
+                "pausing freezes pulse travel");
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(0.05f);
+            Check(pulse.isActiveAndEnabled && Vector3.Distance(end, pulse.transform.TransformPoint(pulseMesh.vertices[^1])) < 0.001f,
+                "pulse stops on the hit surface");
+            yield return new WaitForSeconds(0.21f);
+            Check(!pulse.gameObject.activeSelf, "flash and tracer expire together");
             Check(primaryShots == 1, "released primary does not repeat after a short tap");
 
             pressMask = 8;
@@ -192,6 +217,7 @@ namespace ProjectU.Editor
             pressMask = 2;
             yield return new WaitForSeconds(0.1f);
             Check(secondaryShots == 0 && animationController.IsReloading, "secondary is blocked during reload");
+            Check(!pulse.gameObject.activeSelf, "reload does not emit a rifle pulse");
             launcher.CancelReload();
             pressMask = 2;
             yield return new WaitForSeconds(0.2f + 4f / bulletData.Speed);
@@ -214,9 +240,11 @@ namespace ProjectU.Editor
             Physics.SyncTransforms();
             heldMask = 4;
             pressMask = 4;
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(0.08f);
             Check(grenades == 1 && primaryShots == 1 && secondaryShots == 1 && weaponShots == 2,
                 "E launches only grenade without gun animation event");
+            Check(!pulse.gameObject.activeSelf, "grenade uses the same muzzle without a rifle pulse");
+            yield return new WaitForSeconds(0.12f);
             Check(blastTarget.Mortal.HP == 200 && grenadeAttack.LastProjectile.IsActive,
                 "grenade does not damage before fuse expires");
             Check(Vector3.Distance(grenadeAttack.LastAttackPosition, muzzle) < 0.001f,
@@ -243,6 +271,8 @@ namespace ProjectU.Editor
             pressMask = 1;
             yield return new WaitForSeconds(0.1f);
             Check(scaledTarget.Mortal.HP == 200 - 2 * rifleDamage && primaryShots == 2, "player stat multiplier applies to connected attack");
+            Check(pulse.isActiveAndEnabled && pulse.GetComponent<MeshFilter>().sharedMesh == pulseMesh,
+                "subsequent shots reuse the pulse instance and mesh");
             stat.AttackMultiplier = savedAttackMultiplier;
 
             // Runtime-only data copies exercise held fire with nonzero timings; never save them.
