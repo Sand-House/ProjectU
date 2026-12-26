@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4262aa29fe454f5ab8b605f3e647017b, type: 3}
   m_Name: SoldierRifleAttack
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.HitscanAttackData
-  damage: 20
-  ultimateChargeOnHit: 10
+  damage: 13
+  ultimateChargeOnHit: 9
   crowdControl:
     type: 0
     duration: 0

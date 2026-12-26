@@ -6859,7 +6859,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderPrimaryFireAction
   windupTime: 0
-  recoveryTime: 0.25
+  recoveryTime: 0.125
   cooldown: 0
   requiresGrounded: 0
   canMove: 1
