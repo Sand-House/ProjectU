@@ -78,7 +78,10 @@ namespace ProjectU
         protected void Update()
         {
             foreach (ActionBase action in ownedActions)
-                if (action.IsAvailable) action.Attack?.Tick();
+            {
+                if (!action.IsAvailable) continue;
+                for (int i = 0; i < action.AttackCount; i++) action.GetAttack(i)?.Tick();
+            }
         }
 
         protected void LateUpdate()

@@ -33,8 +33,8 @@ namespace ProjectU
         public float DamageMultiplier => AttackMultiplier;
         public override bool IsAttackAction => true;
         public override float SpeedMultiplier => (unitData != null ? unitData.AttackSpeed : 1f) * base.SpeedMultiplier;
-        private bool HasConfiguredAttack => attack != null && attack.OwningAction == this &&
-            attack.IsConfiguredForExecution && attack.Origin != null;
+        private bool IsConfigured(AttackBase executor) => executor != null && executor.OwningAction == this &&
+            executor.IsConfiguredForExecution && executor.Origin != null;
 
         protected override void Initialize()
         {
@@ -49,9 +49,9 @@ namespace ProjectU
 
         public override bool IsInPosition(Combatant candidate)
         {
-            if (!base.IsInPosition(candidate) || !HasConfiguredAttack) return false;
-            Vector3 origin = attack.Origin.position;
-            if (attack is MeleeAttack melee)
+            if (!base.IsInPosition(candidate) || !IsConfigured(Attack)) return false;
+            Vector3 origin = Attack.Origin.position;
+            if (Attack is MeleeAttack melee)
                 return melee.CanReach(candidate, origin, OwnerTransform.forward);
             Vector3 targetPoint = EnemySensor.TargetPoint(candidate);
             Vector3 delta = targetPoint - origin;
@@ -64,38 +64,39 @@ namespace ProjectU
 
         protected override bool CheckRequirements(in ActionContext request)
             => base.CheckRequirements(request) && (request.InPosition is bool inPosition
-                ? inPosition && HasConfiguredAttack : IsInPosition(request.Target));
+                ? inPosition && IsConfigured(Attack) : IsInPosition(request.Target));
         // Once committed, a target may dodge. The actual Attack volume decides whether the strike lands.
         protected override bool CheckExecutionRequirements(in ActionContext request)
-            => base.CheckRequirements(request) && HasConfiguredAttack;
+            => base.CheckRequirements(request) && IsConfigured(CurrentAttack);
         protected override void OnAccepted(in ActionContext request)
         {
             CommittedDirection = OwnerTransform.forward;
-            preparationPlayback = SfxPlayer.Play3D(preparationSfx, attack.Origin.position);
+            preparationPlayback = SfxPlayer.Play3D(preparationSfx, Attack.Origin.position);
         }
         protected override ActionResult ExecuteCore(in ActionContext request)
         {
             StopPreparation();
-            Vector3 origin = attack.Origin.position;
-            Vector3 aim = GetAimPoint(origin, request.Target);
-            return attack.TryExecute(this, origin, aim, DamageMultiplier) ? ActionResult.Completed : ActionResult.Failed;
+            Vector3 origin = Attack.Origin.position;
+            Vector3 aim = GetAimPoint(Attack, origin, request.Target);
+            return Attack.TryExecute(this, origin, aim, DamageMultiplier) ? ActionResult.Completed : ActionResult.Failed;
         }
 
-        private Vector3 GetAimPoint(Vector3 origin, Combatant target)
-            => attack is MeleeAttack ? origin + CommittedDirection : EnemySensor.TargetPoint(target);
+        private Vector3 GetAimPoint(AttackBase executor, Vector3 origin, Combatant target)
+            => executor is MeleeAttack ? origin + CommittedDirection : EnemySensor.TargetPoint(target);
 
         protected virtual bool TryGetAttackAlert(out AttackAlertArea area)
         {
             area = default;
-            if (!HasConfiguredAttack || Target == null) return false;
-            Vector3 origin = attack.Origin.position;
-            Vector3 aim = GetAimPoint(origin, Target);
-            origin = attack.GetExecutionOrigin(origin);
+            AttackBase executor = CurrentAttack;
+            if (!IsConfigured(executor) || Target == null) return false;
+            Vector3 origin = executor.Origin.position;
+            Vector3 aim = GetAimPoint(executor, origin, Target);
+            origin = executor.GetExecutionOrigin(origin);
             Vector3 direction = aim - origin;
             if (direction.sqrMagnitude < AttackBase.MinDirectionSqrMagnitude) direction = OwnerTransform.forward;
             direction.Normalize();
 
-            if (attack is MeleeAttack melee && melee.Data is MeleeAttackData meleeData)
+            if (executor is MeleeAttack melee && melee.Data is MeleeAttackData meleeData)
             {
                 melee.GetVolume(origin, direction, out Vector3 center, out Vector3 forward);
                 AttackAlertShape shape = meleeData.Shape switch
@@ -108,7 +109,7 @@ namespace ProjectU
                 return true;
             }
 
-            if (attack is ProjectileAttack projectile && projectile.Data is ProjectileAttackData projectileData &&
+            if (executor is ProjectileAttack projectile && projectile.Data is ProjectileAttackData projectileData &&
                 projectileData.ProjectilePrefab.TryGetComponent(out SphereCollider sphere))
             {
                 Vector3 horizontal = Vector3.ProjectOnPlane(projectile.GetLaunchDirection(direction), Vector3.up);

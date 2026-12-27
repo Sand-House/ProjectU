@@ -1091,6 +1091,14 @@ PrefabInstance:
       value: Assembly-CSharp ProjectU.MeleeAttack
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658822]'
+      value: Assembly-CSharp ProjectU.MeleeAttack
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658823]'
+      value: Assembly-CSharp ProjectU.MeleeAttack
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: 'managedReferences[8415239308794658820]'
       value: Assembly-CSharp ProjectU.EnemyMeleeAttack
       objectReference: {fileID: 0}
@@ -1103,9 +1111,17 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239308794658819].data
+      propertyPath: 'managedReferences[8415239308794658819].data'
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 11400000, guid: a89c0abe91334d6eab6470cb44a453ce, type: 2}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658822].data'
+      value:
+      objectReference: {fileID: 11400000, guid: f0346105ced34a6f8bcfddd19485be01, type: 2}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658823].data'
+      value:
+      objectReference: {fileID: 11400000, guid: c3aaed2409794145897fe53408acee4a, type: 2}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239308794658821].data
       value: 
@@ -1119,12 +1135,32 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 353824342734598872}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239308794658818].attack
+      propertyPath: 'managedReferences[8415239308794658818].attacks.Array.size'
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658818].attacks.Array.data[0]'
       value: 8415239308794658819
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239308794658819].origin
+      propertyPath: 'managedReferences[8415239308794658818].attacks.Array.data[1]'
+      value: 8415239308794658822
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658818].attacks.Array.data[2]'
+      value: 8415239308794658823
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658819].origin'
       value: 
+      objectReference: {fileID: 353824342734598872}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658822].origin'
+      value:
+      objectReference: {fileID: 353824342734598872}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658823].origin'
+      value:
       objectReference: {fileID: 353824342734598872}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239308794658820].attack
@@ -1155,7 +1191,15 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239308794658819].enabled
+      propertyPath: 'managedReferences[8415239308794658819].enabled'
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658822].enabled'
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239308794658823].enabled'
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
@@ -1177,10 +1221,6 @@ PrefabInstance:
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239308794658818].cooldown
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239308794658818].hitCount
-      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239308794658820].cooldown
@@ -1309,10 +1349,6 @@ PrefabInstance:
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239308794658820].obstructionMask.m_Bits
       value: 4294967295
-      objectReference: {fileID: 0}
-    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239308794658818].firstHitSectorScale
-      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239308794658818].followUpTimes.Array.size

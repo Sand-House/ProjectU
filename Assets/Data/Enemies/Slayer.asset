@@ -31,7 +31,8 @@ MonoBehaviour:
     cooldown: 12
     requiresGrounded: 1
     canMove: 0
-  - data: {fileID: 11400000, guid: a89c0abe91334d6eab6470cb44a453ce, type: 2}
+  - useComboAttacks: 1
+    data: {fileID: 0}
     windupTime: 0.9000000
     recoveryTime: 0.8666667
     cooldown: 5

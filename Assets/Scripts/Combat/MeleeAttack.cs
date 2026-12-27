@@ -3,18 +3,12 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    internal interface IMeleeSectorModifier
-    {
-        float SectorAngleScale { get; }
-    }
-
     [Serializable]
     public sealed class MeleeAttack : AttackBase
     {
         [SerializeField] private MeleeAttackData data;
         public override AttackDataBase Data => data;
-        internal float SectorAngle => data.SectorAngle *
-            (OwningAction is IMeleeSectorModifier modifier ? modifier.SectorAngleScale : 1f);
+        internal float SectorAngle => data.SectorAngle;
         internal void SetData(MeleeAttackData value) => data = value;
 
         protected override bool ExecuteAttack(ActionBase action, Vector3 origin, Vector3 direction, in DamageContext context,

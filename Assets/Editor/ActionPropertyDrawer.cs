@@ -86,13 +86,14 @@ namespace ProjectU.Editor
 
         private static IEnumerable<SerializedProperty> Fields(SerializedProperty property)
         {
+            bool combo = property.managedReferenceValue is EnemyComboMeleeAttack;
             SerializedProperty field = property.Copy();
             SerializedProperty end = field.GetEndProperty();
             if (!field.NextVisible(true)) yield break;
             do
             {
                 if (SerializedProperty.EqualContents(field, end)) yield break;
-                yield return field.Copy();
+                if (!combo || field.name != "attack") yield return field.Copy();
             }
             while (field.NextVisible(false));
         }

@@ -7,7 +7,7 @@ namespace ProjectU
     [DefaultExecutionOrder(110)]
     public sealed class EnemyActionContainer : ActionContainerBase
     {
-        [SerializeReference, Tooltip("Match Unit Data attacks in order within each kind. Combo attacks count as melee.")]
+        [SerializeReference, Tooltip("Match Unit Data attacks in order within each kind. Match combos to Use Combo Attacks settings.")]
         private EnemyActionBase[] actions = Array.Empty<EnemyActionBase>();
 
         protected override IEnumerable<ActionBase> EnumerateSerializedActions()
@@ -31,17 +31,25 @@ namespace ProjectU
             for (int index = 0; index < ordered.Length; index++)
             {
                 EnemyAttackAction action;
-                if (unit.Attacks[index].Data is MeleeAttackData)
+                EnemyUnitData.AttackSettings settings = unit.Attacks[index];
+                if (settings.UseComboAttacks || settings.Data is MeleeAttackData)
                 {
                     action = Next<EnemyMeleeAttack>(owned, ref meleeIndex);
                     if (!(action?.Attack is MeleeAttack)) return false;
+                    if (settings.UseComboAttacks != (action is EnemyComboMeleeAttack)) return false;
+                    if (action is EnemyComboMeleeAttack combo && !combo.HasValidTiming) return false;
                 }
                 else
                 {
                     action = Next<EnemyProjectileAttack>(owned, ref projectileIndex);
                     if (!(action?.Attack is ProjectileAttack)) return false;
                 }
-                if (action.Attack.Origin == null || !executors.Add(action.Attack)) return false;
+                for (int hit = 0; hit < action.AttackCount; hit++)
+                {
+                    AttackBase executor = action.GetAttack(hit);
+                    if (executor == null || executor.Origin == null || !executors.Add(executor)) return false;
+                    if (settings.UseComboAttacks && (!executor.Enabled || executor.Data == null)) return false;
+                }
                 ordered[index] = action;
             }
             resolved = ordered;

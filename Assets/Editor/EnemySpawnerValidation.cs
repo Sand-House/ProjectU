@@ -136,6 +136,7 @@ namespace ProjectU.Editor
                 Destroy(enemy.gameObject);
             }
             CheckMultipleAttacks(spawners, gunnerPrefab, emptyPool);
+            CheckComboAttacks(spawners);
 
             foreach (EnemySpawner spawner in spawners)
             {
@@ -312,6 +313,40 @@ namespace ProjectU.Editor
             Check(new WaveData(999, Group(2)).TryValidate(true, out _), "final wave threshold is unused authoring data");
         }
 
+        private void CheckComboAttacks(EnemySpawner[] spawners)
+        {
+            var root = new GameObject("Combo Attack Spawn Fixtures");
+            fixtures.Add(root);
+            root.SetActive(false);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.SlayerPrefabPath);
+            var template = Instantiate(prefab, root.transform).GetComponent<EnemyAI>();
+            var manager = NewManager(spawners, template);
+            var container = template.GetComponent<EnemyActionContainer>();
+            using var inspector = new SerializedObject(container);
+            SerializedProperty action = inspector.FindProperty("actions").GetArrayElementAtIndex(1);
+            var combo = (EnemyComboMeleeAttack)action.managedReferenceValue;
+            SerializedProperty attacks = action.FindPropertyRelative("attacks");
+            Check(attacks.arraySize == 3 && Enumerable.Range(0, 3).All(i =>
+                attacks.GetArrayElementAtIndex(i).managedReferenceValue == combo.GetAttack(i)),
+                "Slayer serializes three attack references on the combo action");
+
+            int before = EnemyCount();
+            void Reject(string label)
+            {
+                Check(!manager.TrySpawn(EnemyType.TempEnemy, 1, out _) && EnemyCount() == before &&
+                    manager.LastError.Contains("attack settings"), label);
+            }
+
+            var strikes = combo.Attacks.ToArray();
+            PlayerActionValidationUtility.Set(combo, "attacks", new[] { strikes[0], strikes[1], strikes[1] });
+            Reject("reusing a combo executor is rejected before spawning");
+            PlayerActionValidationUtility.Set(combo, "attacks", new[] { strikes[0], strikes[1] });
+            Reject("extra timing for a missing strike is rejected");
+            PlayerActionValidationUtility.Set(combo, "attacks", strikes);
+            PlayerActionValidationUtility.Set(strikes[2], "data", null);
+            Reject("missing final attack data is rejected");
+        }
+
         private void CheckMultipleAttacks(EnemySpawner[] spawners, EnemyAI gunner, ProjectilePool pool)
         {
             var root = new GameObject("Multiple Attack Spawn Fixtures");
@@ -355,8 +390,18 @@ namespace ProjectU.Editor
         private static bool UsesUnitActions(EnemyAI enemy)
         {
             EnemyUnitData unit = enemy.GetComponent<UnitDataContainer>().UnitData;
-            return enemy.Combat.Actions.Count == unit.Attacks.Count && enemy.Combat.Actions.Select(action => ((EnemyAttackAction)action).Attack.Data)
-                .SequenceEqual(unit.Attacks.Select(settings => settings.Data));
+            if (enemy.Combat.Actions.Count != unit.Attacks.Count) return false;
+            for (int i = 0; i < unit.Attacks.Count; i++)
+            {
+                EnemyActionBase action = enemy.Combat.Actions[i];
+                if (unit.Attacks[i].UseComboAttacks)
+                {
+                    if (!(action is EnemyComboMeleeAttack combo) || combo.HitCount < 2 ||
+                        combo.Attacks.Any(hit => hit.OwningAction != combo || hit.Data == null)) return false;
+                }
+                else if (action.Attack.Data != unit.Attacks[i].Data) return false;
+            }
+            return true;
         }
 
         private static EnemySpawnGroup Group(int count, EnemyType type = EnemyType.TempEnemy)

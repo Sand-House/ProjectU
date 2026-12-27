@@ -602,17 +602,33 @@ namespace ProjectU.Editor
             dataCopies.Add(longReach);
             Set(longReach, "range", 4f);
             Set(chargedSettings, "data", longReach);
-            Set(data, "attacks", new[] { chargedSettings, Settings(0f, 5f), Settings(0f, 0f) });
+            var comboSettings = Settings(0f, 5f);
+            Set(comboSettings, "data", null);
+            Set(comboSettings, "useComboAttacks", true);
+            Set(data, "attacks", new[] { chargedSettings, comboSettings, Settings(0f, 0f) });
             var charge = new EnemyMeleeAttack();
             var combo = new EnemyComboMeleeAttack();
             var basic = new EnemyMeleeAttack();
             var actions = new EnemyActionBase[] { charge, combo, basic };
-            foreach (EnemyActionBase action in actions)
+            MeleeAttack Strike(Transform origin, float? damage = null)
             {
                 var executor = new MeleeAttack();
-                Set(executor, "origin", actor.transform);
-                Set(action, "attack", executor);
+                Set(executor, "origin", origin);
+                if (damage.HasValue)
+                {
+                    var asset = Instantiate((MeleeAttackData)data.Attacks[2].Data);
+                    dataCopies.Add(asset);
+                    Set(asset, "damage", damage.Value);
+                    Set(executor, "data", asset);
+                }
+                return executor;
             }
+            Transform secondOrigin = new GameObject("Second hit origin").transform;
+            secondOrigin.SetParent(actor.transform, false);
+            secondOrigin.localPosition = Vector3.forward * 0.25f;
+            Set(charge, "attack", Strike(actor.transform));
+            Set(basic, "attack", Strike(actor.transform));
+            Set(combo, "attacks", new[] { Strike(actor.transform, 15f), Strike(secondOrigin, 10f), Strike(actor.transform, 20f) });
             Set(combo, "hitInterval", 0.1f);
             Set(combo, "animationState", "Base Layer.Chase");
             Set(container, "actions", actions);
@@ -638,7 +654,13 @@ namespace ProjectU.Editor
             Physics.SyncTransforms();
 
             int hits = 0, executions = 0;
-            combo.Attack.OnExecuted += () => hits++;
+            var hitHealth = new List<int>();
+            foreach (MeleeAttack strike in combo.Attacks)
+                strike.OnExecuted += () =>
+                {
+                    hits++;
+                    hitHealth.Add(target.Mortal.HP);
+                };
             combo.OnExecuted += () => executions++;
             Check(combat.TryStartAvailable(target) && combo.Phase == ActionPhase.Windup, "combo follows cooling charged attack");
             yield return null;
@@ -655,6 +677,9 @@ namespace ProjectU.Editor
             Check(hits == 1, "slow delays follow-up strikes");
             cc.Remove(slow);
             for (int frame = 0; frame < 24 && combo.Phase == ActionPhase.Active; frame++) yield return null;
+            Check(combo.Attacks[1].WorldAttackPosition == secondOrigin.position &&
+                combo.Attacks[0].WorldAttackPosition != combo.Attacks[1].WorldAttackPosition, "each strike reads its own origin");
+            Check(hitHealth.SequenceEqual(new[] { 970, 960, 940 }), "each executor applies its own 15, 10 or 20 damage");
             Check(hits == 3 && executions == 1 && target.Mortal.HP == 940 && combo.Phase == ActionPhase.Recovery &&
                 combo.CooldownRemaining < 4.85f && combo.CooldownRemaining > 4.6f,
                 "three real hits share one execution and cooldown, with recovery after the last hit");

@@ -37,6 +37,15 @@ namespace ProjectU
 
         public virtual bool IsAttackAction => false;
         public virtual AttackBase Attack => null;
+        public virtual int AttackCount => Attack == null ? 0 : 1;
+        public virtual AttackBase GetAttack(int index)
+        {
+            if (index != 0 || Attack == null) throw new ArgumentOutOfRangeException(nameof(index));
+            return Attack;
+        }
+
+        // Attack stays the opening executor. A running sequence can select a different strike.
+        protected virtual AttackBase CurrentAttack => Attack;
         protected virtual bool UsesDelayLock => true;
         protected virtual bool WaitForRecoveryTick => false;
         public ActionContainerBase Container { get; private set; }
@@ -87,7 +96,7 @@ namespace ProjectU
 
         internal void Attach(ActionContainerBase container)
         {
-            Attack?.Attach(this);
+            for (int i = 0; i < AttackCount; i++) GetAttack(i)?.Attach(this);
             Container = container;
             Initialize();
         }
@@ -101,7 +110,7 @@ namespace ProjectU
             else
             {
                 OnDisable();
-                Attack?.Deactivate();
+                for (int i = 0; i < AttackCount; i++) GetAttack(i)?.Deactivate();
             }
         }
 
@@ -109,7 +118,7 @@ namespace ProjectU
         {
             SetContainerActive(false);
             OnDestroy();
-            Attack?.Detach();
+            for (int i = 0; i < AttackCount; i++) GetAttack(i)?.Detach();
             Container = null;
         }
 
@@ -227,10 +236,10 @@ namespace ProjectU
         // Authorize only the additional hit, without accepting another request or restarting cooldown.
         protected bool TryExecuteActiveAttack(Vector3 origin, Vector3 aimPoint, float damageMultiplier)
         {
-            if (!active || executing || !IsAvailable || Attack == null || !CanRequest || !CanExecuteEffect()) return false;
+            if (!active || executing || !IsAvailable || CurrentAttack == null || !CanRequest || !CanExecuteEffect()) return false;
 
             executing = true;
-            try { return Attack.TryExecute(this, origin, aimPoint, damageMultiplier); }
+            try { return CurrentAttack.TryExecute(this, origin, aimPoint, damageMultiplier); }
             finally { executing = false; }
         }
 

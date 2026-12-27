@@ -12,7 +12,9 @@ namespace ProjectU
         [Serializable]
         public sealed class AttackSettings : IActionSettings
         {
-            [SerializeField, Tooltip("The attack asset supplies the base damage per hit.")]
+            [SerializeField, Tooltip("Use the combo action's own melee attacks. Leave Data empty for a combo.")]
+            private bool useComboAttacks;
+            [SerializeField, Tooltip("Base attack asset for a single strike.")]
             private AttackDataBase data;
             [SerializeField, Min(0f)] private float windupTime = 0.5f;
             [SerializeField, Min(0f)] private float recoveryTime = 0.8f;
@@ -20,6 +22,7 @@ namespace ProjectU
             [SerializeField] private bool requiresGrounded = true;
             [SerializeField] private bool canMove;
 
+            public bool UseComboAttacks => useComboAttacks;
             public AttackDataBase Data => data;
             public float WindupTime => windupTime;
             public float RecoveryTime => recoveryTime;
@@ -70,7 +73,13 @@ namespace ProjectU
             if (attacks == null || attacks.Length == 0) return false;
             foreach (AttackSettings settings in attacks)
             {
-                AttackDataBase data = settings?.Data;
+                if (settings == null) return false;
+                AttackDataBase data = settings.Data;
+                if (settings.UseComboAttacks)
+                {
+                    if (data != null) return false;
+                    continue;
+                }
                 if (data == null) return false;
                 if (data is MeleeAttackData) continue;
                 if (!(data is ProjectileAttackData ranged) || ranged.ProjectilePrefab == null) return false;

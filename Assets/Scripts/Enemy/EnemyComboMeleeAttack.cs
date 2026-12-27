@@ -1,31 +1,51 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ProjectU
 {
     [Serializable]
-    public sealed class EnemyComboMeleeAttack : EnemyMeleeAttack, IMeleeSectorModifier
+    public sealed class EnemyComboMeleeAttack : EnemyMeleeAttack
     {
-        [SerializeField, Range(0f, 1f), Tooltip("Fraction of the sector covered by the opening strike.")]
-        private float firstHitSectorScale = 1f;
-        [SerializeField, Min(2)] private int hitCount = 3;
-        [SerializeField, Min(0.01f), Tooltip("Seconds between strikes at normal attack speed.")]
+        [SerializeReference, Tooltip("One melee executor per strike, in execution order. Each owns its origin and damage settings.")]
+        private MeleeAttack[] attacks = { new MeleeAttack(), new MeleeAttack(), new MeleeAttack() };
+        [SerializeField, Min(0.01f), Tooltip("Spacing at normal speed when Follow Up Times is empty.")]
         private float hitInterval = 0.35f;
-        [SerializeField, Tooltip("Optional times in clip seconds after the first hit. Overrides Hit Count and Hit Interval when set.")]
+        [SerializeField, Tooltip("Clip seconds after the opening hit. Provide one time per additional attack, or leave empty for equal spacing.")]
         private float[] followUpTimes = Array.Empty<float>();
 
-        private int remainingHits;
+        private int nextHit;
         private float elapsed;
 
-        public int HitCount => followUpTimes.Length > 0 ? followUpTimes.Length + 1 : Mathf.Max(2, hitCount);
+        public IReadOnlyList<MeleeAttack> Attacks => attacks;
+        public override int AttackCount => attacks?.Length ?? 0;
+        public override AttackBase GetAttack(int index) => attacks[index];
+        public override AttackBase Attack => AttackCount > 0 ? attacks[0] : null;
+        protected override AttackBase CurrentAttack => Phase == ActionPhase.Active ? attacks[nextHit] : Attack;
+        public int HitCount => AttackCount;
         public float HitInterval => AttackDataBase.FiniteAtLeast(hitInterval, 0.01f);
-        // The first strike executes before the action enters Active. Only follow-ups use the full sector.
-        float IMeleeSectorModifier.SectorAngleScale => Phase == ActionPhase.Active ? 1f : firstHitSectorScale;
+
+        internal bool HasValidTiming
+        {
+            get
+            {
+                if (HitCount < 2 || followUpTimes == null) return false;
+                if (followUpTimes.Length == 0) return true;
+                if (followUpTimes.Length != HitCount - 1) return false;
+                float previous = 0f;
+                foreach (float time in followUpTimes)
+                {
+                    if (!float.IsFinite(time) || time <= previous) return false;
+                    previous = time;
+                }
+                return true;
+            }
+        }
 
         protected override ActionResult ExecuteCore(in ActionContext request)
         {
-            if (base.ExecuteCore(request) != ActionResult.Completed) return ActionResult.Failed;
-            remainingHits = HitCount - 1;
+            if (!HasValidTiming || base.ExecuteCore(request) != ActionResult.Completed) return ActionResult.Failed;
+            nextHit = 1;
             elapsed = 0f;
             return ActionResult.Running;
         }
@@ -43,38 +63,29 @@ namespace ProjectU
             if (Phase != ActionPhase.Active) return base.TryGetAttackAlertProgress(out progress);
 
             // TickLate draws before TickActive, so sample the same clip time as this frame's hit test.
-            int next = HitCount - remainingHits;
-            progress = Mathf.InverseLerp(HitTime(next - 1), HitTime(next), ElapsedAfter(Time.deltaTime));
+            progress = Mathf.InverseLerp(HitTime(nextHit - 1), HitTime(nextHit), ElapsedAfter(Time.deltaTime));
             return true;
         }
 
         protected override void TickActive(float deltaTime)
         {
             elapsed = ElapsedAfter(deltaTime);
-            while (Phase == ActionPhase.Active)
+            while (Phase == ActionPhase.Active && elapsed >= HitTime(nextHit))
             {
-                if (elapsed < HitTime(HitCount - remainingHits)) break;
-                if (Attack.Origin == null)
+                Transform source = CurrentAttack?.Origin;
+                if (source == null)
                 {
                     Cancel(ActionCancelReason.Disabled);
                     return;
                 }
-                Vector3 origin = Attack.Origin.position;
+                Vector3 origin = source.position;
                 if (!TryExecuteActiveAttack(origin, origin + CommittedDirection, DamageMultiplier))
                 {
                     Cancel(ActionCancelReason.Disabled);
                     return;
                 }
-                if (--remainingHits == 0) FinishActive();
+                if (++nextHit == HitCount) FinishActive();
             }
-        }
-
-        internal override void Validate()
-        {
-            base.Validate();
-            float previous = 0f;
-            for (int index = 0; index < followUpTimes.Length; index++)
-                previous = followUpTimes[index] = AttackDataBase.FiniteAtLeast(followUpTimes[index], previous + 0.01f);
         }
     }
 }

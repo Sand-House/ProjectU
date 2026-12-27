@@ -109,6 +109,10 @@ namespace ProjectU.Editor
             Check(attacks.Count == 3 && attacks[0] is SlayerCastingAttack && attacks[1] is EnemyComboMeleeAttack &&
                 attacks[2] is EnemyMeleeAttack && attacks[0].Cooldown == 12f && attacks[1].Cooldown == 5f &&
                 attacks[2].Cooldown == 0f, "Saved action types, order and cooldowns");
+            var combo = (EnemyComboMeleeAttack)attacks[1];
+            Check(combo.HitCount == 3 && combo.Attacks.Distinct().Count() == 3 && combo.Attack == combo.Attacks[0] &&
+                combo.Attacks.All(strike => strike.OwningAction == combo && strike.Origin != null && strike.Data.Damage == 12f) &&
+                combo.Attacks.Select(strike => strike.Data).Distinct().Count() == 3, "Three independent melee attacks and damage assets");
             Check(unit.GetComponent<UnitDataContainer>().UnitData.AttackMultiplier == 1f &&
                 attacks.Select(action => action.Attack.Data.Damage).SequenceEqual(new[] { 32f, 12f, 16f }),
                 "Casting, each combo hit and Slash use their own base damage");
@@ -192,12 +196,15 @@ namespace ProjectU.Editor
             var alert = unit.GetComponentsInChildren<MeshRenderer>().Single(r => r.name == "Attack Alert");
             var fills = new List<float>();
             var flankHP = new List<int>();
-            attacks[1].Attack.OnExecuted += () =>
-            {
-                times.Add(Time.timeAsDouble - began);
-                fills.Add(AlertProgress(alert, properties));
-                flankHP.Add(flank.Mortal.HP);
-            };
+            var executed = new List<MeleeAttack>();
+            foreach (MeleeAttack strike in combo.Attacks)
+                strike.OnExecuted += () =>
+                {
+                    executed.Add(strike);
+                    times.Add(Time.timeAsDouble - began);
+                    fills.Add(AlertProgress(alert, properties));
+                    flankHP.Add(flank.Mortal.HP);
+                };
             for (int i = 0; i < 230 && unit.Combat.IsBusy; i++)
             {
                 flank.transform.position = unit.transform.position + diagonal;
@@ -229,6 +236,7 @@ namespace ProjectU.Editor
             Debug.Log($"SLAYER COMBO travel={travel:F3} hits={string.Join(", ", times)} HP={target.Mortal.HP}");
             Check(times.Count == 3 && Math.Abs(times[0] - 0.9) < 0.05 && Math.Abs(times[1] - 53d / 30) < 0.05 &&
                 Math.Abs(times[2] - 80d / 30) < 0.05 && target.Mortal.HP == 932, "Slash2 strikes at three clip times");
+            Check(executed.SequenceEqual(combo.Attacks), "Combo executes each attack once in array order");
             Check(fills.All(fill => fill >= 0.999f) && !alert.gameObject.activeSelf,
                 "All three sectors fill on impact and the last one clears");
             Check(flankHP.SequenceEqual(new[] { 1000, 988, 976 }), "Only the two wider follow-ups hit the flank");
@@ -271,10 +279,11 @@ namespace ProjectU.Editor
             Vector3 origin = fast.transform.position;
             target.transform.position = origin + Vector3.forward * 2.2f;
             Physics.SyncTransforms();
-            var fastCombo = fastBrain.Combat.Actions[1];
+            var fastCombo = (EnemyComboMeleeAttack)fastBrain.Combat.Actions[1];
             times.Clear();
             began = Time.timeAsDouble;
-            fastCombo.Attack.OnExecuted += () => times.Add(Time.timeAsDouble - began);
+            foreach (MeleeAttack strike in fastCombo.Attacks)
+                strike.OnExecuted += () => times.Add(Time.timeAsDouble - began);
             Check(fastCombo.TryStartFor(target), "Double speed combo starts");
             var fastAlert = fast.GetComponentsInChildren<MeshRenderer>().Single(r => r.name == "Attack Alert");
             target.transform.position += Vector3.forward * 7f;
@@ -325,6 +334,8 @@ namespace ProjectU.Editor
             fixture.SetActive(false);
             Destroy(fixture);
             Destroy(speedData);
+            yield return null;
+            Check(fastCombo.Attacks.All(hit => hit.OwningAction == null), "Teardown detaches every combo attack");
             for (int strike = 2; strike <= 3; strike++)
             {
                 attacks[1].ResetForStage();
