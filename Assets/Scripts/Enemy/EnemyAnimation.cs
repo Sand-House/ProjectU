@@ -31,6 +31,7 @@ namespace ProjectU
         private EnemyCombat combat;
         private EnemyAI brain;
         private Combatant owner;
+        private int attackState = CombatState;
         private bool playing;
         private bool playingDeath;
         private Action deathCompleted;
@@ -104,14 +105,20 @@ namespace ProjectU
             {
                 if (action == null || !action.IsAttackAction || action.Phase != ActionPhase.Windup) continue;
                 animator.SetFloat(AttackSpeed, action.TimingSpeedMultiplier);
-                PlayBlendedState(CombatState);
+                attackState = CombatState;
+                if (action is EnemyAttackAction attack && !string.IsNullOrWhiteSpace(attack.AnimationState))
+                {
+                    int state = Animator.StringToHash(attack.AnimationState);
+                    if (animator.HasState(0, state)) attackState = state;
+                }
+                PlayBlendedState(attackState);
                 return;
             }
         }
 
         private void EndAttack()
         {
-            if (brain.State == EnemyState.Combat) animator.Play(CombatState, 0, 1f);
+            if (brain.State == EnemyState.Combat) animator.Play(attackState, 0, 1f);
             else PlayState(brain.State);
         }
 

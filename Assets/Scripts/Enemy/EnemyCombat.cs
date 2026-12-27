@@ -15,19 +15,22 @@ namespace ProjectU
         {
             owner = GetComponent<Combatant>();
             EnemyUnitData unit = TryGetComponent(out UnitDataContainer container) ? container.UnitData : null;
-            EnemyMeleeAttack melee = owner.GetAction<EnemyMeleeAttack>();
-            EnemyProjectileAttack projectile = owner.GetAction<EnemyProjectileAttack>();
-            if (unit == null || !unit.TryValidate(out _) || !owner.OwnsAction(melee) || !owner.OwnsAction(projectile) ||
-                !(melee.Attack is MeleeAttack) || !(projectile.Attack is ProjectileAttack))
+            var actionContainer = GetComponent<EnemyActionContainer>();
+            if (!actionContainer.TryResolveAttacks(unit, out EnemyAttackAction[] ordered, out _))
             {
-                Debug.LogError("EnemyCombat requires valid EnemyUnitData and both owned attacks.", this);
+                Debug.LogError("EnemyCombat requires valid unit data and a separate matching action and executor for each attack.", this);
                 enabled = false;
                 return;
             }
 
-            actions = new EnemyActionBase[unit.Attacks.Count];
-            for (int index = 0; index < actions.Length; index++)
-                actions[index] = unit.Attacks[index].Data is MeleeAttackData ? melee : projectile;
+            foreach (ActionBase action in actionContainer.OwnedActions)
+                if (action is EnemyMeleeAttack || action is EnemyProjectileAttack) action.Enabled = false;
+            for (int index = 0; index < ordered.Length; index++)
+            {
+                if (ordered[index] is EnemyMeleeAttack melee) melee.Bind(unit.Attacks[index]);
+                else ((EnemyProjectileAttack)ordered[index]).Bind(unit.Attacks[index]);
+            }
+            actions = ordered;
             IsInitialized = true;
         }
 
@@ -44,10 +47,20 @@ namespace ProjectU
 
         internal int FindActionInPosition(Combatant target)
         {
+            // Close in for a ready short-range attack instead of waiting for a longer one to cool down.
+            // When every action is cooling down, keep the existing attack distance.
+            bool hasReadyAttack = false;
+            foreach (EnemyActionBase action in actions)
+                if (action.IsAvailable && action.CooldownRemaining <= 0f)
+                {
+                    hasReadyAttack = true;
+                    break;
+                }
             for (int index = 0; index < actions.Length; index++)
             {
                 EnemyActionBase action = actions[index];
-                if (action != null && action.IsAvailable && action.IsInPosition(target)) return index;
+                if (action.IsAvailable && (!hasReadyAttack || action.CooldownRemaining <= 0f) &&
+                    action.IsInPosition(target)) return index;
             }
             return -1;
         }

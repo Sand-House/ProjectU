@@ -47,7 +47,7 @@ namespace ProjectU
         [SerializeField, Min(0.02f)] private float scanInterval = 0.15f;
         [SerializeField] private LayerMask obstructionMask = ~0;
         [Header("Combat")]
-        [SerializeField, Tooltip("First available attack wins. Assign at most one melee and one projectile attack.")]
+        [SerializeField, Tooltip("First available attack wins. Each entry uses the next action of its kind in EnemyActionContainer.")]
         private AttackSettings[] attacks = { new AttackSettings() };
         [SerializeField, Min(0.1f)] private float projectileRange = 10f;
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
@@ -66,29 +66,17 @@ namespace ProjectU
         public float ProjectileRange => projectileRange;
         public float FacingTolerance => facingTolerance;
 
-        internal AttackSettings FindAttack<T>() where T : AttackDataBase
+        internal bool TryValidate(out bool requiresPool)
         {
-            if (attacks == null) return null;
-            foreach (AttackSettings settings in attacks)
-                if (settings?.Data is T) return settings;
-            return null;
-        }
-
-        internal bool TryValidate(out ProjectileBase projectile)
-        {
-            projectile = null;
+            requiresPool = false;
             if (attacks == null || attacks.Length == 0) return false;
-            bool hasMelee = false;
             foreach (AttackSettings settings in attacks)
             {
                 AttackDataBase data = settings?.Data;
                 if (data == null || data.Damage != BaseAttackDamage) return false;
-                if (data is MeleeAttackData && !hasMelee)
-                    hasMelee = true;
-                else if (data is ProjectileAttackData ranged && projectile == null && ranged.ProjectilePrefab != null)
-                    projectile = ranged.ProjectilePrefab;
-                else
-                    return false;
+                if (data is MeleeAttackData) continue;
+                if (!(data is ProjectileAttackData ranged) || ranged.ProjectilePrefab == null) return false;
+                requiresPool = true;
             }
             return true;
         }

@@ -11,25 +11,9 @@ namespace ProjectU
             ((ProjectileAttack)Attack).Pool = pool;
         }
 
-        protected override void Initialize()
+        internal void Bind(EnemyUnitData.AttackSettings settings)
         {
-            base.Initialize();
-            EnemyUnitData unit = UnitData;
-            if (unit == null) return;
-
-            EnemyUnitData.AttackSettings settings = unit.FindAttack<ProjectileAttackData>();
-            if (settings == null)
-            {
-                Enabled = false;
-                return;
-            }
-
-            if (!(Attack is ProjectileAttack projectile))
-            {
-                Enabled = false;
-                return;
-            }
-            projectile.SetData((ProjectileAttackData)settings.Data);
+            ((ProjectileAttack)Attack).SetData((ProjectileAttackData)settings.Data);
             ConfigureAction(settings);
             Enabled = true;
         }

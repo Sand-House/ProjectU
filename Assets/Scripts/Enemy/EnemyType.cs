@@ -8,6 +8,7 @@ namespace ProjectU
         Striker = 5,
         Gunner = 6,
         StrikerUpgrade = 7,
-        GunnerUpgrade = 8
+        GunnerUpgrade = 8,
+        Slayer = 9
     }
 }

@@ -76,8 +76,8 @@ namespace ProjectU
                     EnemyAI enemy = EnemySpawner.Create(placement);
                     created.Add(enemy);
                     enemy.Sensor.SetPlayer(player);
-                    if (enemy.GetComponent<Combatant>().GetAction<EnemyProjectileAttack>() is { Enabled: true } action)
-                        action.BindPool(projectilePool);
+                    foreach (EnemyActionBase action in enemy.Combat.Actions)
+                        if (action is EnemyProjectileAttack ranged) ranged.BindPool(projectilePool);
                 }
                 foreach (EnemyAI enemy in created)
                     if (enemy == null || !enemy.isActiveAndEnabled || !enemy.IsInitialized ||
@@ -180,9 +180,10 @@ namespace ProjectU
                     { error = $"Duplicate prefab {prefab.name} in a spawn group."; return false; }
                     requests[group][index] = new EnemySpawner.PrefabRequest(prefab, entry.Value);
                     EnemyUnitData unit = prefab.GetComponent<UnitDataContainer>().UnitData;
-                    if (unit == null || !unit.TryValidate(out ProjectileBase projectile))
+                    if (!prefab.TryGetComponent(out EnemyActionContainer container) ||
+                        !container.TryResolveAttacks(unit, out _, out bool requiresPool))
                     { error = $"Invalid attack settings on {prefab.name}."; return false; }
-                    if (projectile != null && (projectilePool == null || !projectilePool.isActiveAndEnabled))
+                    if (requiresPool && (projectilePool == null || !projectilePool.isActiveAndEnabled))
                     { error = $"A projectile pool is required for {prefab.name}."; return false; }
                 }
             }

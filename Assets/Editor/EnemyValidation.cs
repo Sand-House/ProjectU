@@ -142,6 +142,9 @@ namespace ProjectU.Editor
             Check(demo.Where((enemy, index) => Vector3.Distance(enemy.transform.position, initial[index]) > 1f).Any(), "combat fixtures actually navigate");
             EnemyValidationIsolation.DisableDemoEnemies();
 
+            IEnumerator comboTests = ValidateMeleeSequence();
+            while (comboTests.MoveNext()) yield return comboTests.Current;
+
             var manager = FindFirstObjectByType<EnemySpawnManager>();
             var stage = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath);
             Check(manager.TrySpawnWave(stage.Waves[0], out EnemyAI[] wave), "saved mixed wave spawns");
@@ -546,6 +549,121 @@ namespace ProjectU.Editor
             while (statTests.MoveNext()) yield return statTests.Current;
         }
 
+        private IEnumerator ValidateMeleeSequence()
+        {
+            var root = new GameObject("Multiple Melee Actions");
+            fixtures.Add(root);
+            root.SetActive(false);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath);
+            var actor = Instantiate(prefab, new Vector3(12f, 0f, 12f), Quaternion.identity, root.transform);
+            var container = actor.GetComponent<EnemyActionContainer>();
+            var data = Instantiate(actor.GetComponent<UnitDataContainer>().UnitData);
+            dataCopies.Add(data);
+            Set(actor.GetComponent<UnitDataContainer>(), "unitData", data);
+            Set(data, "landDuration", 0f);
+            Set(actor.GetComponent<EnemyAnimation>(), "locomotionBlendDuration", 0f);
+            actor.GetComponent<EnemySensor>().enabled = false;
+
+            EnemyUnitData.AttackSettings Settings(float windup, float cooldown)
+            {
+                var settings = new EnemyUnitData.AttackSettings();
+                Set(settings, "data", data.Attacks[0].Data);
+                Set(settings, "windupTime", windup);
+                Set(settings, "recoveryTime", 0.08f);
+                Set(settings, "cooldown", cooldown);
+                return settings;
+            }
+            var chargedSettings = Settings(0.15f, 12f);
+            var longReach = Instantiate((MeleeAttackData)chargedSettings.Data);
+            dataCopies.Add(longReach);
+            Set(longReach, "range", 4f);
+            Set(chargedSettings, "data", longReach);
+            Set(data, "attacks", new[] { chargedSettings, Settings(0f, 5f), Settings(0f, 0f) });
+            var charge = new EnemyMeleeAttack();
+            var combo = new EnemyComboMeleeAttack();
+            var basic = new EnemyMeleeAttack();
+            var actions = new EnemyActionBase[] { charge, combo, basic };
+            foreach (EnemyActionBase action in actions)
+            {
+                var executor = new MeleeAttack();
+                Set(executor, "origin", actor.transform);
+                Set(action, "attack", executor);
+            }
+            Set(combo, "hitInterval", 0.1f);
+            Set(combo, "animationState", "Base Layer.Chase");
+            Set(container, "actions", actions);
+            root.SetActive(true);
+            var brain = actor.GetComponent<EnemyAI>();
+            var combat = actor.GetComponent<EnemyCombat>();
+            var animator = actor.GetComponentInChildren<Animator>();
+            Check(brain.enabled && combat.Actions.SequenceEqual(actions) && charge.Cooldown == 12f &&
+                combo.Cooldown == 5f && basic.Cooldown == 0f, "three melee settings bind to independent actions without a ranged slot");
+            Combatant target = Target(actor.transform.position + Vector3.up + Vector3.forward * 1.5f);
+            Physics.SyncTransforms();
+            yield return null;
+            Check(combat.TryStartAvailable(target) && charge.Phase == ActionPhase.Windup && charge.CooldownRemaining == 0f,
+                "charged attack has priority and windup does not spend cooldown");
+            for (int frame = 0; frame < 30 && combat.IsBusy; frame++) yield return null;
+            Check(target.Mortal.HP == 985 && charge.CooldownRemaining > 11f && combo.CooldownRemaining == 0f,
+                "charged hit spends only its own cooldown");
+            target.transform.position += Vector3.forward * 2f;
+            Physics.SyncTransforms();
+            Check(charge.IsInPosition(target) && !combat.IsInPosition(target),
+                "a cooling long-range strike does not prevent chasing for a ready short-range strike");
+            target.transform.position -= Vector3.forward * 2f;
+            Physics.SyncTransforms();
+
+            int hits = 0, executions = 0;
+            combo.Attack.OnExecuted += () => hits++;
+            combo.OnExecuted += () => executions++;
+            Check(combat.TryStartAvailable(target) && combo.Phase == ActionPhase.Windup, "combo follows cooling charged attack");
+            yield return null;
+            Check(hits == 1 && combo.Phase == ActionPhase.Active && !combat.TryStartAvailable(target) &&
+                animator.GetCurrentAnimatorStateInfo(0).IsName("Chase"), "combo holds the lock and plays its own Animator state");
+            Time.timeScale = 0f;
+            float paused = combo.CooldownRemaining;
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            Check(hits == 1 && combo.CooldownRemaining == paused, "pause freezes combo strikes and cooldown");
+            Time.timeScale = 1f;
+            var cc = actor.GetComponent<CrowdControl>();
+            var slow = cc.ApplySlow(1f, 0.5f);
+            for (int frame = 0; frame < 9; frame++) yield return null;
+            Check(hits == 1, "slow delays follow-up strikes");
+            cc.Remove(slow);
+            for (int frame = 0; frame < 24 && combo.Phase == ActionPhase.Active; frame++) yield return null;
+            Check(hits == 3 && executions == 1 && target.Mortal.HP == 940 && combo.Phase == ActionPhase.Recovery &&
+                combo.CooldownRemaining < 4.85f && combo.CooldownRemaining > 4.6f,
+                "three real hits share one execution and cooldown, with recovery after the last hit");
+            for (int frame = 0; frame < 15 && combat.IsBusy; frame++) yield return null;
+            Check(combat.TryStartAvailable(target) && basic.Phase == ActionPhase.Windup, "basic attack fills both cooldowns");
+            yield return null;
+            Check(basic.CooldownRemaining == 0f && target.Mortal.HP == 925 && combat.IsBusy,
+                "zero cooldown retains basic recovery");
+            for (int frame = 0; frame < 15 && combat.IsBusy; frame++) yield return null;
+            for (int frame = 0; frame < 320 && combo.CooldownRemaining > 0f; frame++) yield return null;
+            Check(combo.CooldownRemaining == 0f && charge.CooldownRemaining > 5f,
+                "five-second cooldown expires independently of twelve-second cooldown");
+            Check(combat.TryStartAvailable(target) && combo.Phase == ActionPhase.Windup, "ready combo regains priority");
+            yield return null;
+            target.transform.position += Vector3.forward * 5f;
+            Physics.SyncTransforms();
+            for (int frame = 0; frame < 8; frame++) yield return null;
+            Check(hits == 5 && target.Mortal.HP == 910, "dodging the second strike avoids its damage");
+            cc.ApplyStun(0.1f);
+            for (int frame = 0; frame < 15; frame++) yield return null;
+            Check(hits == 5 && !combo.IsActive && combo.CooldownRemaining > 0f, "stun cancels remaining strikes without refunding cooldown");
+            combo.ResetForStage();
+            target.transform.position -= Vector3.forward * 5f;
+            Physics.SyncTransforms();
+            Check(combo.TryStartFor(target), "combo can restart after reset");
+            yield return null;
+            target.Faction = Faction.Enemy;
+            for (int frame = 0; frame < 15; frame++) yield return null;
+            Check(hits == 6 && !combo.IsActive, "target loss suppresses both follow-up strikes");
+            root.SetActive(false);
+            target.gameObject.SetActive(false);
+        }
+
         private IEnumerator ValidateHeroLanding(Combatant player, ProjectilePool pool)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.StrikerPrefabPath);
@@ -682,7 +800,7 @@ namespace ProjectU.Editor
             }
             Check(launchHeight > 1.6f && crouched && stopped,
                 "Striker lands with its right foot forward, left hand and knee low, raised saber arm and stationary NavMesh root");
-            Check(shotAtBody && target.Mortal.HP == initialHP - 20,
+            Check(shotAtBody && target.Mortal.HP == initialHP - rifleData.Damage,
                 "rifle hits the body trigger in its crouched position for normal damage");
             Check(firstFootContact <= .18f && crouchTime >= .18f,
                 "Striker descends quickly and holds the braced landing pose before rising");
@@ -868,7 +986,11 @@ namespace ProjectU.Editor
             fixtures.Add(shooter);
             HitscanAttack rifle = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(shooter);
             rifle.Owner.Faction = Faction.Player;
-            Set(rifle, "data", AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset"));
+            // This death sequence requires exactly one body shot and two double-damage headshots.
+            var lethalProbe = Instantiate(AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset"));
+            dataCopies.Add(lethalProbe);
+            Set(lethalProbe, "damage", 20f);
+            Set(rifle, "data", lethalProbe);
             Set(rifle, "origin", shooter.transform);
             PlayerAttackActionBase shot = PlayerActionValidationUtility.For(rifle);
             shooter.transform.position = striker.transform.position + striker.transform.forward * 4f + Vector3.up * 1.5f;

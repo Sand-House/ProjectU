@@ -185,14 +185,17 @@ namespace ProjectU
             }
         }
 
+        private bool CanExecuteEffect()
+            => Owner.IsAlive && !Owner.IsGameplayBlocked && !Owner.IsStunned && MeetsGroundRequirement &&
+                CheckExecutionRequirements(context) && !Owner.BlocksAction(this, false, this);
+
         private void ExecutePending()
         {
             if (!pending || !IsAvailable || Time.timeScale <= 0f ||
                 Time.timeAsDouble < executeAt) return;
             pending = false;
             lastBlockingFrame = Time.frameCount;
-            if (!Owner.IsAlive || Owner.IsGameplayBlocked || Owner.IsStunned || !MeetsGroundRequirement || !CheckExecutionRequirements(context) ||
-                Owner.BlocksAction(this, false, this))
+            if (!CanExecuteEffect())
             {
                 completionPending = false;
                 OnFailed?.Invoke();
@@ -219,6 +222,16 @@ namespace ProjectU
             OnExecutionSucceeded();
             OnExecuted?.Invoke();
             if (Owner.IsStunned) CancelAndClear(ActionCancelReason.Stunned);
+        }
+
+        // Authorize only the additional hit, without accepting another request or restarting cooldown.
+        protected bool TryExecuteActiveAttack(Vector3 origin, Vector3 aimPoint, float damageMultiplier)
+        {
+            if (!active || executing || !IsAvailable || Attack == null || !CanRequest || !CanExecuteEffect()) return false;
+
+            executing = true;
+            try { return Attack.TryExecute(this, origin, aimPoint, damageMultiplier); }
+            finally { executing = false; }
         }
 
         protected void FinishActive() => FinishActive(Time.timeAsDouble);

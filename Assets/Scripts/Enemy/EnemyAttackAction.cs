@@ -15,14 +15,17 @@ namespace ProjectU
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
         [SerializeField] private LayerMask obstructionMask = ~0;
         [SerializeField] private bool useAttackAlert;
+        [SerializeField, Tooltip("Full layer 0 Animator state path for the complete attack. Defaults to Base Layer.Combat.")]
+        private string animationState;
         [SerializeField, Tooltip("3D sound during the attack windup.")] private AudioClip preparationSfx;
         private AttackAlert attackAlert;
-        private Vector3 committedDirection;
+        protected Vector3 CommittedDirection { get; private set; }
         private EnemyUnitData unitData;
         private long preparationPlayback;
         protected EnemyUnitData UnitData => unitData;
         public override AttackBase Attack => attack;
         public bool UseAttackAlert => useAttackAlert;
+        public string AnimationState => animationState;
         public float AttackMultiplier => unitData != null ? unitData.AttackMultiplier : 1f;
         public override bool IsAttackAction => true;
         public override float SpeedMultiplier => (unitData != null ? unitData.AttackSpeed : 1f) * base.SpeedMultiplier;
@@ -58,7 +61,7 @@ namespace ProjectU
             => base.CheckRequirements(request) && HasConfiguredAttack;
         protected override void OnAccepted(in ActionContext request)
         {
-            committedDirection = OwnerTransform.forward;
+            CommittedDirection = OwnerTransform.forward;
             preparationPlayback = SfxPlayer.Play3D(preparationSfx, attack.Origin.position);
         }
         protected override ActionResult ExecuteCore(in ActionContext request)
@@ -70,7 +73,7 @@ namespace ProjectU
         }
 
         private Vector3 GetAimPoint(Vector3 origin, Combatant target)
-            => attack is MeleeAttack ? origin + committedDirection : EnemySensor.TargetPoint(target);
+            => attack is MeleeAttack ? origin + CommittedDirection : EnemySensor.TargetPoint(target);
 
         protected virtual bool TryGetAttackAlert(out AttackAlertArea area)
         {

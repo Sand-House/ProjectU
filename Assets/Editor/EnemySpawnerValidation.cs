@@ -134,6 +134,7 @@ namespace ProjectU.Editor
                 enemy.gameObject.SetActive(false);
                 Destroy(enemy.gameObject);
             }
+            CheckMultipleAttacks(spawners, gunnerPrefab, emptyPool);
 
             foreach (EnemySpawner spawner in spawners)
             {
@@ -295,6 +296,46 @@ namespace ProjectU.Editor
             Check(!savedManager.TrySpawnWave(new WaveData(0), out _), "empty wave rejected");
             Check(!new WaveData(2, Group(2)).TryValidate(false, out _), "nonfinal threshold cannot skip a wave immediately");
             Check(new WaveData(999, Group(2)).TryValidate(true, out _), "final wave threshold is unused authoring data");
+        }
+
+        private void CheckMultipleAttacks(EnemySpawner[] spawners, EnemyAI gunner, ProjectilePool pool)
+        {
+            var root = new GameObject("Multiple Attack Spawn Fixtures");
+            fixtures.Add(root);
+            root.SetActive(false);
+            var template = Instantiate(gunner, root.transform);
+            var unit = Instantiate(template.GetComponent<UnitDataContainer>().UnitData);
+            try
+            {
+                PlayerActionValidationUtility.Set(template.GetComponent<UnitDataContainer>(), "unitData", unit);
+                var settings = unit.Attacks[0];
+                PlayerActionValidationUtility.Set(unit, "attacks", new[] { settings, settings });
+                var manager = NewManager(spawners, template);
+                PlayerActionValidationUtility.Set(manager, "projectilePool", pool);
+                int before = EnemyCount();
+                Check(!manager.TrySpawn(EnemyType.TempEnemy, 1, out _) && EnemyCount() == before &&
+                    manager.LastError.Contains("attack settings"), "missing second action rejects spawn before creating an enemy");
+                var dual = Instantiate(template, root.transform);
+                var actions = new EnemyActionBase[2];
+                for (int index = 0; index < actions.Length; index++)
+                {
+                    var attack = new ProjectileAttack();
+                    PlayerActionValidationUtility.Set(attack, "origin", dual.transform);
+                    actions[index] = new EnemyProjectileAttack();
+                    PlayerActionValidationUtility.Set(actions[index], "attack", attack);
+                }
+                PlayerActionValidationUtility.Set(dual.GetComponent<EnemyActionContainer>(), "actions", actions);
+                manager = NewManager(spawners, dual);
+                PlayerActionValidationUtility.Set(manager, "projectilePool", pool);
+                Check(manager.TrySpawn(EnemyType.TempEnemy, 1, out EnemyAI[] batch) && batch.Length == 1,
+                    "two projectile settings spawn with distinct serialized actions");
+                Track(batch);
+                Check(batch[0].Combat.Actions.Count == 2 && batch[0].Combat.Actions.Distinct().Count() == 2 &&
+                    batch[0].Combat.Actions.All(action => action.Attack is ProjectileAttack shot &&
+                        shot.Pool == pool && shot.Data == settings.Data), "all projectile actions use the scene pool");
+                batch[0].gameObject.SetActive(false);
+            }
+            finally { Destroy(unit); }
         }
 
         private static bool UsesUnitActions(EnemyAI enemy)
