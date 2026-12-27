@@ -395,6 +395,15 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f3629bd2e2dfd6b45b042df017551943, type: 2}
   stageRunner: {fileID: 83339672}
   player: {fileID: 1295477704}
+  intro:
+    playerCamera: {fileID: 330585548}
+    overlays:
+    - {fileID: 1747767520}
+    - {fileID: 866823914}
+    duration: 3
+    start: {x: -16, y: 12, z: -16}
+    control: {x: 4, y: 7, z: -14}
+    focus: {x: 0, y: 1, z: 0}
   projectilePools:
   - {fileID: 264866010}
   rarityChances:

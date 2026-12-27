@@ -17,6 +17,7 @@ namespace ProjectU
         [SerializeField] private StageData[] stages = Array.Empty<StageData>();
         [SerializeField] private StageRunner stageRunner;
         [SerializeField] private PlayerMortal player;
+        [SerializeField] private StageIntro intro = new StageIntro();
         [SerializeField] private ProjectilePool[] projectilePools = Array.Empty<ProjectilePool>();
         [Tooltip("Weights apply to rarities with eligible cards. A zero weight excludes that rarity.")]
         [SerializeField] private RewardRarityChances rarityChances = new RewardRarityChances();
@@ -34,6 +35,10 @@ namespace ProjectU
         internal bool IsDebugPanelOpen => debugPanel != null && debugPanel.IsOpen;
 #endif
 
+        // Consumed once by the newly loaded scene. Direct scene play retains manual start.
+        internal static GameMode? PendingMode { get; set; }
+        public GameMode? Mode { get; private set; }
+        public bool IsIntroducing => intro.IsPlaying;
         public IReadOnlyList<StageData> Stages => stages;
         public StageRunner StageRunner => stageRunner;
         public StageState State { get; private set; } = StageState.BeforeStage;
@@ -51,6 +56,16 @@ namespace ProjectU
         public event Action<GameResult> OnResultChanged;
         public event Action<long> OnRewardRequested;
         public event Action<bool> OnGameplayEnabledChanged;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetPendingMode() => PendingMode = null;
+
+        private void Awake()
+        {
+            Mode = PendingMode;
+            PendingMode = null;
+            if (Mode.HasValue) intro.Begin();
+        }
 
         private void OnValidate()
         {
@@ -73,6 +88,8 @@ namespace ProjectU
                         if (action is IPlayerStageSubscriber subscriber) BindPlayerSubscriber(subscriber);
             }
             PublishStageState(State);
+            // Keep the pointer off the intro shot while the reader blocks combat input.
+            if (IsIntroducing && Application.isFocused) UICursorRequest.SetGameplayCapture(true);
 #if UNITY_EDITOR
             if (isActiveAndEnabled)
             {
@@ -94,14 +111,14 @@ namespace ProjectU
             if (state != State) return;
             if (state == StageState.AfterStage) ReturnProjectiles();
             else ResumeTime();
-            SetGameplayEnabled(!IsChoosingReward && Result != GameResult.Lost &&
+            SetGameplayEnabled(!IsIntroducing && !IsChoosingReward && Result != GameResult.Lost &&
                 !(state == StageState.OnStage && IsSpawnFailed));
         }
 
-        // Called by the player's start interaction, never automatically by Start().
+        // The central device starts combat, including the first stage.
         public bool TryStartStage()
         {
-            if (!Application.isPlaying || !isActiveAndEnabled || startingStage || IsRestarting ||
+            if (!Application.isPlaying || !isActiveAndEnabled || startingStage || IsRestarting || IsIntroducing ||
                 State != StageState.BeforeStage || (Result != GameResult.None && Result != GameResult.Stopped)) return false;
             if (stageRunner == null || !stageRunner.isActiveAndEnabled || player == null || !player.isActiveAndEnabled || !player.IsAlive)
                 return Invalid("An active stage runner and a living player are required.");
@@ -118,6 +135,7 @@ namespace ProjectU
             // Death wins over both clearance and a queued reward completion.
             if (player == null || !player.IsAlive)
             {
+                intro.End();
                 ClearReward();
                 SuspendGameplay();
                 if (stageRunner != null) stageRunner.AbortStage();
@@ -128,6 +146,13 @@ namespace ProjectU
             if (stageRunner == null || !stageRunner.isActiveAndEnabled)
             { StopGame(); return; }
             if (!player.isActiveAndEnabled) { StopGame(); return; }
+            if (IsIntroducing)
+            {
+                if (!intro.Advance()) return;
+                intro.End();
+                SetGameplayEnabled(true);
+                return;
+            }
             if (State == StageState.OnStage)
             {
                 if (IsSpawnFailed)
@@ -341,6 +366,7 @@ namespace ProjectU
             {
                 if (SceneManager.LoadSceneAsync(scenePath, LoadSceneMode.Single) == null)
                     throw new InvalidOperationException("Unity could not begin loading the gameplay scene.");
+                PendingMode = Mode;
                 LastError = null;
                 return true;
             }
@@ -358,6 +384,7 @@ namespace ProjectU
             stoppingGame = true;
             try
             {
+                intro.End();
                 sessionRevision++;
                 ClearReward();
                 SetGameplayEnabled(false);

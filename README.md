@@ -5,8 +5,13 @@
 ## 실행
 
 1. Unity Hub에서 저장소 루트를 프로젝트로 열고 Unity **6000.3.25f1**을 사용한다.
-2. 패키지 임포트가 끝나면 [SampleScene.unity](Assets/Scenes/SampleScene.unity)를 열고 Play를 누른다.
-3. 중앙 장치 반경 3m 안에서 G를 1초간 누르면 전투를 시작한다. 웨이브를 마치고 보상 카드를 고른 뒤 중앙 장치로 다음 스테이지를 시작한다. 사망 UI의 재시작 버튼은 씬을 다시 불러온다.
+2. 패키지 임포트가 끝나면 빌드 첫 씬인 [MainMenu.unity](Assets/Scenes/MainMenu.unity)를 열고 Play를 누른다.
+3. **게임 시작**에 커서를 올리고 오른쪽의 **일반 모드**를 선택한다. 화면을 3등분한 클래스 선택 칸이 왼쪽부터 차례로 나타난다. 첫 칸의 **Soilder**를 누르면 3초간 아레나를 비춘 뒤 스테이지 1 준비 상태에서 조작할 수 있다.
+4. 중앙 장치 반경 3m 안에서 **G를 1초간** 눌러 첫 전투를 시작한다. 스테이지를 마치고 보상 카드를 고른 뒤 같은 방법으로 다음 스테이지를 시작한다. 사망 후 재시작하면 첫 스테이지 준비 상태로 돌아간다.
+
+메인 메뉴는 전투 씬과 같은 아레나를 천천히 움직이는 카메라로 보여준다. 엔드리스 모드와 클래스 두 칸은 개발 예정으로 잠겨 있다. 설정은 개발 예정 안내를 열며, Esc로 메인 메뉴에 돌아올 수 있다. 종료는 Windows에서 게임을 종료하고 에디터에서는 Play 모드를 끝낸다.
+
+전투만 테스트하려면 [SampleScene.unity](Assets/Scenes/SampleScene.unity)를 직접 연다. 이 경우 연출을 건너뛰고 첫 전투도 중앙 장치에서 G로 시작한다.
 
 다른 창으로 전환해도 Play 모드와 Windows 빌드에서 게임이 계속 진행된다. 게임 창이 포커스를 잃으면 플레이어 조작 입력을 해제한다.
 
@@ -33,7 +38,7 @@
 | --- | --- |
 | `Assets/Scripts/` | Audio, Player, Combat, Projectiles, Enemy, Interaction, Stage 런타임 |
 | `Assets/Data/` | 공격, 버프, 적 능력치, 스테이지, 강화 카드와 카탈로그 |
-| `Assets/Scenes/` · `Assets/Prefabs/` | 테스트 아레나, NavMesh, 적과 투사체 프리팹 |
+| `Assets/Scenes/` · `Assets/Prefabs/` | 메인 메뉴, 테스트 아레나, NavMesh, 적과 투사체 프리팹 |
 | `Assets/Editor/` | 설정 도구와 에디터 검증기 |
 | `Logs/` | 로컬 실행 기록. Git에서 제외 |
 
@@ -48,7 +53,7 @@
 | [공격과 피해](Docs/03-attacks-and-damage.pdf) | 공격 데이터, 명중과 피해, 투사체와 풀, 소환·기절 파티클 설정, Gunner 착탄 이벤트, EMP 수류탄 자기장 |
 | [능력치와 전투 자원](Docs/04-stats-and-resources.pdf) | 스탯, HP, 스태미나, 탄창, 버프, 궁극기 게이지, CC |
 | [적 AI와 스폰](Docs/05-enemies-and-spawning.pdf) | 적의 상태 전이, 감지와 추적, 웨이브 데이터와 배치, 공격 경고 표시 |
-| [스테이지와 UI](Docs/06-stage-and-ui.pdf) | 런 진행, 웨이브, 보상·재시작, HUD |
+| [스테이지와 UI](Docs/06-stage-and-ui.pdf) | 메인 메뉴, 클래스 선택, 카메라 연출, 런 진행, 웨이브, 보상·재시작, HUD |
 | [강화 카드 구현](Docs/07-augmentations.pdf) | 후보 추첨과 획득 조건, 스탯·액션 효과, 슬롯 교체 |
 | [기능 간 클래스 관계](Docs/08-class-relationships.pdf) | 입력·공격·스테이지·보상이 클래스 사이에서 이어지는 흐름 |
 | [전투 효과음](Docs/09-sfx.pdf) | Soldier, 적, 투사체의 2D·3D SFX 재생 시점과 Inspector 연결 |

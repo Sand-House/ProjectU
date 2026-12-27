@@ -56,6 +56,7 @@ namespace ProjectU
 
         private void Update()
         {
+            if (game != null && game.IsIntroducing) return;
             if (Keyboard.current?.f8Key.wasPressedThisFrame == true)
             {
                 if (canvas != null && canvas.activeSelf) Close();
