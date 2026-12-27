@@ -985,7 +985,7 @@ namespace ProjectU.Editor
         }
 
         private static EnemySpawnGroup Group(int count)
-            => new EnemySpawnGroup(new Dictionary<EnemyType, int> { { EnemyType.Striker, count } });
+            => new EnemySpawnGroup(new EnemySpawnEntry(EnemyType.Striker, count));
 
         private static EnemyAI[] Enemies()
             => FindObjectsByType<EnemyAI>(FindObjectsInactive.Include, FindObjectsSortMode.None)

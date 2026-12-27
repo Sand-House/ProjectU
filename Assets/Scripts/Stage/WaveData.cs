@@ -28,10 +28,12 @@ namespace ProjectU
             if (spawnGroups == null || spawnGroups.Length < 1 || spawnGroups.Length > MaxSpawnGroups)
             { error = "A wave must contain 1 to 4 spawn groups."; return false; }
             int total = 0;
-            foreach (EnemySpawnGroup group in spawnGroups)
+            for (int index = 0; index < spawnGroups.Length; index++)
             {
+                EnemySpawnGroup group = spawnGroups[index];
                 if (group == null) { error = "A spawn group is missing."; return false; }
-                if (!group.TryValidate(out error, out int count)) return false;
+                if (!group.TryValidate(out error, out int count))
+                { error = $"Spawn group {index + 1}: {error}"; return false; }
                 if (count > int.MaxValue - total) { error = "Wave count exceeds the integer limit."; return false; }
                 total += count;
             }

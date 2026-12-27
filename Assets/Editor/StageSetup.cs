@@ -161,8 +161,7 @@ namespace ProjectU.Editor
                     SerializedProperty groups = value.FindPropertyRelative("spawnGroups"); groups.arraySize = wave + 2;
                     for (int group = 0; group < groups.arraySize; group++)
                     {
-                        SerializedProperty enemies = groups.GetArrayElementAtIndex(group).FindPropertyRelative("enemies")
-                            .FindPropertyRelative("_serializedList");
+                        SerializedProperty enemies = groups.GetArrayElementAtIndex(group).FindPropertyRelative("enemies");
                         enemies.arraySize = enemiesToSpawn.Length;
                         for (int index = 0; index < enemiesToSpawn.Length; index++)
                         {
@@ -170,8 +169,8 @@ namespace ProjectU.Editor
                             EnemyType type = enemiesToSpawn[index].Type;
                             if (type == EnemyType.StrikerUpgrade && wave == waves.arraySize - 1 && group == 0)
                                 type = EnemyType.Slayer;
-                            entry.FindPropertyRelative("Key").intValue = (int)type;
-                            entry.FindPropertyRelative("Value").intValue = 1;
+                            entry.FindPropertyRelative("enemyType").intValue = (int)type;
+                            entry.FindPropertyRelative("count").intValue = 1;
                         }
                     }
                 }

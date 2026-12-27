@@ -15,61 +15,52 @@ MonoBehaviour:
   waves:
   - spawnGroups:
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     nextWaveRemainingEnemyThreshold: 1
   - spawnGroups:
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     nextWaveRemainingEnemyThreshold: 1
   - spawnGroups:
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     - enemies:
-        _serializedList:
-        - Key: 5
-          Value: 1
-        - Key: 6
-          Value: 1
+      - enemyType: 5
+        count: 1
+      - enemyType: 6
+        count: 1
     nextWaveRemainingEnemyThreshold: 0

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using AYellowpaper.SerializedCollections;
 using UnityEngine;
 
 namespace ProjectU
@@ -34,7 +33,7 @@ namespace ProjectU
 
         public bool TrySpawn(EnemyType type, int count, out EnemyAI[] spawned)
         {
-            return TrySpawn(new SerializedDictionary<EnemyType, int> { { type, count } }, out spawned);
+            return TrySpawnWave(new WaveData(0, new EnemySpawnGroup(new EnemySpawnEntry(type, count))), out spawned);
         }
 
         public bool TrySpawn(IReadOnlyDictionary<EnemyType, int> enemies, out EnemyAI[] spawned)
@@ -166,19 +165,19 @@ namespace ProjectU
             error = null; requests = new EnemySpawner.PrefabRequest[wave.SpawnGroups.Count][];
             for (int group = 0; group < requests.Length; group++)
             {
-                // A map has no gameplay ordering contract. Use enum values for stable result order.
-                var entries = new List<KeyValuePair<EnemyType, int>>(wave.SpawnGroups[group].Enemies);
-                entries.Sort((left, right) => left.Key.CompareTo(right.Key));
+                // Preserve the existing spawn order without reordering the Inspector entries.
+                var entries = new List<EnemySpawnEntry>(wave.SpawnGroups[group].Enemies);
+                entries.Sort((left, right) => left.EnemyType.CompareTo(right.EnemyType));
                 requests[group] = new EnemySpawner.PrefabRequest[entries.Count];
                 var seen = new HashSet<EnemyAI>();
                 for (int index = 0; index < entries.Count; index++)
                 {
-                    KeyValuePair<EnemyType, int> entry = entries[index];
-                    if (!registry.TryGetValue(entry.Key, out EnemyAI prefab))
-                    { error = $"No prefab is registered for {entry.Key}."; return false; }
+                    EnemySpawnEntry entry = entries[index];
+                    if (!registry.TryGetValue(entry.EnemyType, out EnemyAI prefab))
+                    { error = $"No prefab is registered for {entry.EnemyType}."; return false; }
                     if (!seen.Add(prefab))
                     { error = $"Duplicate prefab {prefab.name} in a spawn group."; return false; }
-                    requests[group][index] = new EnemySpawner.PrefabRequest(prefab, entry.Value);
+                    requests[group][index] = new EnemySpawner.PrefabRequest(prefab, entry.Count);
                     EnemyUnitData unit = prefab.GetComponent<UnitDataContainer>().UnitData;
                     if (!prefab.TryGetComponent(out EnemyActionContainer container) ||
                         !container.TryResolveAttacks(unit, out _, out bool requiresPool))
