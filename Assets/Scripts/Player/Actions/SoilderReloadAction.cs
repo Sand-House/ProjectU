@@ -1,7 +1,9 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
+    [Serializable]
     public sealed class SoilderReloadAction : PlayerActionBase, IPlayerReloadAction
     {
         internal const float MagazineRemovedProgress = 0.38f;
@@ -17,7 +19,7 @@ namespace ProjectU
         private float workRemaining;
         private bool magazineRemoved;
         private bool magazineInserted;
-        private PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
+        private PlayerStat Stat => stat != null ? stat : (stat = GetOwnerComponent<PlayerStat>());
         private float ReloadSpeed => Stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier);
         public override PlayerActionSlot Slot => PlayerActionSlot.Reload;
         public override PlayerActionStage Stage => PlayerActionStage.CombatLateUpdate;

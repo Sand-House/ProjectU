@@ -1,7 +1,9 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
+    [Serializable]
     public sealed class ProjectileAttack : AttackBase
     {
         [SerializeField] private ProjectileAttackData data;
@@ -28,7 +30,8 @@ namespace ProjectU
         internal Vector3 GetLaunchDirection(Vector3 direction)
         {
             Vector3 right = Vector3.Cross(Vector3.up, direction);
-            if (right.sqrMagnitude < MinDirectionSqrMagnitude) right = transform.right;
+            if (right.sqrMagnitude < MinDirectionSqrMagnitude)
+                right = OwnerTransform != null ? OwnerTransform.right : Vector3.right;
             return Quaternion.AngleAxis(-data.LaunchAngle, right.normalized) * direction;
         }
     }

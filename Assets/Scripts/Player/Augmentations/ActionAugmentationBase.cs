@@ -11,7 +11,7 @@ namespace ProjectU
         {
             if (player == null || !player.TryGetComponent(out PlayerCombat combat)) return null;
             var action = combat.GetAction(actionSlot) as TAction;
-            return action != null && action.gameObject == player && action.isActiveAndEnabled ? action : null;
+            return action != null && action.IsAvailable && action.Owner.gameObject == player ? action : null;
         }
     }
 }

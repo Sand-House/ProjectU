@@ -114,8 +114,15 @@ namespace ProjectU.Editor
                 EnemyUnitData demoData = enemy.GetComponent<UnitDataContainer>().UnitData;
                 Check(enemy.IsInitialized && demoData.MaxHealth == 100 && Mathf.Approximately(demoData.MoveSpeed, 3.5f) &&
                     Mathf.Approximately(enemy.GetComponent<NavMeshAgent>().speed, demoData.MoveSpeed), enemy.name + " initialized data and navigation speed");
-                Check(enemy.GetComponent<EnemyAttackAction>().Attack is MeleeAttack && enemy.GetComponent<EnemyAttackAction>().RequiresGrounded &&
-                    !enemy.GetComponent<EnemyAttackAction>().CanMove, enemy.name + " saved melee action configuration");
+                Combatant owner = enemy.GetComponent<Combatant>();
+                EnemyActionContainer actions = enemy.GetComponent<EnemyActionContainer>();
+                Check(actions != null && owner.ActionContainer == actions && actions.Owner == owner &&
+                    !typeof(MonoBehaviour).IsAssignableFrom(typeof(EnemyActionBase)) &&
+                    enemy.Combat.Actions.All(item => item.Container == actions && item.Owner == owner),
+                    enemy.name + " owns serialized attack instances inside its action container");
+                EnemyAttackAction meleeAction = actions.GetAction<EnemyMeleeAttack>();
+                Check(meleeAction.Attack is MeleeAttack && meleeAction.RequiresGrounded && !meleeAction.CanMove,
+                    enemy.name + " saved melee action configuration");
                 Check(enemy.State == EnemyState.Land && !enemy.CanAct &&
                     enemy.GetComponent<Combatant>().CrowdControl != null, enemy.name + " enters Land with a CC component");
             }
@@ -156,19 +163,19 @@ namespace ProjectU.Editor
             EnemyAI shooterAI = wave.First(enemy => enemy.Combat.Actions[0] is EnemyProjectileAttack);
             foreach (EnemyAI enemy in wave)
             {
-                Check(enemy.GetComponent<EnemyMeleeAttack>() != null && enemy.GetComponent<EnemyProjectileAttack>() != null,
+                Check(enemy.GetComponent<Combatant>().ActionContainer.GetAction<EnemyMeleeAttack>() != null && enemy.GetComponent<Combatant>().ActionContainer.GetAction<EnemyProjectileAttack>() != null,
                     "both attack components are inherited");
                 if (enemy != shooterAI) enemy.gameObject.SetActive(false);
             }
-            var rangedActionComponent = shooterAI.GetComponent<EnemyProjectileAttack>();
-            var launcher = shooterAI.GetComponent<ProjectileAttack>();
+            var rangedActionComponent = shooterAI.GetComponent<Combatant>().ActionContainer.GetAction<EnemyProjectileAttack>();
+            var launcher = (ProjectileAttack)rangedActionComponent.Attack;
             var gunnerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Gunner.asset");
             Animator gunnerAnimator = shooterAI.GetComponentInChildren<Animator>();
             Transform cannonArm = gunnerAnimator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             Check(gunnerAnimator.isHuman && launcher.Origin.IsChildOf(cannonArm) &&
                 shooterAI.GetComponent<UnitDataContainer>().UnitData == gunnerData,
                 "the saved wave spawns a Humanoid Gunner with its left forearm muzzle");
-            Check(!shooterAI.GetComponent<EnemyMeleeAttack>().enabled && rangedActionComponent.enabled && rangedActionComponent.Attack == launcher &&
+            Check(!shooterAI.GetComponent<Combatant>().ActionContainer.GetAction<EnemyMeleeAttack>().Enabled && rangedActionComponent.Enabled && rangedActionComponent.Attack == launcher &&
                 shooterAI.Sensor.ViewDistance == gunnerData.ViewDistance && shooterAI.Sensor.ViewAngle == gunnerData.ViewAngle &&
                 shooterAI.GetComponent<Mortal>().HP == gunnerData.MaxHealth && Mathf.Approximately(shooterAI.Motor.Agent.speed, gunnerData.MoveSpeed) &&
                 launcher.Pool == FindFirstObjectByType<ProjectilePool>(), "variant data and scene pool applied at spawn");
@@ -247,11 +254,11 @@ namespace ProjectU.Editor
             Set(hybridData, "attacks", new[] { rangedSettings, meleeSettings });
             Set(hybridContainer, "unitData", hybridData);
             hybridFixture.SetActive(true);
-            var hybridRanged = hybrid.GetComponent<EnemyProjectileAttack>();
-            var hybridMelee = hybrid.GetComponent<EnemyMeleeAttack>();
+            var hybridRanged = hybrid.GetComponent<Combatant>().ActionContainer.GetAction<EnemyProjectileAttack>();
+            var hybridMelee = hybrid.GetComponent<Combatant>().ActionContainer.GetAction<EnemyMeleeAttack>();
             Check(hybrid.GetComponent<EnemyCombat>().Actions.SequenceEqual(new EnemyActionBase[] { hybridRanged, hybridMelee }) &&
-                hybridRanged.enabled && hybridRanged.Attack.Data == rangedSettings.Data && hybridRanged.WindupTime == rangedSettings.WindupTime &&
-                hybridMelee.enabled && hybridMelee.Attack.Data == meleeSettings.Data && hybridMelee.WindupTime == meleeSettings.WindupTime,
+                hybridRanged.Enabled && hybridRanged.Attack.Data == rangedSettings.Data && hybridRanged.WindupTime == rangedSettings.WindupTime &&
+                hybridMelee.Enabled && hybridMelee.Attack.Data == meleeSettings.Data && hybridMelee.WindupTime == meleeSettings.WindupTime,
                 "both attacks initialize independently and combat preserves the asset order before the first frame");
 
             hybridFixture.SetActive(false);
@@ -263,8 +270,8 @@ namespace ProjectU.Editor
             Set(hybrid.GetComponent<UnitDataContainer>(), "unitData", meleeFirstData);
             hybridFixture.SetActive(true);
             hybridBrain = hybrid.GetComponent<EnemyAI>();
-            hybridRanged = hybrid.GetComponent<EnemyProjectileAttack>();
-            hybridMelee = hybrid.GetComponent<EnemyMeleeAttack>();
+            hybridRanged = hybrid.GetComponent<Combatant>().ActionContainer.GetAction<EnemyProjectileAttack>();
+            hybridMelee = hybrid.GetComponent<Combatant>().ActionContainer.GetAction<EnemyMeleeAttack>();
             Check(hybridBrain.Combat.Actions.SequenceEqual(new EnemyActionBase[] { hybridMelee, hybridRanged }),
                 "reversed unit data order configures melee as the higher priority action");
             var playerTarget = input.GetComponent<Combatant>();
@@ -311,7 +318,7 @@ namespace ProjectU.Editor
             Set(unit.GetComponent<UnitDataContainer>(), "unitData", arenaData);
             arenaUnits.SetActive(true);
             EnemyAI brain = unit.GetComponent<EnemyAI>();
-            EnemyAttackAction action = unit.GetComponent<EnemyAttackAction>();
+            EnemyAttackAction action = unit.GetComponent<Combatant>().ActionContainer.GetAction<EnemyAttackAction>();
             EnemySensor sensor = brain.Sensor;
             sensor.SetPlayer(target);
             Physics.SyncTransforms();
@@ -363,7 +370,7 @@ namespace ProjectU.Editor
             unit = Instantiate(prefab, new Vector3(106f, 0f, 96f), Quaternion.identity, arenaUnits.transform);
             Set(unit.GetComponent<UnitDataContainer>(), "unitData", arenaData);
             arenaUnits.SetActive(true);
-            fixtures.Add(unit); brain = unit.GetComponent<EnemyAI>(); action = unit.GetComponent<EnemyAttackAction>();
+            fixtures.Add(unit); brain = unit.GetComponent<EnemyAI>(); action = unit.GetComponent<Combatant>().ActionContainer.GetAction<EnemyAttackAction>();
             brain.Sensor.SetPlayer(target);
             Physics.SyncTransforms();
             for (int frame = 0; frame < 90 && action.Phase != ActionPhase.Windup; frame++) yield return null;
@@ -419,7 +426,7 @@ namespace ProjectU.Editor
             // Prove wall checks apply equally to player adapters and to both melee shapes.
             GameObject caster = new GameObject("Common Melee Caster"); fixtures.Add(caster);
             caster.transform.position = new Vector3(1000f, 1000f, 1000f);
-            MeleeAttack melee = caster.AddComponent<MeleeAttack>();
+            MeleeAttack melee = PlayerActionValidationUtility.CreateAttack<MeleeAttack>(caster);
             MeleeAttackData data = Instantiate(AssetDatabase.LoadAssetAtPath<MeleeAttackData>("Assets/Data/Attacks/StrikerMeleeAttack.asset"));
             dataCopies.Add(data); Set(melee, "data", data); Set(melee, "origin", caster.transform);
             PlayerAttackActionBase playerAction = PlayerActionValidationUtility.For(melee);
@@ -438,10 +445,12 @@ namespace ProjectU.Editor
             Check(playerAction.TryStart(caster.transform, caster.transform.position + Vector3.forward), "trigger-only obstruction request accepted");
             yield return null; yield return null;
             Check(victim.Mortal.HP == 999, "triggers do not occlude melee");
-            playerAction.enabled = false;
-            EnemyAttackAction generic = caster.AddComponent<EnemyAttackAction>(); Set(generic, "attack", melee);
+            playerAction.Enabled = false;
+            var enemyMelee = new MeleeAttack();
+            Set(enemyMelee, "data", data);
+            EnemyAttackAction generic = PlayerActionValidationUtility.AddAction<EnemyAttackAction>(caster, enemyMelee);
             Set(generic, "windupTime", 0.15f); Set(generic, "recoveryTime", 0.1f);
-            Check(generic.TryStartFor(victim), "enemy adapter executes same MeleeAttack");
+            Check(generic.TryStartFor(victim), "enemy action executes its own MeleeAttack with shared data");
             victim.transform.position += Vector3.right * 8f; Physics.SyncTransforms();
             yield return new WaitForSeconds(0.2f);
             Check(victim.Mortal.HP == 999 && generic.Phase == ActionPhase.Recovery, "dodging committed windup misses and still recovers");
@@ -455,25 +464,26 @@ namespace ProjectU.Editor
 
             GameObject ranged = new GameObject("Generic Enemy Ranged"); fixtures.Add(ranged);
             ranged.transform.position = caster.transform.position + Vector3.right * 20f;
-            HitscanAttack hitscan = ranged.AddComponent<HitscanAttack>();
+            var hitscan = new HitscanAttack();
             Set(hitscan, "data", AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/TempPrimaryFire.asset"));
             Set(hitscan, "origin", ranged.transform);
-            EnemyAttackAction rangedAction = ranged.AddComponent<EnemyAttackAction>(); Set(rangedAction, "attack", hitscan);
+            EnemyAttackAction rangedAction = PlayerActionValidationUtility.AddAction<EnemyAttackAction>(ranged, hitscan);
             Combatant rangedTarget = Target(ranged.transform.position + Vector3.forward * 3f);
             Physics.SyncTransforms();
             Check(rangedAction.TryStartFor(rangedTarget), "generic enemy action accepts hitscan");
             yield return null; yield return null;
             Check(rangedTarget.Mortal.HP == 970, "enemy hitscan applies configured damage");
-            ProjectileAttack projectile = ranged.AddComponent<ProjectileAttack>();
+            var projectile = new ProjectileAttack();
             Set(projectile, "data", AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempSecondaryFire.asset"));
             Set(projectile, "origin", ranged.transform);
             Set(projectile, "pool", FindFirstObjectByType<ProjectilePool>());
-            Set(rangedAction, "attack", projectile);
+            rangedAction.Enabled = false;
+            rangedAction = PlayerActionValidationUtility.AddAction<EnemyAttackAction>(ranged, projectile);
             Check(rangedAction.TryStartFor(rangedTarget), "generic enemy action accepts projectile attack");
             for (int frame = 0; frame < 90 && rangedTarget.Mortal.HP == 970; frame++) yield return null;
             Check(rangedTarget.Mortal.HP == 920, "enemy projectile carries faction and deals 50 damage");
-            rangedAction.enabled = false;
-            EnemySustainProbe sustain = ranged.AddComponent<EnemySustainProbe>();
+            rangedAction.Enabled = false;
+            EnemySustainProbe sustain = PlayerActionValidationUtility.AddAction<EnemySustainProbe>(ranged);
             Set(sustain, "canMove", false); Set(sustain, "recoveryTime", 0.1f);
             Check(sustain.TryStartFor(rangedTarget), "attack-free enemy action starts");
             yield return null; yield return null; yield return null;
@@ -485,7 +495,7 @@ namespace ProjectU.Editor
             Check(sustain.Phase == ActionPhase.Ready && !ranged.GetComponent<Combatant>().IsMovementLocked, "recovery releases common lock");
             Check(sustain.TryStartFor(rangedTarget), "attack-free action restarts");
             yield return null; yield return null;
-            sustain.enabled = false;
+            sustain.Enabled = false;
             Check(sustain.Cleaned && !ranged.GetComponent<Combatant>().IsMovementLocked, "disable cleans active action and releases locks");
 
             // A real player attack must feed the enemy's damage/death events, including with disabled AI.
@@ -494,7 +504,7 @@ namespace ProjectU.Editor
             EnemyAI victimBrain = victimUnit.GetComponent<EnemyAI>();
             GameObject shooter = new GameObject("Player Shooting TempEnemy"); fixtures.Add(shooter);
             shooter.transform.position = new Vector3(106f, 1f, 91f);
-            HitscanAttack playerShot = shooter.AddComponent<HitscanAttack>();
+            HitscanAttack playerShot = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(shooter);
             shooter.GetComponent<Combatant>().Faction = Faction.Player;
             Set(playerShot, "data", AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/TempPrimaryFire.asset"));
             Set(playerShot, "origin", shooter.transform);
@@ -591,7 +601,7 @@ namespace ProjectU.Editor
             float airborneBodyY = body.bounds.center.y;
             var shooter = new GameObject("Landing Hitbox Probe");
             fixtures.Add(shooter);
-            var rifle = shooter.AddComponent<HitscanAttack>();
+            var rifle = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(shooter);
             Combatant source = shooter.GetComponent<Combatant>();
             source.Faction = Faction.Player;
             var rifleData = AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset");
@@ -856,8 +866,8 @@ namespace ProjectU.Editor
                 "Striker head and arm hitboxes follow the animated bones");
             var shooter = new GameObject("Striker Rifle Probe");
             fixtures.Add(shooter);
-            HitscanAttack rifle = shooter.AddComponent<HitscanAttack>();
-            rifle.GetComponent<Combatant>().Faction = Faction.Player;
+            HitscanAttack rifle = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(shooter);
+            rifle.Owner.Faction = Faction.Player;
             Set(rifle, "data", AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset"));
             Set(rifle, "origin", shooter.transform);
             PlayerAttackActionBase shot = PlayerActionValidationUtility.For(rifle);
@@ -913,7 +923,7 @@ namespace ProjectU.Editor
             Time.timeScale = 1f;
             for (int frame = 0; frame < 90 && striker.gameObject.activeSelf; frame++) yield return null;
             Check(striker != null && !striker.gameObject.activeSelf && !animator.isActiveAndEnabled &&
-                !attack.isActiveAndEnabled && !striker.Motor.isActiveAndEnabled && health.TakeDamage(100, shooter) == 0,
+                !attack.IsAvailable && !striker.Motor.isActiveAndEnabled && health.TakeDamage(100, shooter) == 0,
                 "finished death retains a fully inactive enemy with no further combat callbacks");
         }
 
@@ -977,8 +987,8 @@ namespace ProjectU.Editor
             group.SetActive(true);
             Set(data, "attackSpeed", attackSpeed);
             shooter.GetComponent<EnemySensor>().SetPlayer(player);
-            EnemyProjectileAttack action = shooter.GetComponent<EnemyProjectileAttack>();
-            ProjectileAttack launcher = shooter.GetComponent<ProjectileAttack>();
+            EnemyProjectileAttack action = shooter.GetComponent<Combatant>().ActionContainer.GetAction<EnemyProjectileAttack>();
+            ProjectileAttack launcher = (ProjectileAttack)action.Attack;
             launcher.Pool = pool;
             Transform visual = shooter.transform.Find("Capsule Visual");
             Physics.SyncTransforms();
@@ -1098,7 +1108,7 @@ namespace ProjectU.Editor
             group.SetActive(true);
             Mortal health = first.GetComponent<Mortal>();
             EnemyAI brain = first.GetComponent<EnemyAI>();
-            EnemyAttackAction action = first.GetComponent<EnemyAttackAction>();
+            EnemyAttackAction action = first.GetComponent<Combatant>().ActionContainer.GetAction<EnemyAttackAction>();
             NavMeshAgent agent = first.GetComponent<NavMeshAgent>();
             Check(brain.IsInitialized && brain.enabled && first.GetComponent<UnitDataContainer>().UnitData == data && health.HP == 240,
                 "custom health data overrides Mortal before AI activation");
@@ -1130,7 +1140,7 @@ namespace ProjectU.Editor
             Set(later.GetComponent<UnitDataContainer>(), "unitData", data);
             later.GetComponent<EnemySensor>().enabled = false;
             laterGroup.SetActive(true);
-            EnemyAttackAction laterAction = later.GetComponent<EnemyAttackAction>();
+            EnemyAttackAction laterAction = later.GetComponent<Combatant>().ActionContainer.GetAction<EnemyAttackAction>();
             NavMeshAgent laterAgent = later.GetComponent<NavMeshAgent>();
             Check(later.GetComponent<Mortal>().HP == 480 && laterAgent.speed == 1.5f && laterAgent.acceleration == 16f &&
                 laterAgent.angularSpeed == 540f && laterAgent.stoppingDistance == 1.6f &&

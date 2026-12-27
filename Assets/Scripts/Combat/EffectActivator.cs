@@ -22,7 +22,9 @@ namespace ProjectU
 
         public void PlayEffectAtOnce(EffectType effectType) => PlayEffectAtOnce(effectType, null);
 
-        public void PlayEffectAtOnce(EffectType effectType, Component source)
+        public void PlayEffectAtOnce(EffectType effectType, Component source) => PlayEffectAtOnce(effectType, (object)source);
+
+        internal void PlayEffectAtOnce(EffectType effectType, object source)
         {
             if (!gameObject.activeInHierarchy) return;
             if (TryGetPlayback(effectType, out Playback playback))
@@ -61,7 +63,7 @@ namespace ProjectU
             return true;
         }
 
-        private void RequestPlayback(Playback playback, float playTime, bool restart, Component source = null)
+        private void RequestPlayback(Playback playback, float playTime, bool restart, object source = null)
         {
             double now = Time.timeAsDouble;
             if (restart || !playback.Requested || now >= playback.EndsAt)

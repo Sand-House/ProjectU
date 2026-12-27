@@ -49,9 +49,9 @@ namespace ProjectU.Editor
                 Check(tossState.motion == toss && tossState.mirror && !tossState.mirrorParameterActive,
                     "The upper-body toss mirrors the throw to the left hand.");
                 CheckCastClip(controller.layers[1].stateMachine, "First Aid", "FirstAidProgress",
-                    UnityEngine.Object.FindFirstObjectByType<SoilderSkill2Action>());
+                    UnityEngine.Object.FindFirstObjectByType<PlayerCombat>()?.GetAction(PlayerActionSlot.Skill2));
                 CheckCastClip(controller.layers[1].stateMachine, "Overclock", "OverclockProgress",
-                    UnityEngine.Object.FindFirstObjectByType<SoilderUltimateAction>());
+                    UnityEngine.Object.FindFirstObjectByType<PlayerCombat>()?.GetAction(PlayerActionSlot.Ultimate));
                 foreach (Transform transform in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
                     Check(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject) == 0,
                         "Missing script: " + transform.name);
@@ -278,9 +278,7 @@ namespace ProjectU.Editor
                 PlayerActionValidationUtility.Set(alignmentData.targetObject, "recoveryTime", 0f);
                 PlayerActionValidationUtility.Set(alignmentData.targetObject, "cooldown", 0f);
                 alignmentData.ApplyModifiedPropertiesWithoutUndo();
-                var primaryComponent = new SerializedObject(primary);
-                PlayerActionValidationUtility.Set(primaryComponent.targetObject, "data", alignmentAttackData);
-                primaryComponent.ApplyModifiedPropertiesWithoutUndo();
+                PlayerActionValidationUtility.Set(primary, "data", alignmentAttackData);
                 var controller = new SerializedObject(input.GetComponent<PlayerController>());
                 controller.FindProperty("maxInputBufferTime").floatValue = 0f;
                 controller.ApplyModifiedPropertiesWithoutUndo();

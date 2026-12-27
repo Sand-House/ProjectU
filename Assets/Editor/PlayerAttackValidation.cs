@@ -115,8 +115,10 @@ namespace ProjectU.Editor
             Check(input.GetComponent<Mortal>().HP == stat.MaxHealth, "saved player starts at PlayerStat MaxHealth");
             ValidateHealthInitialization();
             Check(primaryAttack != null && secondaryAttack != null && grenadeAttack != null &&
-                secondaryAttack != grenadeAttack && input.GetComponents<AttackBase>().Length == 3,
-                "three preserved attack components for generic attack fixtures");
+                secondaryAttack != grenadeAttack && !typeof(MonoBehaviour).IsAssignableFrom(typeof(AttackBase)) &&
+                new AttackBase[] { primaryAttack, secondaryAttack, grenadeAttack }.All(attack =>
+                    attack.OwningAction.Attack == attack && attack.OwningAction.Container == input.GetComponent<PlayerActionContainer>()),
+                "each attack is an owned action field in the player container");
             Check(launcher.ActionBindings.Where(item => item.Attack != null).ToList().Count == 3 &&
                 PlayerActionValidationUtility.For(primaryAttack).RepeatWhileHeld &&
                 PlayerActionValidationUtility.For(secondaryAttack).RepeatWhileHeld &&
@@ -357,9 +359,9 @@ namespace ProjectU.Editor
             actor.transform.position = input.transform.position + Vector3.right * 30f;
             actor.AddComponent<Combatant>().Faction = Faction.Player;
             alternativeInput = actor.AddComponent<PlayerInputReader>();
-            var melee = actor.AddComponent<MeleeAttack>();
-            var ranged = actor.AddComponent<HitscanAttack>();
-            var projectile = actor.AddComponent<ProjectileAttack>();
+            var melee = PlayerActionValidationUtility.CreateAttack<MeleeAttack>(actor);
+            var ranged = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(actor);
+            var projectile = PlayerActionValidationUtility.CreateAttack<ProjectileAttack>(actor);
             var alternativeLauncher = actor.AddComponent<PlayerCombat>();
             var alternativeController = actor.AddComponent<PlayerController>();
             var alternativeCommands = new SerializedObject(alternativeController);
@@ -374,20 +376,19 @@ namespace ProjectU.Editor
             AttackDataBase projectileData = Instantiate(secondaryData);
             SetRepeat(projectileData, false);
             SetData(projectile, projectileData);
-            var serializedProjectile = new SerializedObject(projectile);
-            serializedProjectile.FindProperty("pool").objectReferenceValue = pool;
-            serializedProjectile.ApplyModifiedPropertiesWithoutUndo();
+            projectile.Pool = pool;
             Transform meleeOrigin = Marker(actor.transform, "Melee Origin", new Vector3(0.35f, 0f, 0.1f));
             Transform handOrigin = Marker(actor.transform, "Hand Origin", new Vector3(-0.35f, 0.5f, 0.2f));
             Transform shoulderOrigin = Marker(actor.transform, "Shoulder Origin", new Vector3(0.6f, 0.8f, 0.1f));
             var configuration = new SerializedObject(alternativeLauncher);
             configuration.FindProperty("aimCamera").objectReferenceValue = camera;
-            SerializedProperty bindings = configuration.FindProperty("actionBindings");
-            bindings.arraySize = 3;
-            SetBinding(bindings.GetArrayElementAtIndex(0), PlayerActionSlot.PrimaryFire, melee, meleeOrigin);
-            SetBinding(bindings.GetArrayElementAtIndex(1), PlayerActionSlot.Skill2, ranged, handOrigin);
-            SetBinding(bindings.GetArrayElementAtIndex(2), PlayerActionSlot.Ultimate, projectile, shoulderOrigin);
             configuration.ApplyModifiedPropertiesWithoutUndo();
+            PlayerActionValidationUtility.Set(alternativeLauncher, "actionBindings", new[]
+            {
+                CreateBinding(PlayerActionSlot.PrimaryFire, melee, meleeOrigin),
+                CreateBinding(PlayerActionSlot.Skill2, ranged, handOrigin),
+                CreateBinding(PlayerActionSlot.Ultimate, projectile, shoulderOrigin)
+            });
             var executedSlots = new List<PlayerActionSlot>();
             alternativeLauncher.AttackExecuted += slot => executedSlots.Add(slot);
             actor.SetActive(true);
@@ -500,10 +501,12 @@ namespace ProjectU.Editor
             return marker;
         }
 
-        private static void SetBinding(SerializedProperty binding, PlayerActionSlot slot, AttackBase attack, Transform origin)
+        private static PlayerActionBinding CreateBinding(PlayerActionSlot slot, AttackBase attack, Transform origin)
         {
-            binding.FindPropertyRelative("slot").intValue = (int)slot;
-            binding.FindPropertyRelative("action").objectReferenceValue = PlayerActionValidationUtility.Attach(attack, slot, origin);
+            var binding = new PlayerActionBinding();
+            PlayerActionValidationUtility.Set(binding, "slot", slot);
+            PlayerActionValidationUtility.Set(binding, "action", PlayerActionValidationUtility.Attach(attack, slot, origin));
+            return binding;
         }
 
         private static void SetRepeat(AttackDataBase data, bool repeat)
@@ -584,11 +587,7 @@ namespace ProjectU.Editor
         }
 
         private static void SetData(AttackBase attack, AttackDataBase data)
-        {
-            var serialized = new SerializedObject(attack);
-            PlayerActionValidationUtility.Set(serialized.targetObject, "data", data);
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
+            => PlayerActionValidationUtility.Set(attack, "data", data);
 
         private static bool RespectsTiming(List<double> times, AttackDataBase data)
         {

@@ -138,9 +138,9 @@ namespace ProjectU.Editor
             yield return null;
             Check(dash.RequiresGrounded && dash.CanMove && !primary.RequiresGrounded && primary.CanMove,
                 "saved dash stays grounded and existing attacks keep movement and airborne use");
-            var probe = input.gameObject.AddComponent<PlayerActionMovementProbe>();
+            var probe = PlayerActionValidationUtility.AddAction<PlayerActionMovementProbe>(input.gameObject);
             Check(probe.CanMove && !probe.RequiresGrounded, "new actions default to movable without a ground requirement");
-            Destroy(probe);
+            PlayerActionValidationUtility.RemoveAction(probe);
 
             Position(10f);
             Check(!motor.IsGrounded && !skill.CanBuffer && !skill.CanStart && !skill.TryStart() &&
@@ -153,8 +153,8 @@ namespace ProjectU.Editor
             // Turning off the action flag proves Motor no longer owns the grounding rule.
             Set(dash, "requiresGrounded", false);
             Check(motor.TryDash(Vector3.forward) && motor.IsDashing, "action setting permits airborne dash without a Motor ground gate");
-            dash.enabled = false;
-            dash.enabled = true;
+            dash.Enabled = false;
+            dash.Enabled = true;
             Set(dash, "requiresGrounded", true);
             yield return null;
 
@@ -341,8 +341,8 @@ namespace ProjectU.Editor
             yield return null;
 
             Position(1.05f);
-            var first = input.gameObject.AddComponent<PlayerActionMovementProbe>();
-            var second = input.gameObject.AddComponent<PlayerActionMovementProbe>();
+            var first = PlayerActionValidationUtility.AddAction<PlayerActionMovementProbe>(input.gameObject);
+            var second = PlayerActionValidationUtility.AddAction<PlayerActionMovementProbe>(input.gameObject);
             Set(first, "canMove", false);
             Set(second, "canMove", false);
             Check(first.TryStart() && second.TryStart(), "unbound nonblocking actions accept concurrent requests");
@@ -352,10 +352,10 @@ namespace ProjectU.Editor
                 "movement restriction also covers Active actions without a delay lock or binding");
             first.Cancel();
             Check(!motor.CanMove, "cancelling one of two immobile actions preserves the other lock");
-            second.enabled = false;
+            second.Enabled = false;
             Check(motor.CanMove, "disabling the remaining action releases movement restriction");
-            Destroy(first);
-            Destroy(second);
+            PlayerActionValidationUtility.RemoveAction(first);
+            PlayerActionValidationUtility.RemoveAction(second);
             yield return null;
 
             // Skill acceptance retains the existing reload cancellation rule.

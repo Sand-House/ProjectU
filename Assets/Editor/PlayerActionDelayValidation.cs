@@ -101,7 +101,7 @@ namespace ProjectU.Editor
             var bindings = new List<PlayerActionBinding>(attacks.ActionBindings.Where(item => item.Attack != null).ToList());
             foreach (PlayerActionSlot slot in new[] { PlayerActionSlot.Skill2, PlayerActionSlot.Ultimate })
             {
-                var extra = input.gameObject.AddComponent<HitscanAttack>();
+                var extra = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(input.gameObject);
                 SetField(extra, "data", Instantiate((HitscanAttackData)bindings[0].Attack.Data));
                 var binding = new PlayerActionBinding();
                 SetField(binding, "slot", slot);
@@ -240,9 +240,9 @@ namespace ProjectU.Editor
             Check(executions == failedBaseline && !owner.IsPerformingAttack && motor.CanDash,
                 "failed execution releases the shared lock without recovery");
             Check(PlayerActionValidationUtility.For(primary).TryStart(bindings[0].Origin, attacks.GetAimPoint()), "disable probe starts windup");
-            PlayerActionValidationUtility.For(primary).enabled = false;
+            PlayerActionValidationUtility.For(primary).Enabled = false;
             Check(!owner.IsPerformingAttack && PlayerActionValidationUtility.For(rivalAttack).CanStart, "disabled attack cancels windup and cannot leave a stale lock");
-            PlayerActionValidationUtility.For(primary).enabled = true;
+            PlayerActionValidationUtility.For(primary).Enabled = true;
             Check(PlayerActionValidationUtility.For(primary).TryStart(bindings[0].Origin, attacks.GetAimPoint()), "death probe starts windup");
             input.GetComponent<Mortal>().Dead();
             yield return new WaitForSeconds(0.15f);

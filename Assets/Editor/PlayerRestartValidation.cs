@@ -284,7 +284,7 @@ namespace ProjectU.Editor
                 "scene restart restores the fully raised and usable central device");
             Check(player.GetComponent<PlayerCombat>().CurrentAmmo == player.GetComponent<PlayerCombat>().MaxAmmo &&
                 Mathf.Approximately(player.GetComponent<PlayerStamina>().Current, startingStamina), "new run restores starting magazine and stamina");
-            Check(player.GetComponents<ActionBase>().All(action => action.CooldownRemaining <= 0f && action.Phase == ActionPhase.Ready),
+            Check(player.GetComponent<Combatant>().ActionContainer.OwnedActions.All(action => action.CooldownRemaining <= 0f && action.Phase == ActionPhase.Ready),
                 "new run starts without action locks or cooldowns");
             Check(Vector3.Distance(player.transform.position, startingPosition) < 0.15f, "new run restores saved player spawn position");
             Check(!ui.IsDeathVisible && !ui.IsRewardVisible && !player.GetComponent<Combatant>().IsGameplayBlocked,

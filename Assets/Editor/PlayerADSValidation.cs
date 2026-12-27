@@ -53,7 +53,7 @@ namespace ProjectU.Editor
         public override bool RequiresHeldInput => UseADS;
         protected override bool UsesDelayLock => false;
         protected override bool BlocksCore(PlayerActionSlot slot) => false;
-        private PlayerADS ADS => GetComponent<PlayerADS>();
+        private PlayerADS ADS => GetOwnerComponent<PlayerADS>();
         protected override bool CheckRequirements(in ActionContext request) => !UseADS || (ADS != null && ADS.CanBegin(this));
         protected override void OnAccepted(in ActionContext request) { if (UseADS) ADS.TryBegin(this); }
         protected override ActionResult ExecuteCore(in ActionContext request)
@@ -359,10 +359,10 @@ namespace ProjectU.Editor
             gameplay = true;
             yield return new WaitForSeconds(0.3f);
             Check(stance.IsAiming, "held input can resume after the gameplay gate reopens");
-            ads.enabled = false;
+            ads.Enabled = false;
             yield return new WaitForSeconds(0.3f);
             Check(!stance.IsAiming && Near(motor.MoveSpeed, stat.MoveSpeed) && view.AimBlend == 0f, "disabled ADS releases all ratios and camera");
-            ads.enabled = true;
+            ads.Enabled = true;
             yield return new WaitForSeconds(0.3f);
             combat.enabled = false;
             yield return new WaitForSeconds(0.3f);
@@ -526,7 +526,7 @@ namespace ProjectU.Editor
             bare.SetActive(false);
             bare.AddComponent<Combatant>();
             var plainCombat = bare.AddComponent<PlayerCombat>();
-            var secondary = bare.AddComponent<PlayerADSCompositionProbe>();
+            var secondary = PlayerActionValidationUtility.AddAction<PlayerADSCompositionProbe>(bare);
             secondary.ActionSlot = PlayerActionSlot.SecondaryFire;
             secondary.UseADS = false;
             var plainBinding = new PlayerActionBinding();
@@ -548,8 +548,8 @@ namespace ProjectU.Editor
             PlayerActionBinding secondaryBinding = combat.GetBinding(PlayerActionSlot.SecondaryFire);
             PlayerActionBase savedSkill = skillBinding.Action;
             PlayerActionBase savedSecondary = secondaryBinding.Action;
-            var alternate = input.gameObject.AddComponent<PlayerADSCompositionProbe>();
-            var alternateSecondary = input.gameObject.AddComponent<PlayerADSCompositionProbe>();
+            var alternate = PlayerActionValidationUtility.AddAction<PlayerADSCompositionProbe>(input.gameObject);
+            var alternateSecondary = PlayerActionValidationUtility.AddAction<PlayerADSCompositionProbe>(input.gameObject);
             alternateSecondary.ActionSlot = PlayerActionSlot.SecondaryFire;
             alternateSecondary.UseADS = false;
             combat.enabled = false;
@@ -616,8 +616,8 @@ namespace ProjectU.Editor
             Set(skillBinding, "action", savedSkill);
             Set(secondaryBinding, "action", savedSecondary);
             combat.enabled = true;
-            Destroy(alternate);
-            Destroy(alternateSecondary);
+            PlayerActionValidationUtility.RemoveAction(alternate);
+            PlayerActionValidationUtility.RemoveAction(alternateSecondary);
         }
 
         private void Update()

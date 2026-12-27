@@ -1167,20 +1167,20 @@ PrefabInstance:
       propertyPath: m_Name
       value: Gunner
       objectReference: {fileID: 0}
-    - target: {fileID: 2329989345530925081, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: preparationSfx
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[2329989345530925081].preparationSfx
       value:
       objectReference: {fileID: 8300000, guid: 577a7ad6b5e17ae4181deeb0a1556cfa, type: 3}
-    - target: {fileID: 2329989345530925081, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: useAttackAlert
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[2329989345530925081].useAttackAlert
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 2600324452257982299, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: data
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[2600324452257982299].data
       value: 
       objectReference: {fileID: 11400000, guid: 681e18516c647c740961593055379b7b, type: 2}
-    - target: {fileID: 2600324452257982299, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: origin
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[2600324452257982299].origin
       value: 
       objectReference: {fileID: 1260492443830179799}
     - target: {fileID: 6195943919129107501, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}

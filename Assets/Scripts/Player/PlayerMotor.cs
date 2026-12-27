@@ -54,8 +54,10 @@ namespace ProjectU
                 if (combat == null) combat = GetComponent<PlayerCombat>();
                 PlayerActionBase bound = combat != null ? combat.GetAction(PlayerActionSlot.Dash) : null;
                 if (bound != null) return bound;
-                foreach (PlayerActionBase action in GetComponents<PlayerActionBase>())
-                    if (action.Slot == PlayerActionSlot.Dash) return action;
+                if (combatant != null)
+                    foreach (ActionBase action in combatant.OwnedActions)
+                        if (action is PlayerActionBase playerAction && playerAction.Slot == PlayerActionSlot.Dash)
+                            return playerAction;
                 return null;
             }
         }
@@ -119,7 +121,7 @@ namespace ProjectU
         internal bool BeginDashMovement(PlayerActionBase action, Vector3 worldDirection)
         {
             worldDirection.y = 0f;
-            if (action == null || !action.IsExecuting || action.gameObject != gameObject ||
+            if (action == null || !action.IsExecuting || !action.IsAvailable || action.Owner != combatant ||
                 IsDashing || !CanDashIgnoringActionLock || !IsPositiveFinite(worldDirection.sqrMagnitude))
                 return false;
 

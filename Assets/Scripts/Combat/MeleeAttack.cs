@@ -1,7 +1,9 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
+    [Serializable]
     public sealed class MeleeAttack : AttackBase
     {
         [SerializeField] private MeleeAttackData data;
@@ -37,7 +39,8 @@ namespace ProjectU
         internal void GetVolume(Vector3 origin, Vector3 direction, out Vector3 center, out Vector3 forward)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up);
-            if (forward.sqrMagnitude < MinDirectionSqrMagnitude) forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+            if (forward.sqrMagnitude < MinDirectionSqrMagnitude)
+                forward = Vector3.ProjectOnPlane(OwnerTransform != null ? OwnerTransform.forward : Vector3.forward, Vector3.up);
             if (forward.sqrMagnitude < MinDirectionSqrMagnitude) forward = Vector3.forward;
             Quaternion rotation = Quaternion.LookRotation(forward.normalized);
             center = origin + rotation * data.OriginOffset;

@@ -12,7 +12,7 @@ namespace ProjectU
     // Subscription lifetime only. Each component supplies and owns its own handlers.
     internal sealed class PlayerStageSubscription
     {
-        private readonly MonoBehaviour owner;
+        private readonly Func<bool> isActive;
         private readonly Action<StageState> stageChanged;
         private readonly Action<bool> gameplayChanged;
         private readonly Action<StageState> synchronize;
@@ -22,15 +22,19 @@ namespace ProjectU
 
         internal PlayerStageSubscription(MonoBehaviour owner, Action<StageState> stageChanged = null,
             Action<bool> gameplayChanged = null, Action<StageState> synchronize = null, Action released = null)
+            : this(() => owner.isActiveAndEnabled, stageChanged, gameplayChanged, synchronize, released) { }
+
+        internal PlayerStageSubscription(Func<bool> isActive, Action<StageState> stageChanged = null,
+            Action<bool> gameplayChanged = null, Action<StageState> synchronize = null, Action released = null)
         {
-            this.owner = owner;
+            this.isActive = isActive;
             this.stageChanged = stageChanged;
             this.gameplayChanged = gameplayChanged;
             this.synchronize = synchronize;
             this.released = released;
         }
 
-        internal bool IsCurrent(StageState state) => subscribed && owner.isActiveAndEnabled &&
+        internal bool IsCurrent(StageState state) => subscribed && isActive() &&
             game != null && game.isActiveAndEnabled && game.State == state;
         internal int StageClearSequence => game != null ? game.StageClearSequence : 0;
 
@@ -49,7 +53,7 @@ namespace ProjectU
 
         internal void Enable()
         {
-            if (subscribed || !owner.isActiveAndEnabled || game == null || !game.isActiveAndEnabled) return;
+            if (subscribed || !isActive() || game == null || !game.isActiveAndEnabled) return;
             game.OnStageStateChanged += stageChanged;
             game.OnGameplayEnabledChanged += gameplayChanged;
             subscribed = true;

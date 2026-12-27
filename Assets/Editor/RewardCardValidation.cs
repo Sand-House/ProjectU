@@ -631,11 +631,11 @@ namespace ProjectU.Editor
             RewardCardValidation.Check(Mathf.Approximately(rifle.LastSpreadAngle, 1f) && rifleData.SpreadAngle == 3f,
                 "two rifling cards reduce actual rifle spread to one degree and preserve the asset's three degrees");
 
-            skill.enabled = false;
+            skill.Enabled = false;
             AugmentationBase[] offered = draw();
             RewardCardValidation.Check(new[] { wide, focused, fuse }.All(card => !offered.Contains(card) && !tryApply(card)),
                 "all grenade cards require an enabled target action");
-            skill.enabled = true;
+            skill.Enabled = true;
             RewardCardValidation.Check(fuse is SoilderGrenadeFuseAugmentation && fuse.Rarity == RewardRarity.Epic,
                 "the short fuse card uses its saved Epic type");
 
@@ -695,10 +695,10 @@ namespace ProjectU.Editor
             RewardCardValidation.Check(damageCard is ActionDamageAugmentation && damageCard.Rarity == RewardRarity.Rare &&
                 damageCard.Character == AugmentationCharacter.Soilder && damageCard.MaxAcquisitions == 3 &&
                 string.IsNullOrEmpty(damageCard.ExclusiveGroup), "grenade damage card uses the saved Rare metadata and three-purchase limit");
-            skill.enabled = false;
+            skill.Enabled = false;
             RewardCardValidation.Check(!draw().Contains(emp) && !tryApply(emp), "EMP requires an enabled grenade action");
             RewardCardValidation.Check(!draw().Contains(damageCard) && !tryApply(damageCard), "grenade damage requires an enabled attack action");
-            skill.enabled = true;
+            skill.Enabled = true;
             RewardCardValidation.Check(draw().Contains(emp) && tryApply(emp) && !tryApply(emp) && !draw().Contains(emp),
                 "EMP is offered and can be acquired once per run");
             RewardCardValidation.Check(attack.Data.Damage == 30f && attack.Data.CrowdControl.Type == CrowdControlType.Stun &&

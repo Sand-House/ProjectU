@@ -174,7 +174,7 @@ namespace ProjectU.Editor
             alternate.GetComponent<PlayerInputReader>().enabled = false;
             alternate.GetComponent<PlayerController>().enabled = false;
             alternate.GetComponent<PlayerHUD>().enabled = false;
-            foreach (PlayerActionBase action in alternate.GetComponents<PlayerActionBase>()) action.enabled = false;
+            foreach (ActionBase action in alternate.GetComponent<Combatant>().ActionContainer.OwnedActions) action.Enabled = false;
             DestroyImmediate(alternate.GetComponent<SoilderRifleMagazine>());
             DestroyImmediate(alternate.GetComponent<SoilderAnimation>());
             PlayerAnimationInheritanceProbe alternateAnimation = alternate.AddComponent<PlayerAnimationInheritanceProbe>();

@@ -76,7 +76,7 @@ namespace ProjectU
                     EnemyAI enemy = EnemySpawner.Create(placement);
                     created.Add(enemy);
                     enemy.Sensor.SetPlayer(player);
-                    if (enemy.TryGetComponent(out EnemyProjectileAttack action) && action.enabled)
+                    if (enemy.GetComponent<Combatant>().GetAction<EnemyProjectileAttack>() is { Enabled: true } action)
                         action.BindPool(projectilePool);
                 }
                 foreach (EnemyAI enemy in created)

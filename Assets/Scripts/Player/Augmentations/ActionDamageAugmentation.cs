@@ -17,7 +17,7 @@ namespace ProjectU
             if (action == null) return false;
 
             AttackBase attack = action.Attack;
-            return attack != null && attack.gameObject == player && attack.IsConfiguredForExecution &&
+            return attack != null && attack.OwningAction == action && attack.IsConfiguredForExecution &&
                 (criticalMultiplier == 0f ? amount != 0f : criticalMultiplier >= 1f && attack.Data.CanCritical);
         }
 

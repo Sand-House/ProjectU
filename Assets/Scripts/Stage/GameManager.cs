@@ -64,12 +64,14 @@ namespace ProjectU
             // World cleanup precedes player recovery and presentation subscribers.
             OnStageStateChanged += HandleStageStateChanged;
             if (player != null)
+            {
                 foreach (MonoBehaviour component in player.GetComponents<MonoBehaviour>())
                     if (component is IPlayerStageSubscriber subscriber)
-                    {
-                        playerSubscribers.Add(subscriber);
-                        subscriber.BindStageEvents(this);
-                    }
+                        BindPlayerSubscriber(subscriber);
+                if (player.TryGetComponent(out Combatant owner))
+                    foreach (ActionBase action in owner.OwnedActions)
+                        if (action is IPlayerStageSubscriber subscriber) BindPlayerSubscriber(subscriber);
+            }
             PublishStageState(State);
 #if UNITY_EDITOR
             if (isActiveAndEnabled)
@@ -79,6 +81,12 @@ namespace ProjectU
                 debugPanel.enabled = true;
             }
 #endif
+        }
+
+        private void BindPlayerSubscriber(IPlayerStageSubscriber subscriber)
+        {
+            playerSubscribers.Add(subscriber);
+            subscriber.BindStageEvents(this);
         }
 
         private void HandleStageStateChanged(StageState state)

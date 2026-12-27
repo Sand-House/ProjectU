@@ -10,8 +10,9 @@ namespace ProjectU
 
         public override bool CanApply(GameObject player)
         {
-            return amount > 0 && FindAction<PlayerAttackActionBase>(player)?.Attack is HitscanAttack attack &&
-                attack != null && attack.gameObject == player && attack.IsConfiguredForExecution;
+            PlayerAttackActionBase action = FindAction<PlayerAttackActionBase>(player);
+            return amount > 0 && action?.Attack is HitscanAttack attack &&
+                attack.OwningAction == action && attack.IsConfiguredForExecution;
         }
 
         public override void Apply(GameObject player) =>

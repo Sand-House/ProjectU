@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace ProjectU
 {
+    [Serializable]
     public sealed class HitscanAttack : AttackBase
     {
         private const float MinDebugLineWidth = 0.001f;
@@ -93,10 +94,10 @@ namespace ProjectU
             {
                 var lineObject = new GameObject("Hitscan Debug Line")
                 {
-                    layer = gameObject.layer,
+                    layer = Owner.gameObject.layer,
                     hideFlags = HideFlags.DontSave
                 };
-                lineObject.transform.SetParent(transform, false);
+                lineObject.transform.SetParent(OwnerTransform, false);
                 var line = lineObject.AddComponent<LineRenderer>();
                 line.useWorldSpace = true;
                 line.positionCount = 2;
@@ -119,26 +120,30 @@ namespace ProjectU
             shot.Frame = Time.frameCount;
         }
 
-        private void Update()
+        internal override void Tick()
         {
             foreach (DebugShot shot in debugShots)
             {
                 // A zero duration still displays the firing frame, like Debug.DrawLine.
-                if (!drawDebugLine || (shot.Frame != Time.frameCount && Time.timeAsDouble >= shot.ExpiresAt))
+                if (shot.Renderer != null && (!Enabled || !drawDebugLine ||
+                    (shot.Frame != Time.frameCount && Time.timeAsDouble >= shot.ExpiresAt)))
                     shot.Renderer.enabled = false;
             }
         }
 
-        private void OnDisable()
-        {
-            foreach (DebugShot shot in debugShots) shot.Renderer.enabled = false;
-        }
-
-        private void OnDestroy()
+        internal override void Deactivate()
         {
             foreach (DebugShot shot in debugShots)
-                if (shot.Renderer != null) Destroy(shot.Renderer.gameObject);
-            if (debugLineMaterial != null) Destroy(debugLineMaterial);
+                if (shot.Renderer != null) shot.Renderer.enabled = false;
+        }
+
+        protected override void Dispose()
+        {
+            foreach (DebugShot shot in debugShots)
+                if (shot.Renderer != null) UnityEngine.Object.Destroy(shot.Renderer.gameObject);
+            debugShots.Clear();
+            if (debugLineMaterial != null) UnityEngine.Object.Destroy(debugLineMaterial);
+            debugLineMaterial = null;
         }
 
         private sealed class DebugShot

@@ -1,15 +1,16 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
-    [RequireComponent(typeof(PlayerADS))]
+    [Serializable]
     public sealed class SoilderSecondaryFireAction : PlayerActionBase
     {
         [SerializeField] private AudioClip adsEnter;
         [SerializeField] private AudioClip adsExit;
         private PlayerADS ads;
         private bool aimStarted;
-        private PlayerADS ADS => ads != null ? ads : (ads = GetComponent<PlayerADS>());
+        private PlayerADS ADS => ads != null ? ads : (ads = GetOwnerComponent<PlayerADS>());
 
         public override PlayerActionSlot Slot => PlayerActionSlot.SecondaryFire;
         public override PlayerActionStage Stage => PlayerActionStage.BeforeMotor;
@@ -40,7 +41,7 @@ namespace ProjectU
             if (!aimStarted) return;
             aimStarted = false;
             ADS?.End(this);
-            if (gameObject.activeInHierarchy && Owner != null && Owner.IsAlive) SfxPlayer.Play2D(adsExit);
+            if (Owner != null && Owner.IsAlive) SfxPlayer.Play2D(adsExit);
         }
 
         protected override void OnEnable()

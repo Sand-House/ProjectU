@@ -1,12 +1,14 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
+    [Serializable]
     public sealed class SoilderSkill2Action : PlayerActionBase
     {
         [SerializeField] private AudioClip firstAid;
         private PlayerBuff buffs;
-        private PlayerBuff Buffs => buffs != null ? buffs : (buffs = GetComponent<PlayerBuff>());
+        private PlayerBuff Buffs => buffs != null ? buffs : (buffs = GetOwnerComponent<PlayerBuff>());
 
         public override PlayerActionSlot Slot => PlayerActionSlot.Skill2;
 

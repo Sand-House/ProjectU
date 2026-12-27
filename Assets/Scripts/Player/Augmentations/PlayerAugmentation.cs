@@ -94,8 +94,9 @@ namespace ProjectU
             exclusiveGroups.Clear();
             if (TryGetComponent(out PlayerCombat combat)) combat.RestoreDefaultActions();
             GetComponent<PlayerStat>().ResetForNewRun();
-            foreach (PlayerAttackActionBase action in GetComponents<PlayerAttackActionBase>())
-                action.ResetAugmentations();
+            if (TryGetComponent(out Combatant owner))
+                foreach (ActionBase action in owner.OwnedActions)
+                    if (action is PlayerAttackActionBase attackAction) attackAction.ResetAugmentations();
         }
     }
 }

@@ -4,17 +4,17 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    [RequireComponent(typeof(PlayerStat))]
+    [RequireComponent(typeof(PlayerStat), typeof(PlayerActionContainer))]
     [DefaultExecutionOrder(100)]
     public sealed class PlayerCombat : MonoBehaviour, IPlayerStageSubscriber
     {
         internal const float MinDashDirectionSqrMagnitude = 0.0001f;
         private const int AimHitBufferSize = 32;
 
-        [SerializeField] private PlayerActionBinding[] actionBindings = Array.Empty<PlayerActionBinding>();
         [SerializeField] private Camera aimCamera;
         [SerializeField, Min(1f)] private float aimDistance = 100f;
         private PlayerStat stat;
+        private PlayerActionContainer actionContainer;
         private Combatant owner;
         private EffectActivator effects;
         private int currentAmmo;
@@ -47,7 +47,8 @@ namespace ProjectU
         public event Action<PlayerActionSlot> ActionExecuted;
         public event Action OnReloadStarted;
         public event Action OnReloadCompleted;
-        public IReadOnlyList<PlayerActionBinding> ActionBindings => actionBindings;
+        public IReadOnlyList<PlayerActionBinding> ActionBindings =>
+            (actionContainer != null ? actionContainer : (actionContainer = GetComponent<PlayerActionContainer>())).ActionBindings;
         public Camera AimCamera => aimCamera;
         public int CurrentAmmo => Mathf.Min(currentAmmo, MaxAmmo);
         public int MaxAmmo => Stat.MaxMagazine;
@@ -61,7 +62,7 @@ namespace ProjectU
 
         public PlayerActionBinding GetBinding(PlayerActionSlot slot)
         {
-            foreach (PlayerActionBinding binding in actionBindings)
+            foreach (PlayerActionBinding binding in ActionBindings)
                 if (binding != null && binding.Slot == slot) return binding;
             return null;
         }
@@ -83,8 +84,9 @@ namespace ProjectU
 
         private void OnEnable()
         {
+            if (owner != null) owner.ActionContainer?.Initialize();
             if (!ValidateBindings()) { enabled = false; return; }
-            foreach (PlayerActionBinding binding in actionBindings)
+            foreach (PlayerActionBinding binding in ActionBindings)
                 SubscribeToAction(binding);
             if (owner != null)
             {
@@ -114,15 +116,15 @@ namespace ProjectU
             var slots = new HashSet<PlayerActionSlot>();
             var actions = new HashSet<PlayerActionBase>();
             var attacks = new HashSet<AttackBase>();
-            foreach (PlayerActionBinding binding in actionBindings)
+            foreach (PlayerActionBinding binding in ActionBindings)
             {
                 if (binding == null || binding.Slot == PlayerActionSlot.None ||
                     !Enum.IsDefined(typeof(PlayerActionSlot), binding.Slot) || binding.Action == null ||
-                    binding.Action.gameObject != gameObject || binding.Action.Slot != binding.Slot ||
+                    owner == null || !owner.OwnsAction(binding.Action) || binding.Action.Slot != binding.Slot ||
                     !slots.Add(binding.Slot) || !actions.Add(binding.Action) ||
                     (binding.Attack != null && !attacks.Add(binding.Attack)))
                 {
-                    Debug.LogError("PlayerCombat requires unique slots and actions on this player; attack executors cannot be shared by actions.", this);
+                    Debug.LogError("PlayerCombat requires unique slots and actions owned by this player; attack executors cannot be shared by actions.", this);
                     return false;
                 }
             }
@@ -134,17 +136,17 @@ namespace ProjectU
 
         private PlayerActionBase FindValidReplacement(PlayerActionBinding binding, ActionReplacementAugmentation card)
         {
-            if (replacingAction || !isActiveAndEnabled || binding?.Action == null || !binding.Action.isActiveAndEnabled) return null;
+            if (replacingAction || !isActiveAndEnabled || binding?.Action == null || !binding.Action.IsAvailable) return null;
             PlayerActionBase next = binding.FindReplacement(card);
-            if (next == null || next == binding.Action || next == binding.DefaultAction || next.enabled ||
-                next.gameObject != gameObject || next.Slot != binding.Slot) return null;
+            if (next == null || next == binding.Action || next == binding.DefaultAction || next.Enabled ||
+                owner == null || !owner.OwnsAction(next) || next.Slot != binding.Slot) return null;
             if (binding.Slot == PlayerActionSlot.Reload && !(next is IPlayerReloadAction)) return null;
 
             if (!(next is PlayerAttackActionBase attackAction)) return next;
             AttackBase attack = attackAction.Attack;
-            if (attack == null || attack.gameObject != gameObject || !attack.IsConfiguredForExecution) return null;
+            if (attack == null || attack.OwningAction != next || !attack.IsConfiguredForExecution) return null;
 
-            foreach (PlayerActionBinding other in actionBindings)
+            foreach (PlayerActionBinding other in ActionBindings)
                 if (other != binding && (other.Attack == attack ||
                     (other.DefaultAction as PlayerAttackActionBase)?.Attack == attack)) return null;
             return next;
@@ -162,7 +164,7 @@ namespace ProjectU
         internal void RestoreDefaultActions()
         {
             if (replacingAction) return;
-            foreach (PlayerActionBinding binding in actionBindings)
+            foreach (PlayerActionBinding binding in ActionBindings)
                 if (binding != null && binding.HasReplacement)
                     ChangeAction(binding, binding.DefaultAction);
         }
@@ -179,14 +181,14 @@ namespace ProjectU
                 if (previous != next && previous != null)
                 {
                     if (executionHandlers.Remove(previous, out Action handler)) previous.OnExecuted -= handler;
-                    previous.enabled = false;
+                    previous.Enabled = false;
                 }
 
                 binding.SetActiveAction(next);
                 if (next != null)
                 {
                     if (isActiveAndEnabled && !executionHandlers.ContainsKey(next)) SubscribeToAction(binding);
-                    next.enabled = true;
+                    next.Enabled = true;
                 }
             }
             finally { replacingAction = false; }
@@ -198,7 +200,7 @@ namespace ProjectU
         internal void ProcessBeforeMotor()
         {
             if (!isActiveAndEnabled) return;
-            foreach (PlayerActionBinding binding in actionBindings)
+            foreach (PlayerActionBinding binding in ActionBindings)
                 binding?.Action?.Process(PlayerActionStage.BeforeMotor);
         }
 
@@ -222,7 +224,7 @@ namespace ProjectU
         internal void InterruptInput()
         {
             ClearRequests();
-            foreach (PlayerActionBinding binding in actionBindings) binding?.Action?.InterruptInput();
+            foreach (PlayerActionBinding binding in ActionBindings) binding?.Action?.InterruptInput();
         }
 
         internal void DeliverInput(PlayerActionSlot slot, ButtonInputState input)
@@ -238,7 +240,7 @@ namespace ProjectU
             ClampAmmoToMaximum();
             if (owner != null && !owner.IsAlive)
             {
-                foreach (PlayerActionBinding binding in actionBindings) binding.Action.Cancel(ActionCancelReason.Death);
+                foreach (PlayerActionBinding binding in ActionBindings) binding.Action.Cancel(ActionCancelReason.Death);
                 return;
             }
             if (Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
@@ -246,7 +248,7 @@ namespace ProjectU
             // Accepted skills cancel reload before this frame's reload work or completion.
             if (command != PlayerActionSlot.None && command != PlayerActionSlot.PrimaryFire &&
                 command != PlayerActionSlot.Reload) TryStartAction(command);
-            foreach (PlayerActionBinding binding in actionBindings)
+            foreach (PlayerActionBinding binding in ActionBindings)
                 binding.Action.Process(PlayerActionStage.CombatLateUpdate);
             if (command == PlayerActionSlot.Reload) TryReload();
             if (wasReloading || IsReloading || reloadCompletedFrame == Time.frameCount || CurrentAmmo == 0) return;
@@ -274,7 +276,7 @@ namespace ProjectU
             Vector3 aimPoint = ray.GetPoint(aimDistance);
             float closest = aimDistance;
             int mask = 0;
-            foreach (PlayerActionBinding binding in actionBindings)
+            foreach (PlayerActionBinding binding in ActionBindings)
                 if (binding != null && binding.Attack != null && binding.Attack.Data != null)
                     mask |= binding.Attack.Data.HitMask;
             int count = Physics.RaycastNonAlloc(ray, aimHits, aimDistance, mask, QueryTriggerInteraction.Collide);
@@ -300,7 +302,7 @@ namespace ProjectU
             if (owner != null) owner.CrowdControl.OnChanged -= HandleCrowdControlChanged;
             if (effects != null) effects.Stop(EffectType.StunStars);
             ClearRequests();
-            foreach (PlayerActionBinding binding in actionBindings)
+            foreach (PlayerActionBinding binding in ActionBindings)
                 if (binding?.Action != null) binding.Action.Cancel(ActionCancelReason.Disabled);
             foreach (KeyValuePair<PlayerActionBase, Action> handler in executionHandlers)
                 if (handler.Key != null) handler.Key.OnExecuted -= handler.Value;

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
@@ -14,7 +15,7 @@ namespace ProjectU
         float ReloadRemaining { get; }
     }
 
-    [DefaultExecutionOrder(110)]
+    [Serializable]
     public abstract class PlayerActionBase : ActionBase, IPlayerStageSubscriber
     {
         [SerializeField] private Sprite actionIcon;
@@ -24,7 +25,7 @@ namespace ProjectU
         private PlayerStageSubscription stageEvents;
         private int resetSequence;
         private PlayerStageSubscription StageEvents => stageEvents ?? (stageEvents = new PlayerStageSubscription(
-            this, HandleStageStateChanged, HandleGameplayEnabledChanged, SynchronizeStageReset));
+            () => IsAvailable, HandleStageStateChanged, HandleGameplayEnabledChanged, SynchronizeStageReset));
         void IPlayerStageSubscriber.BindStageEvents(GameManager game) => StageEvents.Bind(game);
         void IPlayerStageSubscriber.UnbindStageEvents(GameManager game) => stageEvents?.Unbind(game);
         private void HandleStageStateChanged(StageState state)
@@ -51,8 +52,8 @@ namespace ProjectU
         public virtual bool RequiresHeldInput => false;
         public bool RepeatWhileHeld => repeatWhileHeld;
         public bool CanBuffer => Evaluate(default, true);
-        protected PlayerCombat Combat => combat != null ? combat : (combat = GetComponent<PlayerCombat>());
-        protected PlayerMotor Motor => motor != null ? motor : (motor = GetComponent<PlayerMotor>());
+        protected PlayerCombat Combat => combat != null ? combat : (combat = GetOwnerComponent<PlayerCombat>());
+        protected PlayerMotor Motor => motor != null ? motor : (motor = GetOwnerComponent<PlayerMotor>());
         protected override bool CanRequest => Combat == null || Combat.isActiveAndEnabled;
         protected override bool IsGrounded => Motor != null && Motor.IsGrounded;
         protected override bool ExecuteImmediately => Stage != PlayerActionStage.AfterAim;
@@ -73,6 +74,6 @@ namespace ProjectU
         {
             if (RequiresHeldInput) Cancel(ActionCancelReason.InputInterrupted);
         }
-        protected virtual void LateUpdate() => Process(PlayerActionStage.AfterAim);
+        internal override void TickLate() => Process(PlayerActionStage.AfterAim);
     }
 }

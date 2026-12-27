@@ -1,18 +1,21 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
+    [Serializable]
     public sealed class SoilderPrimaryFireAction : PlayerAttackActionBase
     {
         public override PlayerActionSlot Slot => PlayerActionSlot.PrimaryFire;
         private PlayerCamera aimView;
         private PlayerADS ads;
-        private PlayerADS ADS => ads != null ? ads : (ads = GetComponent<PlayerADS>());
+        private PlayerADS ADS => ads != null ? ads : (ads = GetOwnerComponent<PlayerADS>());
 
         protected override void OnExecutionSucceeded()
         {
             base.OnExecutionSucceeded();
-            if (Attack is HitscanAttack rifle && TryGetComponent(out EffectActivator effects))
+            EffectActivator effects = GetOwnerComponent<EffectActivator>();
+            if (Attack is HitscanAttack rifle && effects != null)
                 effects.PlayEffectAtOnce(EffectType.PulseRifle, rifle);
         }
 

@@ -1,15 +1,17 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
+    [Serializable]
     public sealed class SoilderUltimateAction : PlayerActionBase
     {
         [SerializeField] private AudioClip overclockActivate;
         [SerializeField] private AudioClip overclockEnd;
         private PlayerBuff buffs;
         private PlayerUltimateGauge gauge;
-        private PlayerBuff Buffs => buffs != null ? buffs : (buffs = GetComponent<PlayerBuff>());
-        private PlayerUltimateGauge Gauge => gauge != null ? gauge : (gauge = GetComponent<PlayerUltimateGauge>());
+        private PlayerBuff Buffs => buffs != null ? buffs : (buffs = GetOwnerComponent<PlayerBuff>());
+        private PlayerUltimateGauge Gauge => gauge != null ? gauge : (gauge = GetOwnerComponent<PlayerUltimateGauge>());
 
         public override PlayerActionSlot Slot => PlayerActionSlot.Ultimate;
 
@@ -36,10 +38,10 @@ namespace ProjectU
         {
             if (Buffs.IsActive(PlayerBuffId.Overclock)) return;
             Buffs.OnEffectsEnded -= HandleEffectsEnded;
-            if (gameObject.activeInHierarchy && Owner != null && Owner.IsAlive) SfxPlayer.Play2D(overclockEnd);
+            if (Owner != null && Owner.IsAlive) SfxPlayer.Play2D(overclockEnd);
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
             if (buffs != null) buffs.OnEffectsEnded -= HandleEffectsEnded;
         }

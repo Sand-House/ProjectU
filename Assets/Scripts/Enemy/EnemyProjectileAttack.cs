@@ -1,8 +1,8 @@
-using UnityEngine;
+using System;
 
 namespace ProjectU
 {
-    [RequireComponent(typeof(ProjectileAttack))]
+    [Serializable]
     public sealed class EnemyProjectileAttack : EnemyAttackAction
     {
         internal void BindPool(ProjectilePool pool)
@@ -11,23 +11,27 @@ namespace ProjectU
             ((ProjectileAttack)Attack).Pool = pool;
         }
 
-        protected override void Awake()
+        protected override void Initialize()
         {
-            base.Awake();
+            base.Initialize();
             EnemyUnitData unit = UnitData;
             if (unit == null) return;
 
             EnemyUnitData.AttackSettings settings = unit.FindAttack<ProjectileAttackData>();
             if (settings == null)
             {
-                enabled = false;
+                Enabled = false;
                 return;
             }
 
-            var projectile = GetComponent<ProjectileAttack>();
+            if (!(Attack is ProjectileAttack projectile))
+            {
+                Enabled = false;
+                return;
+            }
             projectile.SetData((ProjectileAttackData)settings.Data);
-            ConfigureAttack(projectile, settings);
-            enabled = true;
+            ConfigureAction(settings);
+            Enabled = true;
         }
     }
 }

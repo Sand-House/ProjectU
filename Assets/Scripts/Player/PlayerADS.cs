@@ -14,7 +14,7 @@ namespace ProjectU
         private float spreadAngleMultiplier = 0.5f;
         private PlayerActionBase source;
 
-        public bool IsAiming => isActiveAndEnabled && source != null && source.isActiveAndEnabled && source.IsActive &&
+        public bool IsAiming => isActiveAndEnabled && source != null && source.IsAvailable && source.IsActive &&
             source.Owner != null && source.Owner.IsAlive && !source.Owner.IsGameplayBlocked;
         public float TransitionTime => AttackDataBase.FiniteAtLeast(transitionTime, 0f);
         public float MoveSpeedMultiplier => Mathf.Clamp01(AttackDataBase.FiniteAtLeast(moveSpeedMultiplier, 0f));
@@ -22,12 +22,12 @@ namespace ProjectU
         public float MovementSpeedMultiplier => IsAiming ? MoveSpeedMultiplier : 1f;
         public bool BlocksInteraction => IsAiming;
 
-        public bool CanBegin(PlayerActionBase action) => isActiveAndEnabled && action != null &&
-            action.gameObject == gameObject && (source == null || !source.IsActive || source == action);
+        public bool CanBegin(PlayerActionBase action) => isActiveAndEnabled && action != null && action.IsAvailable &&
+            action.Owner.gameObject == gameObject && (source == null || !source.IsActive || source == action);
 
         public bool TryBegin(PlayerActionBase action)
         {
-            if (!CanBegin(action) || !action.isActiveAndEnabled || !action.IsActive) return false;
+            if (!CanBegin(action) || !action.IsActive) return false;
             source = action;
             return true;
         }

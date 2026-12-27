@@ -234,15 +234,12 @@ GameObject:
   - component: {fileID: 79099383443391987}
   - component: {fileID: 5628145004118917587}
   - component: {fileID: 3140736492947184815}
-  - component: {fileID: 2609213176894615427}
   - component: {fileID: 8252659441143439506}
   - component: {fileID: 275627329215410198}
   - component: {fileID: 6779140257815239463}
-  - component: {fileID: 2600324452257982299}
-  - component: {fileID: 1578702706149441354}
-  - component: {fileID: 2329989345530925081}
   - component: {fileID: 6198360640434168780}
   - component: {fileID: 9081000000000000043}
+  - component: {fileID: 6219130167299351993}
   m_Layer: 0
   m_Name: EnemyBase
   m_TagString: Untagged
@@ -406,20 +403,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemySensor
   player: {fileID: 0}
---- !u!114 &2609213176894615427
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2314816022844680712}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b8d6510b30ea4b0daccbf5af4362aa48, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.MeleeAttack
-  origin: {fileID: 6195943919129107501}
-  data: {fileID: 0}
 --- !u!114 &8252659441143439506
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -457,7 +440,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.UnitDataContainer
   unitData: {fileID: 0}
---- !u!114 &2600324452257982299
+--- !u!114 &6219130167299351993
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -466,62 +449,64 @@ MonoBehaviour:
   m_GameObject: {fileID: 2314816022844680712}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb133c2c3d164cb098ba3c0cb9b6ea56, type: 3}
+  m_Script: {fileID: 11500000, guid: 42449272fb104407bac7b951e70af99c, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileAttack
-  origin: {fileID: 4041568280768876528}
-  data: {fileID: 0}
-  pool: {fileID: 0}
---- !u!114 &1578702706149441354
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2314816022844680712}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 56a8aaeb0a9f435392794b51ea959a54, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyMeleeAttack
-  windupTime: 0
-  recoveryTime: 0
-  cooldown: 0
-  requiresGrounded: 0
-  canMove: 1
-  useAttackAlert: 0
-  attack: {fileID: 0}
-  attackDistance: 10
-  facingTolerance: 30
-  obstructionMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  preparationSfx: {fileID: 0}
---- !u!114 &2329989345530925081
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2314816022844680712}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 53a81a5d0fc846a78c4389b949dd369e, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyProjectileAttack
-  windupTime: 0
-  recoveryTime: 0
-  cooldown: 0
-  requiresGrounded: 0
-  canMove: 1
-  useAttackAlert: 0
-  attack: {fileID: 0}
-  attackDistance: 10
-  facingTolerance: 30
-  obstructionMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  preparationSfx: {fileID: 0}
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyActionContainer
+  actions:
+  - rid: 1578702706149441354
+  - rid: 2329989345530925081
+  references:
+    version: 2
+    RefIds:
+    - rid: 1578702706149441354
+      type: {class: EnemyMeleeAttack, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0
+        recoveryTime: 0
+        cooldown: 0
+        requiresGrounded: 0
+        canMove: 1
+        useAttackAlert: 0
+        attack:
+          rid: 2609213176894615427
+        attackDistance: 10
+        facingTolerance: 30
+        obstructionMask:
+          serializedVersion: 2
+          m_Bits: 4294967295
+        preparationSfx: {fileID: 0}
+    - rid: 2329989345530925081
+      type: {class: EnemyProjectileAttack, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0
+        recoveryTime: 0
+        cooldown: 0
+        requiresGrounded: 0
+        canMove: 1
+        useAttackAlert: 0
+        attack:
+          rid: 2600324452257982299
+        attackDistance: 10
+        facingTolerance: 30
+        obstructionMask:
+          serializedVersion: 2
+          m_Bits: 4294967295
+        preparationSfx: {fileID: 0}
+    - rid: 2609213176894615427
+      type: {class: MeleeAttack, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        origin: {fileID: 6195943919129107501}
+        data: {fileID: 0}
+    - rid: 2600324452257982299
+      type: {class: ProjectileAttack, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        origin: {fileID: 4041568280768876528}
+        data: {fileID: 0}
+        pool: {fileID: 0}
 --- !u!114 &6198360640434168780
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ProjectU
@@ -10,20 +11,27 @@ namespace ProjectU
         private struct Replacement
         {
             public ActionReplacementAugmentation card;
-            public PlayerActionBase action;
+            [SerializeReference] public PlayerActionBase action;
         }
 
         [SerializeField] private PlayerActionSlot slot;
-        [SerializeField] private PlayerActionBase action;
+        [SerializeReference] private PlayerActionBase action;
         [SerializeField] private Replacement[] replacements = Array.Empty<Replacement>();
         private PlayerActionBase activeReplacement;
 
         public PlayerActionSlot Slot => slot;
         public PlayerActionBase Action => activeReplacement != null ? activeReplacement : action;
-        public AttackBase Attack => (Action as PlayerAttackActionBase)?.Attack;
+        public AttackBase Attack => Action?.Attack;
         public Transform Origin => Attack != null ? Attack.Origin : null;
 
         internal PlayerActionBase DefaultAction => action;
+        internal IEnumerable<PlayerActionBase> ReplacementActions
+        {
+            get
+            {
+                foreach (Replacement replacement in replacements) yield return replacement.action;
+            }
+        }
         internal bool HasReplacement => !ReferenceEquals(activeReplacement, null);
 
         internal PlayerActionBase FindReplacement(ActionReplacementAugmentation card)

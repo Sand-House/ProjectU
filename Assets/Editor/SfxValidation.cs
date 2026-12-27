@@ -146,13 +146,12 @@ namespace ProjectU.Editor
             // A different player action and attack component can reuse the exact attack asset.
             var otherPlayer = new GameObject("Alternate Player Attack Fixture");
             otherPlayer.transform.position = Vector3.one * 1000f;
-            var otherAttack = otherPlayer.AddComponent<HitscanAttack>();
+            var otherAttack = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(otherPlayer);
             otherPlayer.GetComponent<Combatant>().Faction = Faction.Player;
-            var otherAction = otherPlayer.AddComponent<PlayerActionAttackProbe>();
+            var otherAction = (PlayerActionAttackProbe)otherAttack.OwningAction;
             otherAction.ActionSlot = PlayerActionSlot.PrimaryFire;
             PlayerActionValidationUtility.Set(otherAttack, "data", rifleData);
             PlayerActionValidationUtility.Set(otherAttack, "origin", otherPlayer.transform);
-            PlayerActionValidationUtility.Set(otherAction, "attack", otherAttack);
             int rifleVoices = playback.GetComponentsInChildren<AudioSource>().Count(source => source.clip == rifle);
             Check(otherAttack.Data == primary.Attack.Data && otherPlayer.GetComponent<SoilderSfx>() == null &&
                 otherAction.TryStart(), "another player action accepts the shared attack without SoilderSfx");
@@ -163,23 +162,22 @@ namespace ProjectU.Editor
             // The same executor and data can run behind an enemy action with an independent windup.
             var otherEnemy = new GameObject("Enemy Hitscan SFX Fixture");
             otherEnemy.transform.position = otherPlayer.transform.position + Vector3.back * 3f;
-            var enemyHitscan = otherEnemy.AddComponent<HitscanAttack>();
+            var enemyHitscan = new HitscanAttack();
+            var enemyHitscanAction = PlayerActionValidationUtility.AddAction<EnemyAttackAction>(otherEnemy, enemyHitscan);
             otherEnemy.GetComponent<Combatant>().Faction = Faction.Enemy;
-            var enemyHitscanAction = otherEnemy.AddComponent<EnemyAttackAction>();
             PlayerActionValidationUtility.Set(enemyHitscan, "data", rifleData);
             PlayerActionValidationUtility.Set(enemyHitscan, "origin", otherEnemy.transform);
-            PlayerActionValidationUtility.Set(enemyHitscanAction, "attack", enemyHitscan);
             PlayerActionValidationUtility.Set(enemyHitscanAction, "windupTime", 0.15f);
             var enemyHitscanPrepare = Assign(enemyHitscanAction, "preparationSfx");
             var alternateTarget = otherPlayer.GetComponent<Combatant>();
             Check(enemyHitscanAction.TryStartFor(alternateTarget) && otherEnemy.GetComponent<EnemySfx>() == null &&
                 Voice(enemyHitscanPrepare, true) != null && Voice(rifle, true) == null,
                 "enemy action owns its independent preparation sound with the same hitscan attack data");
-            enemyHitscan.enabled = false;
+            enemyHitscan.Enabled = false;
             yield return new WaitForSeconds(0.2f);
             Check(Voice(rifle, true) == null && !Voice(enemyHitscanPrepare, true).isPlaying,
                 "failed execution stops preparation and emits no attack sound");
-            enemyHitscan.enabled = true;
+            enemyHitscan.Enabled = true;
             bool enemyRiflePlayedAtAttackEvent = false;
             enemyHitscan.OnExecuted += () => enemyRiflePlayedAtAttackEvent = Voice(rifle, true) != null;
             Check(enemyHitscanAction.TryStartFor(alternateTarget), "enemy hitscan restarts after failed windup");
@@ -297,10 +295,10 @@ namespace ProjectU.Editor
             Check(combat.TryStartAction(PlayerActionSlot.Ultimate), "charged ultimate accepts");
             yield return new WaitForSeconds(0.8f);
             Check(Voice(ultimate, false) != null, "overclock effect activation plays 2D");
-            ultimateAction.enabled = false;
+            ultimateAction.Enabled = false;
             yield return new WaitForSeconds(6.7f);
             Check(Voice(ultimateEnd, false) != null, "actual overclock expiration plays 2D even if the original action was disabled");
-            ultimateAction.enabled = true;
+            ultimateAction.Enabled = true;
 
             var grenadeAction = (SoilderSkill1Action)combat.GetAction(PlayerActionSlot.Skill1);
             var grenadeAttack = (ProjectileAttack)grenadeAction.Attack;
@@ -343,7 +341,7 @@ namespace ProjectU.Editor
             var striker = strikerObject.GetComponent<EnemyAI>();
             var strikerAudio = strikerObject.GetComponent<EnemySfx>();
             var strikerLanding = Assign(strikerAudio, "landing");
-            var strikerAttack = striker.GetComponent<EnemyMeleeAttack>();
+            var strikerAttack = striker.GetComponent<Combatant>().ActionContainer.GetAction<EnemyMeleeAttack>();
             var strikerPrepare = Assign(strikerAttack, "preparationSfx");
             var strikerDeath = Assign(strikerAudio, "death");
             inactiveParent.SetActive(true);
@@ -365,10 +363,10 @@ namespace ProjectU.Editor
             Check(!strikerObject.activeSelf && Voice(strikerDeath, true) != null, "death voice survives enemy deactivation");
 
             var gunner = enemies.First(enemy => enemy != null && enemy.GetComponent<Mortal>().HP > 0 &&
-                enemy.GetComponent<EnemyProjectileAttack>().enabled);
+                enemy.GetComponent<Combatant>().ActionContainer.GetAction<EnemyProjectileAttack>().Enabled);
             var gunnerAudio = gunner.GetComponent<EnemySfx>();
             var gunnerDeath = Assign(gunnerAudio, "death");
-            var gunnerAttack = gunner.GetComponent<EnemyProjectileAttack>();
+            var gunnerAttack = gunner.GetComponent<Combatant>().ActionContainer.GetAction<EnemyProjectileAttack>();
             var preparation = Assign(gunnerAttack, "preparationSfx");
             var gunnerProjectile = (ProjectileAttack)gunnerAttack.Attack;
             var gunnerData = Instantiate((ProjectileAttackData)gunnerProjectile.Data);
@@ -502,23 +500,23 @@ namespace ProjectU.Editor
             var striker = Asset<GameObject>("Prefabs/Enemies/Striker.prefab");
             CheckField(striker.GetComponent<EnemySfx>(), "landing", "EnemyLand");
             CheckField(striker.GetComponent<EnemySfx>(), "death", "EnemyDown");
-            CheckField(striker.GetComponent<EnemyMeleeAttack>(), "preparationSfx", "StrikerAttackReady");
+            CheckField(striker.GetComponent<Combatant>().ActionContainer.GetAction<EnemyMeleeAttack>(), "preparationSfx", "StrikerAttackReady");
             var strikerAttack = striker.GetComponent<UnitDataContainer>().UnitData.Attacks
                 .First(settings => settings.Data is MeleeAttackData).Data;
             CheckImportedClip(strikerAttack.ExecutionSfx, "StrikerAttackExecute");
             var gunner = Asset<GameObject>("Prefabs/Enemies/Gunner.prefab");
             CheckField(gunner.GetComponent<EnemySfx>(), "landing", "EnemyLand");
             CheckField(gunner.GetComponent<EnemySfx>(), "death", "EnemyDown");
-            CheckField(gunner.GetComponent<EnemyProjectileAttack>(), "preparationSfx", "GunnerAttackReady");
+            CheckField(gunner.GetComponent<Combatant>().ActionContainer.GetAction<EnemyProjectileAttack>(), "preparationSfx", "GunnerAttackReady");
             var gunnerAttack = gunner.GetComponent<UnitDataContainer>().UnitData.Attacks
                 .First(settings => settings.Data is ProjectileAttackData).Data;
             CheckImportedClip(gunnerAttack.ExecutionSfx, "GunnerAttackExecute");
             return footsteps;
         }
 
-        private void CheckField(UnityEngine.Object target, string field, string name)
+        private void CheckField(object target, string field, string name)
         {
-            var clip = (AudioClip)new SerializedObject(target).FindProperty(field).objectReferenceValue;
+            var clip = (AudioClip)PlayerActionValidationUtility.Read(target, field);
             CheckImportedClip(clip, name);
         }
 
@@ -528,9 +526,9 @@ namespace ProjectU.Editor
                 $"saved AudioClip resolves to {name}.wav");
         }
 
-        private AudioClip Assign(UnityEngine.Object target, string field)
+        private AudioClip Assign(object target, string field)
         {
-            AudioClip clip = AudioClip.Create(target.name + " " + field, 160000, 1, 8000, false);
+            AudioClip clip = AudioClip.Create(target.GetType().Name + " " + field, 160000, 1, 8000, false);
             PlayerActionValidationUtility.Set(target, field, clip);
             return clip;
         }

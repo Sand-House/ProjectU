@@ -1,11 +1,13 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
     // Shared adapter for actions whose current effect is an Attack.
+    [Serializable]
     public abstract class PlayerAttackActionBase : PlayerActionBase
     {
-        [SerializeField] private AttackBase attack;
+        [SerializeReference] private AttackBase attack;
         private Transform pendingOrigin;
         private bool fixedPosition;
         private Vector3 pendingPosition;
@@ -16,18 +18,18 @@ namespace ProjectU
         private float criticalMultiplierOverride;
         private int bonusEnemyPenetration;
 
-        public AttackBase Attack => attack;
+        public override AttackBase Attack => attack;
         public Transform Origin => attack != null ? attack.Origin : null;
         public Vector3 WorldAttackPosition => fixedPosition ? pendingPosition :
-            pendingOrigin != null ? pendingOrigin.position : Origin != null ? Origin.position : transform.position;
+            pendingOrigin != null ? pendingOrigin.position : Origin != null ? Origin.position : OwnerTransform?.position ?? Vector3.zero;
         public override bool IsAttackAction => true;
-        protected PlayerStat Stat => stat != null ? stat : (stat = GetComponent<PlayerStat>());
+        protected PlayerStat Stat => stat != null ? stat : (stat = GetOwnerComponent<PlayerStat>());
         public virtual float DamageMultiplier => Stat?.GetEffectiveValue(PlayerStatType.AttackMultiplier) ?? 1f;
         public override float SpeedMultiplier => (Stat?.GetEffectiveValue(PlayerStatType.AttackSpeed) ?? 1f) * base.SpeedMultiplier;
 
         public bool TryStart(Transform anchor, Vector3 point) => TryStart(ActionContext.Aim(anchor, point));
         public bool TryStart(Vector3 position, Vector3 point) => TryStart(ActionContext.Aim(position, point));
-        public bool TryStart(Vector3 point) => TryStart(transform, point);
+        public bool TryStart(Vector3 point) => TryStart(OwnerTransform, point);
 
         internal void ApplyDamageAugmentation(float amount, float criticalMultiplier)
         {
@@ -47,7 +49,7 @@ namespace ProjectU
 
         protected override bool CheckRequirements(in ActionContext request)
         {
-            if (attack == null || attack.gameObject != gameObject || !attack.IsConfiguredForExecution) return false;
+            if (attack == null || attack.OwningAction != this || !attack.IsConfiguredForExecution) return false;
             if (request.HasAimPoint && !AttackDataBase.IsFinite(request.AimPoint)) return false;
             if (request.HasPosition)
             {
@@ -80,7 +82,7 @@ namespace ProjectU
             if (!fixedPosition && pendingOrigin == null) return ActionResult.Failed;
             Vector3 position = fixedPosition ? pendingPosition : pendingOrigin.position;
             Vector3 point = Combat != null ? Combat.GetAimPoint() :
-                hasRequestedAim ? requestedAimPoint : position + transform.forward;
+                hasRequestedAim ? requestedAimPoint : position + OwnerTransform.forward;
             return attack.TryExecute(this, position, point, DamageMultiplier, flatDamage, criticalMultiplierOverride, bonusEnemyPenetration)
                 ? ActionResult.Completed : ActionResult.Failed;
         }

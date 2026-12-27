@@ -88,12 +88,18 @@ namespace ProjectU.Editor
             EnemyAI gunnerUpgrade = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.GunnerUpgradePrefabPath).GetComponent<EnemyAI>();
             Check(new SerializedObject(strikerPrefab.GetComponent<EnemyCombat>()).FindProperty("actions") == null,
                 "enemy combat action order is runtime data only");
+            foreach (EnemyAI enemyPrefab in new[] { strikerPrefab, gunnerPrefab, strikerUpgrade, gunnerUpgrade })
+            {
+                var inspector = new SerializedObject(enemyPrefab.GetComponent<EnemyActionContainer>());
+                Check(inspector.FindProperty("actions")?.arraySize == 2 && inspector.FindProperty("actionBindings") == null,
+                    enemyPrefab.name + " exposes two enemy actions and no player bindings");
+            }
             GameObject unconfigured = new GameObject("Enemy Combat Without Unit Data");
             fixtures.Add(unconfigured);
             unconfigured.SetActive(false);
             EnemyCombat unconfiguredCombat = unconfigured.AddComponent<EnemyCombat>();
-            unconfigured.AddComponent<EnemyMeleeAttack>();
-            unconfigured.AddComponent<EnemyProjectileAttack>();
+            PlayerActionValidationUtility.AddAction<EnemyMeleeAttack>(unconfigured, new MeleeAttack());
+            PlayerActionValidationUtility.AddAction<EnemyProjectileAttack>(unconfigured, new ProjectileAttack());
             Check(unconfigured.GetComponent<UnitDataContainer>() != null, "enemy combat requires a unit data container");
             unconfigured.SetActive(true);
             Check(!unconfiguredCombat.enabled && unconfiguredCombat.Actions.Count == 0, "missing unit data prevents combat initialization");
@@ -120,7 +126,7 @@ namespace ProjectU.Editor
             configuration.FindProperty("projectilePool").objectReferenceValue = emptyPool;
             configuration.ApplyModifiedPropertiesWithoutUndo();
             Check(mixedManager.TrySpawnWave(mixedWave, out EnemyAI[] mixedEnemies) && mixedEnemies.Length == 4 && emptyPool.TotalCount > 0 &&
-                mixedEnemies.Count(enemy => enemy.GetComponent<ProjectileAttack>().Pool == emptyPool) == 2,
+                mixedEnemies.Count(enemy => ((ProjectileAttack)enemy.GetComponent<EnemyActionContainer>().GetAction<EnemyProjectileAttack>().Attack).Pool == emptyPool) == 2,
                 "mixed wave registers the projectile in an empty pool and binds both shooters");
             Check(mixedEnemies.All(UsesUnitActions), "spawned combat actions are derived from the unit data attack assets in order");
             foreach (EnemyAI enemy in mixedEnemies)

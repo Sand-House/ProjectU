@@ -22,7 +22,7 @@ namespace ProjectU
             tracer.gameObject.layer = gameObject.layer;
         }
 
-        internal override bool TryBegin(Component source)
+        internal override bool TryBegin(object source)
         {
             if (!(source is HitscanAttack rifle) || rifle.LastShotDirection == Vector3.zero) return false;
 

@@ -3,20 +3,24 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    [DisallowMultipleComponent, RequireComponent(typeof(Combatant), typeof(UnitDataContainer))]
+    [DisallowMultipleComponent, RequireComponent(typeof(Combatant), typeof(UnitDataContainer), typeof(EnemyActionContainer))]
     public sealed class EnemyCombat : MonoBehaviour
     {
+        private Combatant owner;
         private EnemyActionBase[] actions = Array.Empty<EnemyActionBase>();
         public System.Collections.Generic.IReadOnlyList<EnemyActionBase> Actions => actions;
         internal bool IsInitialized { get; private set; }
 
         private void Awake()
         {
+            owner = GetComponent<Combatant>();
             EnemyUnitData unit = TryGetComponent(out UnitDataContainer container) ? container.UnitData : null;
-            if (unit == null || !unit.TryValidate(out _) || !TryGetComponent(out EnemyMeleeAttack melee) ||
-                !TryGetComponent(out EnemyProjectileAttack projectile))
+            EnemyMeleeAttack melee = owner.GetAction<EnemyMeleeAttack>();
+            EnemyProjectileAttack projectile = owner.GetAction<EnemyProjectileAttack>();
+            if (unit == null || !unit.TryValidate(out _) || !owner.OwnsAction(melee) || !owner.OwnsAction(projectile) ||
+                !(melee.Attack is MeleeAttack) || !(projectile.Attack is ProjectileAttack))
             {
-                Debug.LogError("EnemyCombat requires valid EnemyUnitData and both attack components.", this);
+                Debug.LogError("EnemyCombat requires valid EnemyUnitData and both owned attacks.", this);
                 enabled = false;
                 return;
             }
@@ -43,7 +47,7 @@ namespace ProjectU
             for (int index = 0; index < actions.Length; index++)
             {
                 EnemyActionBase action = actions[index];
-                if (action != null && action.isActiveAndEnabled && action.IsInPosition(target)) return index;
+                if (action != null && action.IsAvailable && action.IsInPosition(target)) return index;
             }
             return -1;
         }
@@ -65,7 +69,7 @@ namespace ProjectU
         public void CancelAll(ActionCancelReason reason)
         {
             // Include unbound actions so death/teardown cannot leave a direct request alive.
-            foreach (EnemyActionBase action in GetComponents<EnemyActionBase>()) action.CancelAndClear(reason);
+            if (owner != null) owner.ActionContainer?.CancelAll(reason);
         }
         private void OnDisable() => CancelAll(ActionCancelReason.Disabled);
     }

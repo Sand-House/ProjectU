@@ -1,13 +1,15 @@
+using System;
 using UnityEngine;
 
 namespace ProjectU
 {
     // The same adapter accepts melee, hitscan and projectile executors.
+    [Serializable]
     public class EnemyAttackAction : EnemyActionBase
     {
         private const float MinAttackDistance = 0.1f;
 
-        [SerializeField] private AttackBase attack;
+        [SerializeReference] private AttackBase attack;
         [SerializeField, Min(MinAttackDistance), Tooltip("Used by ranged attacks. Melee reads its actual attack volume.")]
         private float attackDistance = 10f;
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
@@ -19,24 +21,18 @@ namespace ProjectU
         private EnemyUnitData unitData;
         private long preparationPlayback;
         protected EnemyUnitData UnitData => unitData;
-        public AttackBase Attack => attack;
+        public override AttackBase Attack => attack;
         public bool UseAttackAlert => useAttackAlert;
         public float AttackMultiplier => unitData != null ? unitData.AttackMultiplier : 1f;
         public override bool IsAttackAction => true;
         public override float SpeedMultiplier => (unitData != null ? unitData.AttackSpeed : 1f) * base.SpeedMultiplier;
-        private bool HasConfiguredAttack => attack != null && attack.gameObject == gameObject &&
+        private bool HasConfiguredAttack => attack != null && attack.OwningAction == this &&
             attack.IsConfiguredForExecution && attack.Origin != null &&
             (UnitData == null || attack.Data.Damage == EnemyUnitData.BaseAttackDamage);
 
-        protected virtual void Awake()
+        protected override void Initialize()
         {
-            if (TryGetComponent(out UnitDataContainer container)) unitData = container.UnitData;
-        }
-
-        protected void ConfigureAttack(AttackBase executor, EnemyUnitData.AttackSettings settings)
-        {
-            attack = executor;
-            ConfigureAction(settings);
+            unitData = GetOwnerComponent<UnitDataContainer>()?.UnitData;
         }
 
         public override bool IsInPosition(Combatant candidate)
@@ -44,13 +40,13 @@ namespace ProjectU
             if (!base.IsInPosition(candidate) || !HasConfiguredAttack) return false;
             Vector3 origin = attack.Origin.position;
             if (attack is MeleeAttack melee)
-                return melee.CanReach(candidate, origin, transform.forward);
+                return melee.CanReach(candidate, origin, OwnerTransform.forward);
             Vector3 targetPoint = EnemySensor.TargetPoint(candidate);
             Vector3 delta = targetPoint - origin;
             float distance = unitData != null ? unitData.ProjectileRange : attackDistance;
             if (delta.sqrMagnitude > distance * distance) return false;
             float tolerance = unitData != null ? unitData.FacingTolerance : facingTolerance;
-            if (Vector3.Angle(transform.forward, Vector3.ProjectOnPlane(delta, Vector3.up)) > tolerance) return false;
+            if (Vector3.Angle(OwnerTransform.forward, Vector3.ProjectOnPlane(delta, Vector3.up)) > tolerance) return false;
             return !WorldObstruction.IsBlocked(origin, targetPoint, unitData != null ? unitData.ObstructionMask : obstructionMask);
         }
 
@@ -62,7 +58,7 @@ namespace ProjectU
             => base.CheckRequirements(request) && HasConfiguredAttack;
         protected override void OnAccepted(in ActionContext request)
         {
-            committedDirection = transform.forward;
+            committedDirection = OwnerTransform.forward;
             preparationPlayback = SfxPlayer.Play3D(preparationSfx, attack.Origin.position);
         }
         protected override ActionResult ExecuteCore(in ActionContext request)
@@ -84,7 +80,7 @@ namespace ProjectU
             Vector3 aim = GetAimPoint(origin, Target);
             origin = attack.GetExecutionOrigin(origin);
             Vector3 direction = aim - origin;
-            if (direction.sqrMagnitude < AttackBase.MinDirectionSqrMagnitude) direction = transform.forward;
+            if (direction.sqrMagnitude < AttackBase.MinDirectionSqrMagnitude) direction = OwnerTransform.forward;
             direction.Normalize();
 
             if (attack is MeleeAttack melee && melee.Data is MeleeAttackData meleeData)
@@ -108,11 +104,11 @@ namespace ProjectU
             return false;
         }
 
-        protected override void LateUpdate()
+        internal override void TickLate()
         {
             // The execution frame samples 100%; recovery hides the alert on the next tick.
             UpdateAttackAlert();
-            base.LateUpdate();
+            base.TickLate();
         }
 
         private void UpdateAttackAlert()
@@ -124,7 +120,7 @@ namespace ProjectU
                 return;
             }
 
-            if (attackAlert == null) attackAlert = new AttackAlert(transform);
+            if (attackAlert == null) attackAlert = new AttackAlert(OwnerTransform);
             attackAlert.Show(area, WindupProgress);
         }
 
@@ -160,11 +156,11 @@ namespace ProjectU
             StopPreparation();
         }
 
-        private void OnDestroy() => attackAlert?.Dispose();
+        protected override void OnDestroy() => attackAlert?.Dispose();
 
-        protected override void OnValidate()
+        internal override void Validate()
         {
-            base.OnValidate();
+            base.Validate();
             attackDistance = AttackDataBase.FiniteAtLeast(attackDistance, MinAttackDistance);
             facingTolerance = Mathf.Clamp(AttackDataBase.FiniteAtLeast(facingTolerance, 0f), 0f, 180f);
         }

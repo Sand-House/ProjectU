@@ -157,7 +157,7 @@ namespace ProjectU.Editor
                 stageTargets.Contains(player.GetComponent<PlayerCombat>()) && stageTargets.Contains(player.GetComponent<PlayerAnimationBase>()) &&
                 stageTargets.Contains(player.GetComponent<PlayerInputReader>()) && stageTargets.Contains(player),
                 "player components subscribe their own handlers directly to the stage event");
-            Check(player.GetComponents<PlayerActionBase>().All(action => stageTargets.Contains(action)),
+            Check(player.GetComponent<Combatant>().ActionContainer.OwnedActions.All(action => stageTargets.Contains(action)),
                 "each player action owns its own stage reset subscription");
             int protectedHP = health.HP;
             health.TakeDamage(int.MaxValue, null);
@@ -517,12 +517,12 @@ namespace ProjectU.Editor
             Check(grenade.CooldownRemaining > 0f, "cooldown exists before action unsubscribe");
             PlayerAnimationBase animation = player.GetComponent<PlayerAnimationBase>();
             animation.enabled = false;
-            grenade.enabled = false;
+            grenade.Enabled = false;
             foreach (EnemyAI enemy in Enemies()) enemy.GetComponent<Mortal>().Dead();
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(grenade.CooldownRemaining > 0f && game.State == StageState.AfterStage,
                 "disabled action receives no hidden aggregate reset");
-            grenade.enabled = true;
+            grenade.Enabled = true;
             Check(grenade.CooldownRemaining == 0f && grenade.Phase == ActionPhase.Ready,
                 "reenabled action catches up its missed clear exactly once");
             Check(game.CancelRewardSelection(game.PendingRewardId), "fixture releases reward input gate");
@@ -534,8 +534,8 @@ namespace ProjectU.Editor
             for (int frame = 0; frame < 40 && primaryFire.IsActive; frame++) yield return null;
             Check(combat.TryStartAction(PlayerActionSlot.Skill1), "free AfterStage can earn a new cooldown");
             for (int frame = 0; frame < 3; frame++) yield return null;
-            grenade.enabled = false;
-            grenade.enabled = true;
+            grenade.Enabled = false;
+            grenade.Enabled = true;
             Check(grenade.CooldownRemaining > 0f, "same-clear action reenable preserves newly earned cooldown");
             Check(combat.TryReload() && combat.IsReloading, "live reload starts while animation has a missed clear");
             animation.enabled = true;

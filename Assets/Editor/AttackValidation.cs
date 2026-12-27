@@ -116,8 +116,8 @@ namespace ProjectU.Editor
             while (crowdControl.MoveNext()) yield return crowdControl.Current;
             var bare = new GameObject("Required Components");
             bare.transform.SetParent(root.transform, false);
-            bare.AddComponent<HitscanAttack>();
-            Check(bare.GetComponent<Combatant>() != null && bare.GetComponent<Mortal>() != null, "inherited component requirements");
+            PlayerActionValidationUtility.CreateAttack<HitscanAttack>(bare);
+            Check(bare.GetComponent<Combatant>() != null && bare.GetComponent<Mortal>() != null, "attack fixture includes the container and combatant requirements");
             HitscanAttackData rifle = Data<HitscanAttackData>(10f);
             Set(rifle, "windupTime", 0.08f);
             Set(rifle, "recoveryTime", 0.12f);
@@ -140,8 +140,8 @@ namespace ProjectU.Editor
                 "debug line skips ally and stops at first target surface with zero penetration");
             Check(PlayerActionValidationUtility.For(attack).CooldownRemaining > 0f && !PlayerActionValidationUtility.For(attack).CanStart && PlayerActionValidationUtility.For(attack).Phase == ActionPhase.Recovery,
                 "execution starts cooldown and recovery together");
-            PlayerActionValidationUtility.For(attack).enabled = false;
-            PlayerActionValidationUtility.For(attack).enabled = true;
+            PlayerActionValidationUtility.For(attack).Enabled = false;
+            PlayerActionValidationUtility.For(attack).Enabled = true;
             Check(!PlayerActionValidationUtility.For(attack).CanStart, "disable does not reset executed cooldown");
             float remaining = PlayerActionValidationUtility.For(attack).CooldownRemaining;
             Time.timeScale = 0f;
@@ -456,8 +456,8 @@ namespace ProjectU.Editor
             cancel.OnExecuted += () => executed++;
             PlayerActionValidationUtility.For(cancel).OnCancelled += reason => cancelled++;
             PlayerActionValidationUtility.For(cancel).TryStart();
-            PlayerActionValidationUtility.For(cancel).enabled = false;
-            PlayerActionValidationUtility.For(cancel).enabled = true;
+            PlayerActionValidationUtility.For(cancel).Enabled = false;
+            PlayerActionValidationUtility.For(cancel).Enabled = true;
             yield return new WaitForSeconds(0.12f);
             Check(executed == 0 && cancelled == 1 && PlayerActionValidationUtility.For(cancel).CanStart, "disable cancels pending windup");
             PlayerActionValidationUtility.For(cancel).TryStart();
@@ -682,7 +682,7 @@ namespace ProjectU.Editor
             PlayerAttackActionBase lineAction = PlayerActionValidationUtility.For(lineAttack);
             Check(lineAction.TryStart(), "runtime line shot accepted");
             yield return null;
-            LineRenderer[] lines = lineAttack.GetComponentsInChildren<LineRenderer>();
+            LineRenderer[] lines = lineSource.GetComponentsInChildren<LineRenderer>();
             Check(lines.Length == 1 && lines[0].enabled && lines[0].useWorldSpace &&
                 Vector3.Distance(lines[0].GetPosition(0), lineAttack.LastAttackPosition) < 0.001f &&
                 Vector3.Distance(lines[0].GetPosition(1), lineAttack.LastShotEndPoint) < 0.001f,
@@ -699,7 +699,7 @@ namespace ProjectU.Editor
             lineSource.transform.rotation = Quaternion.Euler(0f, 15f, 0f);
             Check(lineAction.TryStart(), "second overlapping runtime line shot accepted");
             yield return null;
-            lines = lineAttack.GetComponentsInChildren<LineRenderer>();
+            lines = lineSource.GetComponentsInChildren<LineRenderer>();
             Check(lines.Length == 2 && lines[0].enabled && lines[1].enabled &&
                 lines[0].GetPosition(0) == firstStart && lines[0].GetPosition(1) == firstEnd,
                 "consecutive shots coexist and old trajectory stays fixed when owner moves");
@@ -711,11 +711,11 @@ namespace ProjectU.Editor
             Check(!lines[0].enabled && !lines[1].enabled, "runtime lines expire after configured game time");
             Check(lineAction.TryStart(), "expired runtime line can be reused");
             yield return null;
-            Check(lineAttack.GetComponentsInChildren<LineRenderer>().Length == 2 && lines[0].enabled,
+            Check(lineSource.GetComponentsInChildren<LineRenderer>().Length == 2 && lines[0].enabled,
                 "expired line renderer is reused without allocating another object");
-            lineAttack.enabled = false;
+            lineAttack.Enabled = false;
             Check(!lines[0].enabled && !lines[1].enabled, "disabling hitscan immediately clears runtime lines");
-            lineAttack.enabled = true;
+            lineAttack.Enabled = true;
             Set(lineAttack, "drawDebugLine", false);
             Check(lineAction.TryStart(), "debug display disabled still accepts attacks");
             yield return null;
@@ -729,7 +729,7 @@ namespace ProjectU.Editor
             yield return null;
             Check(zeroDurationVisible && !lines[0].enabled, "zero duration line displays firing frame then expires");
             Material lineMaterial = lines[0].sharedMaterial;
-            Destroy(lineAttack);
+            PlayerActionValidationUtility.RemoveAction(lineAction);
             yield return null;
             yield return null;
             Check(lines[0] == null && lines[1] == null && lineMaterial == null,
@@ -824,9 +824,9 @@ namespace ProjectU.Editor
             return data;
         }
 
-        private T Attack<T>(Combatant unit, AttackDataBase data) where T : AttackBase
+        private T Attack<T>(Combatant unit, AttackDataBase data) where T : AttackBase, new()
         {
-            T attack = unit.gameObject.AddComponent<T>();
+            T attack = PlayerActionValidationUtility.CreateAttack<T>(unit.gameObject);
             Set(attack, "data", data);
             return attack;
         }
@@ -880,7 +880,7 @@ namespace ProjectU.Editor
             return pool;
         }
 
-        private static void Set(UnityEngine.Object target, string name, object value)
+        private static void Set(object target, string name, object value)
         { PlayerActionValidationUtility.Set(target, name, value); }
 
         private void Check(bool condition, string message)

@@ -209,7 +209,7 @@ namespace ProjectU
             // A replacement in the same key slot may use a different animation.
             progress = 0f;
             if (!Combat.isActiveAndEnabled || !(Combat.GetAction(slot) is T action) ||
-                !action.isActiveAndEnabled || !action.Owner.IsAlive || action.Owner.IsGameplayBlocked ||
+                !action.IsAvailable || !action.Owner.IsAlive || action.Owner.IsGameplayBlocked ||
                 !action.IsActive) return false;
 
             if (activeCastState != state)

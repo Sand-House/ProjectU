@@ -6459,16 +6459,6 @@ GameObject:
   - component: {fileID: 1295477705}
   - component: {fileID: 1295477730}
   - component: {fileID: 1295477731}
-  - component: {fileID: 1295477706}
-  - component: {fileID: 1295477707}
-  - component: {fileID: 1295477708}
-  - component: {fileID: 1295477710}
-  - component: {fileID: 1295477711}
-  - component: {fileID: 1295477712}
-  - component: {fileID: 1295477713}
-  - component: {fileID: 1295477714}
-  - component: {fileID: 1295477715}
-  - component: {fileID: 1295477716}
   - component: {fileID: 1295477717}
   - component: {fileID: 1295477718}
   - component: {fileID: 1295477719}
@@ -6476,6 +6466,7 @@ GameObject:
   - component: {fileID: 2000040100}
   - component: {fileID: 299244826}
   - component: {fileID: 1295477732}
+  - component: {fileID: 1295477724}
   m_Layer: 2
   m_Name: Player
   m_TagString: Player
@@ -6635,28 +6626,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 810bdef62c39a4b4c94901ea221cd967, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.PlayerCombat
-  actionBindings:
-  - slot: 0
-    action: {fileID: 1295477710}
-    replacements: []
-  - slot: 1
-    action: {fileID: 1295477711}
-    replacements: []
-  - slot: 2
-    action: {fileID: 1295477712}
-    replacements: []
-  - slot: 3
-    action: {fileID: 1295477713}
-    replacements: []
-  - slot: 4
-    action: {fileID: 1295477714}
-    replacements: []
-  - slot: 5
-    action: {fileID: 1295477715}
-    replacements: []
-  - slot: 6
-    action: {fileID: 1295477716}
-    replacements: []
   aimCamera: {fileID: 330585545}
   aimDistance: 100
 --- !u!114 &1295477700
@@ -6798,7 +6767,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.Combatant
   faction: 0
   requireHitbox: 0
---- !u!114 &1295477706
+--- !u!114 &1295477724
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -6807,190 +6776,149 @@ MonoBehaviour:
   m_GameObject: {fileID: 1295477691}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0fe0ec2ecb734995b5e51e33570b5a5a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.HitscanAttack
-  origin: {fileID: 962656585}
-  data: {fileID: 11400000, guid: 21ed73ba690e4a37ad423753e1ca2d3b, type: 2}
-  drawDebugLine: 0
-  debugLineColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-  debugLineDuration: 0.1
-  debugLineWidth: 0.02
---- !u!114 &1295477707
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb133c2c3d164cb098ba3c0cb9b6ea56, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileAttack
-  origin: {fileID: 962656585}
-  data: {fileID: 11400000, guid: 443eb90971e3477b933a3d16f7a251f5, type: 2}
-  pool: {fileID: 264866010}
---- !u!114 &1295477708
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb133c2c3d164cb098ba3c0cb9b6ea56, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileAttack
-  origin: {fileID: 962656585}
-  data: {fileID: 11400000, guid: e808468d11b9465291185ead6685d65c, type: 2}
-  pool: {fileID: 264866010}
---- !u!114 &1295477710
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ee01cd47e15b4b1dbef244464ad003c2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderPrimaryFireAction
-  windupTime: 0
-  recoveryTime: 0.125
-  cooldown: 0
-  requiresGrounded: 0
-  canMove: 1
-  actionIcon: {fileID: 21300000, guid: dbafcf03b04361d408a5d0a5e751ece0, type: 3}
-  repeatWhileHeld: 1
-  attack: {fileID: 1295477706}
---- !u!114 &1295477711
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c399526b8bcb4516bb706ca91d398de3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderSecondaryFireAction
-  windupTime: 0
-  recoveryTime: 0
-  cooldown: 0
-  requiresGrounded: 0
-  canMove: 1
-  actionIcon: {fileID: 21300000, guid: b97c232876ad2a74e93b2c4e44272d45, type: 3}
-  repeatWhileHeld: 0
-  adsEnter: {fileID: 0}
-  adsExit: {fileID: 0}
---- !u!114 &1295477712
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ce0527975d634a7c96461c10873c27c0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderSkill1Action
-  windupTime: 0
-  recoveryTime: 1
-  cooldown: 6
-  requiresGrounded: 0
-  canMove: 1
-  actionIcon: {fileID: 21300000, guid: 082fbe2f1f8a2cc4fa6950e5f1854dc2, type: 3}
-  repeatWhileHeld: 0
-  attack: {fileID: 1295477708}
---- !u!114 &1295477713
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 782fd1991a6840c4a97af7a2c5965999, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderSkill2Action
-  windupTime: 0.48
-  recoveryTime: 0.62
-  cooldown: 15
-  requiresGrounded: 1
-  canMove: 1
-  actionIcon: {fileID: 21300000, guid: b75fab3d81260b948a7d9e602669832c, type: 3}
-  repeatWhileHeld: 0
-  firstAid: {fileID: 8300000, guid: 0aac72c48027bda4aad12e0ec1c96338, type: 3}
---- !u!114 &1295477714
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 94bb96d772a3422695803a13199ab04c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderUltimateAction
-  windupTime: 0.3
-  recoveryTime: 0.4
-  cooldown: 0
-  requiresGrounded: 0
-  canMove: 0
-  actionIcon: {fileID: 21300000, guid: 71c2ae96365b5414799a7c4e672674b9, type: 3}
-  repeatWhileHeld: 0
-  overclockActivate: {fileID: 8300000, guid: 6911535b40fdd334fa737c549e660caa, type: 3}
-  overclockEnd: {fileID: 8300000, guid: 24d34af93b080bb4ab62445d9f2af205, type: 3}
---- !u!114 &1295477715
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 19dd2c6ff7ca443ea445703037a6ed6f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderDashAction
-  windupTime: 0
-  recoveryTime: 0.12
-  cooldown: 0
-  requiresGrounded: 1
-  canMove: 1
-  actionIcon: {fileID: 21300000, guid: 79d6b3dc314edf940bf6d6e2dea09e69, type: 3}
-  repeatWhileHeld: 0
-  staminaCost: 25
-  dashSfx: {fileID: 8300000, guid: f3b133290aa7138428be95ca24da2ff2, type: 3}
---- !u!114 &1295477716
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1295477691}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d6bc1ded7e734b54bd4099cd4372a006, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderReloadAction
-  windupTime: 0
-  recoveryTime: 0
-  cooldown: 0
-  requiresGrounded: 0
-  canMove: 1
-  actionIcon: {fileID: 21300000, guid: 1e523207243c0534583e707d5761bd6a, type: 3}
-  repeatWhileHeld: 0
-  magazineRemove: {fileID: 8300000, guid: 805875c8dd68307418b9cefaed1b5a93, type: 3}
-  magazineInsert: {fileID: 8300000, guid: 8353aeb67332bf344ab64eacfbbdd6f7, type: 3}
-  reloadComplete: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 3dfa537d4a174d2bbc21cd1eb129b30b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.PlayerActionContainer
+  actionBindings:
+  - slot: 0
+    action:
+      rid: 1295477710
+    replacements: []
+  - slot: 1
+    action:
+      rid: 1295477711
+    replacements: []
+  - slot: 2
+    action:
+      rid: 1295477712
+    replacements: []
+  - slot: 3
+    action:
+      rid: 1295477713
+    replacements: []
+  - slot: 4
+    action:
+      rid: 1295477714
+    replacements: []
+  - slot: 5
+    action:
+      rid: 1295477715
+    replacements: []
+  - slot: 6
+    action:
+      rid: 1295477716
+    replacements: []
+  references:
+    version: 2
+    RefIds:
+    - rid: 1295477710
+      type: {class: SoilderPrimaryFireAction, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0
+        recoveryTime: 0.125
+        cooldown: 0
+        requiresGrounded: 0
+        canMove: 1
+        actionIcon: {fileID: 21300000, guid: dbafcf03b04361d408a5d0a5e751ece0, type: 3}
+        repeatWhileHeld: 1
+        attack:
+          rid: 1295477706
+    - rid: 1295477711
+      type: {class: SoilderSecondaryFireAction, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0
+        recoveryTime: 0
+        cooldown: 0
+        requiresGrounded: 0
+        canMove: 1
+        actionIcon: {fileID: 21300000, guid: b97c232876ad2a74e93b2c4e44272d45, type: 3}
+        repeatWhileHeld: 0
+        adsEnter: {fileID: 0}
+        adsExit: {fileID: 0}
+    - rid: 1295477712
+      type: {class: SoilderSkill1Action, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0
+        recoveryTime: 1
+        cooldown: 6
+        requiresGrounded: 0
+        canMove: 1
+        actionIcon: {fileID: 21300000, guid: 082fbe2f1f8a2cc4fa6950e5f1854dc2, type: 3}
+        repeatWhileHeld: 0
+        attack:
+          rid: 1295477708
+    - rid: 1295477713
+      type: {class: SoilderSkill2Action, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0.48
+        recoveryTime: 0.62
+        cooldown: 15
+        requiresGrounded: 1
+        canMove: 1
+        actionIcon: {fileID: 21300000, guid: b75fab3d81260b948a7d9e602669832c, type: 3}
+        repeatWhileHeld: 0
+        firstAid: {fileID: 8300000, guid: 0aac72c48027bda4aad12e0ec1c96338, type: 3}
+    - rid: 1295477714
+      type: {class: SoilderUltimateAction, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0.3
+        recoveryTime: 0.4
+        cooldown: 0
+        requiresGrounded: 0
+        canMove: 0
+        actionIcon: {fileID: 21300000, guid: 71c2ae96365b5414799a7c4e672674b9, type: 3}
+        repeatWhileHeld: 0
+        overclockActivate: {fileID: 8300000, guid: 6911535b40fdd334fa737c549e660caa, type: 3}
+        overclockEnd: {fileID: 8300000, guid: 24d34af93b080bb4ab62445d9f2af205, type: 3}
+    - rid: 1295477715
+      type: {class: SoilderDashAction, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0
+        recoveryTime: 0.12
+        cooldown: 0
+        requiresGrounded: 1
+        canMove: 1
+        actionIcon: {fileID: 21300000, guid: 79d6b3dc314edf940bf6d6e2dea09e69, type: 3}
+        repeatWhileHeld: 0
+        staminaCost: 25
+        dashSfx: {fileID: 8300000, guid: f3b133290aa7138428be95ca24da2ff2, type: 3}
+    - rid: 1295477716
+      type: {class: SoilderReloadAction, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        windupTime: 0
+        recoveryTime: 0
+        cooldown: 0
+        requiresGrounded: 0
+        canMove: 1
+        actionIcon: {fileID: 21300000, guid: 1e523207243c0534583e707d5761bd6a, type: 3}
+        repeatWhileHeld: 0
+        magazineRemove: {fileID: 8300000, guid: 805875c8dd68307418b9cefaed1b5a93, type: 3}
+        magazineInsert: {fileID: 8300000, guid: 8353aeb67332bf344ab64eacfbbdd6f7, type: 3}
+        reloadComplete: {fileID: 0}
+    - rid: 1295477706
+      type: {class: HitscanAttack, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        origin: {fileID: 962656585}
+        data: {fileID: 11400000, guid: 21ed73ba690e4a37ad423753e1ca2d3b, type: 2}
+        drawDebugLine: 0
+        debugLineColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+        debugLineDuration: 0.1
+        debugLineWidth: 0.02
+    - rid: 1295477708
+      type: {class: ProjectileAttack, ns: ProjectU, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        origin: {fileID: 962656585}
+        data: {fileID: 11400000, guid: e808468d11b9465291185ead6685d65c, type: 2}
+        pool: {fileID: 264866010}
 --- !u!114 &1295477717
 MonoBehaviour:
   m_ObjectHideFlags: 0

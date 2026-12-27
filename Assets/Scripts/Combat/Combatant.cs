@@ -13,13 +13,18 @@ namespace ProjectU
     {
         [SerializeField] private Faction faction = Faction.Enemy;
         [SerializeField, Tooltip("Only colliders with an explicit Hitbox receive damage.")] private bool requireHitbox;
+        private ActionContainerBase actionContainer;
         private Mortal mortal;
         private CrowdControl crowdControl;
-        private readonly List<ActionBase> actions = new List<ActionBase>();
         private readonly List<MonoBehaviour> modifiers = new List<MonoBehaviour>();
 
         public Faction Faction { get => faction; set => faction = value; }
         public bool RequireHitbox => requireHitbox;
+        public ActionContainerBase ActionContainer => actionContainer != null ? actionContainer :
+            (actionContainer = GetComponent<ActionContainerBase>());
+        internal IReadOnlyList<ActionBase> OwnedActions => ActionContainer != null ? ActionContainer.OwnedActions : Array.Empty<ActionBase>();
+        internal TAction GetAction<TAction>() where TAction : ActionBase => ActionContainer?.GetAction<TAction>();
+        internal bool OwnsAction(ActionBase action) => action != null && action.Owner == this;
         public Mortal Mortal
         {
             get
@@ -68,8 +73,7 @@ namespace ProjectU
         {
             get
             {
-                GetComponents(actions);
-                foreach (ActionBase action in actions)
+                foreach (ActionBase action in OwnedActions)
                     if (action.IsAttackAction && action.IsDelayLocked) return true;
                 return false;
             }
@@ -79,8 +83,7 @@ namespace ProjectU
         {
             get
             {
-                GetComponents(actions);
-                foreach (ActionBase action in actions)
+                foreach (ActionBase action in OwnedActions)
                     if (action.IsDelayLocked) return true;
                 return false;
             }
@@ -91,8 +94,7 @@ namespace ProjectU
             get
             {
                 if (IsStunned) return true;
-                GetComponents(actions);
-                foreach (ActionBase action in actions)
+                foreach (ActionBase action in OwnedActions)
                     if (action.BlocksMovement) return true;
                 return false;
             }
@@ -100,8 +102,7 @@ namespace ProjectU
 
         internal bool BlocksAction(PlayerActionSlot slot, bool ignoreDelay, PlayerActionBase except = null)
         {
-            GetComponents(actions);
-            foreach (ActionBase action in actions)
+            foreach (ActionBase action in OwnedActions)
                 if (action != except && !(ignoreDelay && action.IsDelayLocked) &&
                     (action is PlayerActionBase player ? player.Blocks(slot) : action.IsDelayLocked)) return true;
             return false;
@@ -109,16 +110,14 @@ namespace ProjectU
 
         internal bool BlocksAction(ActionBase requested, bool ignoreDelay, ActionBase except = null)
         {
-            GetComponents(actions);
-            foreach (ActionBase action in actions)
+            foreach (ActionBase action in OwnedActions)
                 if (action != except && !(ignoreDelay && action.IsDelayLocked) && action.Blocks(requested)) return true;
             return false;
         }
 
         internal bool IsDelayBlocking(PlayerActionSlot slot)
         {
-            GetComponents(actions);
-            foreach (ActionBase action in actions)
+            foreach (ActionBase action in OwnedActions)
                 if (action.IsDelayLocked && (action is PlayerActionBase player ? player.Blocks(slot) : true)) return true;
             return false;
         }

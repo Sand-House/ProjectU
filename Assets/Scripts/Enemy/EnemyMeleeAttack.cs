@@ -1,27 +1,31 @@
-using UnityEngine;
+using System;
 
 namespace ProjectU
 {
-    [RequireComponent(typeof(MeleeAttack))]
+    [Serializable]
     public sealed class EnemyMeleeAttack : EnemyAttackAction
     {
-        protected override void Awake()
+        protected override void Initialize()
         {
-            base.Awake();
+            base.Initialize();
             EnemyUnitData unit = UnitData;
             if (unit == null) return;
 
             EnemyUnitData.AttackSettings settings = unit.FindAttack<MeleeAttackData>();
             if (settings == null)
             {
-                enabled = false;
+                Enabled = false;
                 return;
             }
 
-            var melee = GetComponent<MeleeAttack>();
+            if (!(Attack is MeleeAttack melee))
+            {
+                Enabled = false;
+                return;
+            }
             melee.SetData((MeleeAttackData)settings.Data);
-            ConfigureAttack(melee, settings);
-            enabled = true;
+            ConfigureAction(settings);
+            Enabled = true;
         }
     }
 }

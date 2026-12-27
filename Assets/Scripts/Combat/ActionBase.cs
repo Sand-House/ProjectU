@@ -13,10 +13,10 @@ namespace ProjectU
     }
 
     // Only actions own request timing. Attack is a synchronous effect executor.
-    [DefaultExecutionOrder(110)]
-    [RequireComponent(typeof(Combatant))]
-    public abstract class ActionBase : MonoBehaviour
+    [Serializable]
+    public abstract class ActionBase
     {
+        [SerializeField] private bool enabled = true;
         [SerializeField, Min(0f)] private float windupTime;
         [SerializeField, Min(0f)] private float recoveryTime;
         [SerializeField, Min(0f)] private float cooldown;
@@ -25,7 +25,7 @@ namespace ProjectU
         [SerializeField, Tooltip("Allow normal movement and jumping during windup, active execution and recovery.")]
         private bool canMove = true;
 
-        private Combatant owner;
+        private bool activated;
         private bool pending, active, recoveryPending, completionPending;
         private bool executing;
         private double windupStartedAt, executeAt, recoveryEndsAt, cooldownEndsAt;
@@ -36,9 +36,23 @@ namespace ProjectU
         private IActionSettings actionSettings;
 
         public virtual bool IsAttackAction => false;
+        public virtual AttackBase Attack => null;
         protected virtual bool UsesDelayLock => true;
         protected virtual bool WaitForRecoveryTick => false;
-        public Combatant Owner => owner != null ? owner : (owner = GetComponent<Combatant>());
+        public ActionContainerBase Container { get; private set; }
+        public Combatant Owner => Container != null ? Container.Owner : null;
+        protected Transform OwnerTransform => Owner != null ? Owner.transform : null;
+        protected T GetOwnerComponent<T>() where T : Component => Owner != null ? Owner.GetComponent<T>() : null;
+        public bool Enabled
+        {
+            get => enabled;
+            set
+            {
+                enabled = value;
+                if (Container != null) SetContainerActive(Container.IsRunning);
+            }
+        }
+        public bool IsAvailable => activated && Container != null && Container.IsRunning && Owner != null;
         protected Combatant Target => context.Target;
         public float WindupTime => AttackDataBase.FiniteAtLeast(actionSettings?.WindupTime ?? windupTime, 0f);
         public float RecoveryTime => AttackDataBase.FiniteAtLeast(actionSettings?.RecoveryTime ?? recoveryTime, 0f);
@@ -62,7 +76,7 @@ namespace ProjectU
         public bool CanStart => CanStartWithContext(default);
         internal bool IsExecuting => executing;
         internal bool IsDelayLocked => UsesDelayLock && HasActionLock;
-        protected bool HasActionLock => isActiveAndEnabled && Owner != null && Owner.IsAlive &&
+        protected bool HasActionLock => IsAvailable && Owner.IsAlive &&
             (IsActive || lastBlockingFrame == Time.frameCount);
 
         public event Action OnStarted;
@@ -70,6 +84,38 @@ namespace ProjectU
         public event Action OnCompleted;
         public event Action OnFailed;
         public event Action<ActionCancelReason> OnCancelled;
+
+        internal void Attach(ActionContainerBase container)
+        {
+            Attack?.Attach(this);
+            Container = container;
+            Initialize();
+        }
+
+        internal void SetContainerActive(bool containerActive)
+        {
+            bool next = enabled && containerActive;
+            if (next == activated) return;
+            activated = next;
+            if (next) OnEnable();
+            else
+            {
+                OnDisable();
+                Attack?.Deactivate();
+            }
+        }
+
+        internal void Detach()
+        {
+            SetContainerActive(false);
+            OnDestroy();
+            Attack?.Detach();
+            Container = null;
+        }
+
+        protected virtual void Initialize() { }
+        internal virtual void TickLate() { }
+        protected virtual void OnDestroy() { }
 
         protected void ConfigureAction(IActionSettings settings)
         {
@@ -81,9 +127,9 @@ namespace ProjectU
         public bool CanStartWithContext(in ActionContext request) => Evaluate(request, false);
 
         protected bool Evaluate(in ActionContext request, bool ignoreDelay)
-            => isActiveAndEnabled && CanRequest &&
+            => IsAvailable && CanRequest &&
                 Time.timeScale > 0f && Time.deltaTime > 0f &&
-                Owner != null && Owner.IsAlive && !Owner.IsGameplayBlocked && !Owner.IsStunned && CooldownRemaining <= 0f &&
+                Owner.IsAlive && !Owner.IsGameplayBlocked && !Owner.IsStunned && CooldownRemaining <= 0f &&
                 (ignoreDelay ? (UsesDelayLock || (!pending && !active)) :
                     (!IsActive && lastBlockingFrame != Time.frameCount)) &&
                 MeetsGroundRequirement && CheckRequirements(request) && !Owner.BlocksAction(this, ignoreDelay);
@@ -121,8 +167,8 @@ namespace ProjectU
 
         protected void ProcessAction()
         {
-            if (!isActiveAndEnabled) return;
-            if (Owner == null || !Owner.IsAlive) { Cancel(ActionCancelReason.Death); return; }
+            if (!IsAvailable) return;
+            if (!Owner.IsAlive) { Cancel(ActionCancelReason.Death); return; }
             if (Owner.IsGameplayBlocked) { CancelAndClear(ActionCancelReason.StageTransition); return; }
             if (Owner.IsStunned) return;
             if (Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
@@ -141,11 +187,11 @@ namespace ProjectU
 
         private void ExecutePending()
         {
-            if (!pending || !isActiveAndEnabled || Time.timeScale <= 0f ||
+            if (!pending || !IsAvailable || Time.timeScale <= 0f ||
                 Time.timeAsDouble < executeAt) return;
             pending = false;
             lastBlockingFrame = Time.frameCount;
-            if (Owner == null || !Owner.IsAlive || Owner.IsGameplayBlocked || Owner.IsStunned || !MeetsGroundRequirement || !CheckExecutionRequirements(context) ||
+            if (!Owner.IsAlive || Owner.IsGameplayBlocked || Owner.IsStunned || !MeetsGroundRequirement || !CheckExecutionRequirements(context) ||
                 Owner.BlocksAction(this, false, this))
             {
                 completionPending = false;
@@ -158,7 +204,7 @@ namespace ProjectU
             ActionResult result;
             try { result = ExecuteCore(context); }
             finally { executing = false; }
-            if (result == ActionResult.Failed || !isActiveAndEnabled || Owner == null || !Owner.IsAlive)
+            if (result == ActionResult.Failed || !IsAvailable || !Owner.IsAlive)
             {
                 completionPending = false;
                 OnFailed?.Invoke();
@@ -263,13 +309,13 @@ namespace ProjectU
         {
             if (Owner != null)
             {
-                Owner.Mortal.OnDead -= HandleDeath;
-                Owner.CrowdControl.OnChanged -= HandleCrowdControlChanged;
+                if (Owner.Mortal != null) Owner.Mortal.OnDead -= HandleDeath;
+                if (Owner.CrowdControl != null) Owner.CrowdControl.OnChanged -= HandleCrowdControlChanged;
             }
             CancelAndClear(ActionCancelReason.Disabled);
         }
 
-        protected virtual void OnValidate()
+        internal virtual void Validate()
         {
             windupTime = AttackDataBase.FiniteAtLeast(windupTime, 0f);
             recoveryTime = AttackDataBase.FiniteAtLeast(recoveryTime, 0f);

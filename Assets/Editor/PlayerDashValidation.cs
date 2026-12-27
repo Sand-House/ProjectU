@@ -114,7 +114,7 @@ namespace ProjectU.Editor
             Animator animator = input.GetComponentInChildren<Animator>();
             Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             var settings = new SerializedObject(motor);
-            var dashAction = input.GetComponent<SoilderDashAction>();
+            var dashAction = input.GetComponent<Combatant>().ActionContainer.GetAction<SoilderDashAction>();
             float dashDuration = settings.FindProperty("dashDuration").floatValue;
             Check(Mathf.Approximately(input.GetComponent<PlayerStat>().DashDistance, ExpectedDashDistance) &&
                 Mathf.Approximately(dashDuration, ExpectedDashDuration) &&
@@ -416,10 +416,10 @@ namespace ProjectU.Editor
             Time.timeScale = 1f;
             while (motor.IsDashing) yield return null;
             Check(Mathf.Abs(input.transform.position.z - customDashStart.z - 3f) < 0.03f, "custom distance and longer duration");
-            remaining = motor.GetComponent<SoilderDashAction>().RecoveryRemaining;
+            remaining = motor.GetComponent<Combatant>().ActionContainer.GetAction<SoilderDashAction>().RecoveryRemaining;
             Time.timeScale = 0f;
             for (int i = 0; i < 4; i++) yield return null;
-            Check(motor.GetComponent<SoilderDashAction>().RecoveryRemaining == remaining && !motor.CanPerformActions && !motor.CanJump,
+            Check(motor.GetComponent<Combatant>().ActionContainer.GetAction<SoilderDashAction>().RecoveryRemaining == remaining && !motor.CanPerformActions && !motor.CanJump,
                 "pause freezes post-delay");
             Time.timeScale = 1f;
             while (!motor.CanPerformActions) yield return null;

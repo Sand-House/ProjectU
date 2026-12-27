@@ -101,7 +101,7 @@ namespace ProjectU.Editor
             var bindings = new List<PlayerActionBinding>(attacks.ActionBindings.Where(item => item.Attack != null).ToList());
             foreach (PlayerActionSlot slot in new[] { PlayerActionSlot.Skill2, PlayerActionSlot.Ultimate })
             {
-                var extra = input.gameObject.AddComponent<HitscanAttack>();
+                var extra = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(input.gameObject);
                 SetField(extra, "data", Instantiate((HitscanAttackData)bindings[0].Attack.Data));
                 var binding = new PlayerActionBinding();
                 SetField(binding, "slot", slot);
@@ -153,7 +153,7 @@ namespace ProjectU.Editor
                 (Dash, () => stamina.enabled = false, () => stamina.enabled = true, "disabled stamina"),
                 (Primary, () => SetField(attacks, "currentAmmo", 0), () => SetField(attacks, "currentAmmo", 29), "empty magazine"),
                 (Reload, () => SetField(attacks, "currentAmmo", attacks.MaxAmmo), () => SetField(attacks, "currentAmmo", 29), "full magazine"),
-                (Secondary, () => secondaryAttack.enabled = false, () => secondaryAttack.enabled = true, "disabled attack"),
+                (Secondary, () => secondaryAttack.Enabled = false, () => secondaryAttack.Enabled = true, "disabled attack"),
                 (Secondary, () => SetField(bindings[1], "origin", null), () => SetField(bindings[1], "origin", secondaryOrigin), "missing origin"),
                 (Secondary, () => secondaryAttack.Pool = null, () => secondaryAttack.Pool = secondaryPool, "unconfigured projectile"),
                 (Skill2, () => SetField(bindings[3].Action, "cooldownEndsAt", Time.timeAsDouble + 0.1d),

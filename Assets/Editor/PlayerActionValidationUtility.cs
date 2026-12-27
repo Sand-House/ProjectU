@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using UnityEditor;
 using UnityEngine;
 
 namespace ProjectU.Editor
@@ -27,46 +28,80 @@ namespace ProjectU.Editor
             if (!(combat.GetAction(PlayerActionSlot.SecondaryFire) is SoilderSecondaryFireAction)) return;
             bool wasEnabled = combat.enabled;
             combat.enabled = false;
-            ProjectileAttack attack = combat.GetComponents<ProjectileAttack>()
-                .Single(item => item.Data != null && item.Data.name == "TempSecondaryFire");
-            PlayerAttackActionBase action = Attach(attack, PlayerActionSlot.SecondaryFire, attack.Origin);
+            var grenade = (ProjectileAttack)combat.GetComponent<PlayerActionContainer>().GetAction<SoilderSkill1Action>().Attack;
+            var attack = new ProjectileAttack { Pool = grenade.Pool };
+            SetDirect(attack, "data", AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempSecondaryFire.asset"));
+            SetDirect(attack, "origin", grenade.Origin);
+            var action = (PlayerActionAttackProbe)AddAction<PlayerActionAttackProbe>(combat.gameObject, attack);
+            action.ActionSlot = PlayerActionSlot.SecondaryFire;
             SetDirect(action, "recoveryTime", 0.5f);
             SetDirect(action, "repeatWhileHeld", true);
             SetDirect(combat.GetBinding(PlayerActionSlot.SecondaryFire), "action", action);
             combat.enabled = wasEnabled;
         }
 
+        internal static T AddAction<T>(GameObject actor, AttackBase attack = null) where T : ActionBase, new()
+        {
+            var action = new T();
+            if (attack != null)
+            {
+                if (attack.Origin == null) SetDirect(attack, "origin", actor.transform);
+                SetDirect(action, "attack", attack);
+            }
+            ActionContainerBase container = actor.GetComponent<ActionContainerBase>();
+            if (container == null)
+                container = action is EnemyActionBase ? actor.AddComponent<EnemyActionContainer>() : actor.AddComponent<PlayerActionContainer>();
+            Register(container, action);
+            return action;
+        }
+
+        internal static T CreateAttack<T>(GameObject actor, PlayerActionSlot slot = PlayerActionSlot.PrimaryFire)
+            where T : AttackBase, new()
+        {
+            var attack = new T();
+            AddAction<PlayerActionAttackProbe>(actor, attack).ActionSlot = slot;
+            return attack;
+        }
+
+        internal static void RemoveAction(ActionBase action) => ChangeRegistration(action.Container, "RemoveAction", action);
+
+        private static void Register(ActionContainerBase container, ActionBase action) => ChangeRegistration(container, "AddAction", action);
+
+        private static void ChangeRegistration(ActionContainerBase container, string method, ActionBase action) =>
+            typeof(ActionContainerBase).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(container, new object[] { action });
+
+        internal static void SetReplacement(PlayerActionBinding binding, ActionReplacementAugmentation card, PlayerActionBase action)
+        {
+            FieldInfo replacements = FindField(typeof(PlayerActionBinding), "replacements");
+            var entryType = replacements.FieldType.GetElementType();
+            var entries = Array.CreateInstance(entryType, card != null ? 1 : 0);
+            if (card != null)
+            {
+                object entry = Activator.CreateInstance(entryType);
+                SetDirect(entry, "card", card);
+                SetDirect(entry, "action", action);
+                entries.SetValue(entry, 0);
+            }
+            replacements.SetValue(binding, entries);
+        }
+
         private static IEnumerable<PlayerAttackActionBase> ActionsFor(AttackDataBase data)
-            => UnityEngine.Object.FindObjectsByType<PlayerAttackActionBase>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            => UnityEngine.Object.FindObjectsByType<ActionContainerBase>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .SelectMany(container => container.OwnedActions).OfType<PlayerAttackActionBase>()
                 .Where(action => action.Attack != null && action.Attack.Data == data);
 
         public static PlayerAttackActionBase For(AttackBase attack)
         {
             if (attack == null) throw new ArgumentNullException(nameof(attack));
-            PlayerAttackActionBase action = attack.GetComponents<PlayerAttackActionBase>().FirstOrDefault(item => item.Attack == attack);
-            return action != null ? action : Attach(attack, PlayerActionSlot.PrimaryFire,
-                attack.Origin != null ? attack.Origin : attack.transform);
+            return attack.OwningAction as PlayerAttackActionBase ??
+                throw new ArgumentException("The fixture attack must belong to a player action.", nameof(attack));
         }
 
         public static PlayerAttackActionBase Attach(AttackBase attack, PlayerActionSlot slot, Transform origin)
         {
-            PlayerAttackActionBase action = attack.GetComponents<PlayerAttackActionBase>()
-                .FirstOrDefault(item => item.Slot == slot && (item.Attack == null || item.Attack == attack));
-            if (action == null)
-            {
-                Type type = slot switch
-                {
-                    PlayerActionSlot.PrimaryFire => typeof(SoilderPrimaryFireAction),
-                    PlayerActionSlot.SecondaryFire => typeof(PlayerActionAttackProbe),
-                    PlayerActionSlot.Skill1 => typeof(SoilderSkill1Action),
-                    PlayerActionSlot.Skill2 => typeof(PlayerActionAttackProbe),
-                    PlayerActionSlot.Ultimate => typeof(PlayerActionAttackProbe),
-                    _ => throw new ArgumentOutOfRangeException(nameof(slot))
-                };
-                action = (PlayerAttackActionBase)attack.gameObject.AddComponent(type);
-                if (action is PlayerActionAttackProbe probe) probe.ActionSlot = slot;
-            }
-            SetDirect(action, "attack", attack);
+            PlayerAttackActionBase action = For(attack);
+            if (action is PlayerActionAttackProbe probe) probe.ActionSlot = slot;
+            else if (action.Slot != slot) throw new ArgumentException("The fixture action belongs to a different slot.", nameof(slot));
             SetDirect(attack, "origin", origin);
             ApplyPreset(action, attack.Data);
             return action;
@@ -106,7 +141,8 @@ namespace ProjectU.Editor
             }
             if (target is PlayerActionBinding binding && name == "attack")
             {
-                SetDirect(binding, "action", Attach((AttackBase)value, binding.Slot, ((AttackBase)value).transform));
+                var executor = (AttackBase)value;
+                SetDirect(binding, "action", Attach(executor, binding.Slot, executor.Owner.transform));
                 return;
             }
             if (target is PlayerActionBinding originBinding && name == "origin")
@@ -120,29 +156,31 @@ namespace ProjectU.Editor
                 bindings.AddRange(combat.ActionBindings.Where(item =>
                     (item.Slot == PlayerActionSlot.Dash || item.Slot == PlayerActionSlot.Reload) &&
                     bindings.All(existing => existing.Slot != item.Slot)));
-                SetDirect(target, name, bindings.ToArray());
+                SetDirect(combat.GetComponent<PlayerActionContainer>(), name, bindings.ToArray());
                 return;
             }
             if (target is PlayerMotor motor && name == "dashPostDelay")
             {
-                SetDirect(motor.GetComponent<SoilderDashAction>(), "recoveryTime", value);
+                SetDirect(motor.GetComponent<PlayerActionContainer>().GetAction<SoilderDashAction>(), "recoveryTime", value);
                 return;
             }
             if (target is AttackBase attack && name == "data")
             {
-                PlayerAttackActionBase[] actions = attack.GetComponents<PlayerAttackActionBase>().Where(item => item.Attack == attack).ToArray();
-                if (attack.Data != null && !presets.ContainsKey(attack.Data) && actions.Length > 0)
+                var action = attack.OwningAction as PlayerAttackActionBase;
+                if (attack.Data != null && !presets.ContainsKey(attack.Data) && action != null)
                 {
                     var snapshot = new Dictionary<string, object>();
-                    foreach (string field in timingFields) snapshot[field] = FindField(actions[0].GetType(), field).GetValue(actions[0]);
+                    foreach (string field in timingFields) snapshot[field] = FindField(action.GetType(), field).GetValue(action);
                     presets.Add(attack.Data, snapshot);
                 }
                 SetDirect(target, name, value);
-                foreach (PlayerAttackActionBase action in actions) ApplyPreset(action, (AttackDataBase)value);
+                if (action != null) ApplyPreset(action, (AttackDataBase)value);
                 return;
             }
             SetDirect(target, name, value);
         }
+
+        internal static object Read(object target, string name) => FindField(target.GetType(), name).GetValue(target);
 
         private static void SetDirect(object target, string name, object value)
             => FindField(target.GetType(), name).SetValue(target, value);

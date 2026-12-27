@@ -131,7 +131,21 @@ namespace ProjectU.Editor
             combat = input.GetComponent<PlayerCombat>();
             primary = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire);
             controller.enabled = false;
+            Combatant owner = input.GetComponent<Combatant>();
+            PlayerActionContainer container = owner.GetComponent<PlayerActionContainer>();
+            Check(container != null && owner.ActionContainer == container && container.Owner == owner &&
+                !typeof(MonoBehaviour).IsAssignableFrom(typeof(ActionBase)) && container.OwnedActions.Count == 7 &&
+                combat.ActionBindings.All(binding => binding.Action.Container == container && binding.Action.Owner == owner),
+                "all saved actions are serialized instances in the player's root container");
+            var inspector = new SerializedObject(container);
+            Check(inspector.FindProperty("actionBindings")?.arraySize == 7 && inspector.FindProperty("actions") == null,
+                "the player container exposes seven action bindings and no enemy action list");
             Check(combat.ActionBindings.Count == 7, "saved scene binds seven action slots");
+            PlayerActionBase skill1 = combat.GetAction(PlayerActionSlot.Skill1);
+            Check(primary.Attack is HitscanAttack rifle && rifle.OwningAction == primary &&
+                skill1.Attack is ProjectileAttack grenade && grenade.OwningAction == skill1 &&
+                rifle.Origin == grenade.Origin && grenade.Pool != null,
+                "saved actions own their serialized attack, muzzle and projectile pool references");
             string[] names = { "SoilderPrimaryFireAction", "SoilderSecondaryFireAction", "SoilderSkill1Action",
                 "SoilderSkill2Action", "SoilderUltimateAction", "SoilderDashAction", "SoilderReloadAction" };
             for (int index = 0; index < names.Length; index++)
@@ -151,7 +165,7 @@ namespace ProjectU.Editor
                 combat.GetAction(PlayerActionSlot.Ultimate) is SoilderUltimateAction &&
                 combat.GetBinding(PlayerActionSlot.Skill2).Attack == null && combat.GetBinding(PlayerActionSlot.Ultimate).Attack == null,
                 "buff skills use actions without attack executors");
-            Check(primary.RecoveryTime == 0.25f && primary.RepeatWhileHeld &&
+            Check(primary.RecoveryTime == 0.125f && primary.RepeatWhileHeld &&
                 combat.GetAction(PlayerActionSlot.Skill1).RecoveryTime == 1f && combat.GetAction(PlayerActionSlot.Skill1).Cooldown == 6f,
                 "saved action timing migrated exactly");
             Check(combat.ActionBindings.All(binding => binding.Action.RequiresHeldInput ==
@@ -160,7 +174,17 @@ namespace ProjectU.Editor
             combat.AttackExecuted += slot => { if (slot == PlayerActionSlot.PrimaryFire) shots++; };
             PlayerActionValidationUtility.Set(primary, "windupTime", 0f);
             PlayerActionValidationUtility.Set(primary, "recoveryTime", 0.2f);
-            hold = input.gameObject.AddComponent<PlayerActionHoldProbe>();
+            var lifecycleProbe = PlayerActionValidationUtility.AddAction<PlayerActionHoldProbe>(container.gameObject);
+            Check(lifecycleProbe.TryStart(), "the container exposes an unbound action to direct requests");
+            yield return null;
+            Check(lifecycleProbe.IsActive, "the unbound action executes");
+            container.enabled = false;
+            Check(!lifecycleProbe.IsActive && !lifecycleProbe.CanStart && lifecycleProbe.Cleanups == 1,
+                "disabling the container cancels its actions and prevents new requests");
+            container.enabled = true;
+            Check(lifecycleProbe.CanStart && lifecycleProbe.Enabled, "enabling the container restores requests");
+            PlayerActionValidationUtility.RemoveAction(lifecycleProbe);
+            hold = PlayerActionValidationUtility.AddAction<PlayerActionHoldProbe>(container.gameObject);
             Check(hold.TryStart(), "attack-free held action accepts direct request");
             yield return null;
             Check(hold.Phase == ActionPhase.Active && combat.CanStart(PlayerActionSlot.PrimaryFire),
@@ -199,7 +223,7 @@ namespace ProjectU.Editor
                 "controller delivers release during another action's recovery");
             yield return new WaitForSeconds(0.25f);
 
-            var selective = input.gameObject.AddComponent<PlayerActionSelectiveProbe>();
+            var selective = PlayerActionValidationUtility.AddAction<PlayerActionSelectiveProbe>(input.gameObject);
             Check(selective.TryStart(), "selective effect starts without an attack");
             yield return null;
             Check(!combat.CanStart(PlayerActionSlot.Skill1) && combat.CanStart(PlayerActionSlot.PrimaryFire),
@@ -285,7 +309,7 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.25f);
             PlayerActionBinding[] savedBindings = combat.ActionBindings.ToArray();
             combat.enabled = false;
-            var stance = input.gameObject.AddComponent<PlayerActionStanceProbe>();
+            var stance = PlayerActionValidationUtility.AddAction<PlayerActionStanceProbe>(input.gameObject);
             var binding = new PlayerActionBinding();
             PlayerActionValidationUtility.Set(binding, "slot", PlayerActionSlot.Skill1);
             PlayerActionValidationUtility.Set(binding, "action", stance);
@@ -415,8 +439,8 @@ namespace ProjectU.Editor
             extraHeld = extraPressed = 0;
             hold.ExecutionStage = PlayerActionStage.AfterAim;
             combat.enabled = false;
-            secondary.enabled = false;
-            stance.enabled = false;
+            secondary.Enabled = false;
+            stance.Enabled = false;
             PlayerActionValidationUtility.Set(combat, "actionBindings", savedBindings);
             combat.enabled = true;
             yield return new WaitForSeconds(0.25f);
@@ -426,7 +450,7 @@ namespace ProjectU.Editor
         {
             const PlayerActionSlot slot = PlayerActionSlot.Skill1;
             var original = combat.GetAction(slot);
-            var stance = input.gameObject.AddComponent<PlayerActionStanceProbe>();
+            var stance = PlayerActionValidationUtility.AddAction<PlayerActionStanceProbe>(input.gameObject);
             var augmentation = input.GetComponent<PlayerAugmentation>();
             var card = ScriptableObject.CreateInstance<ActionReplacementAugmentation>();
             var catalog = ScriptableObject.CreateInstance<AugmentationCatalog>();
@@ -443,18 +467,11 @@ namespace ProjectU.Editor
                 .CreateDelegate(typeof(Func<AugmentationBase, bool>), augmentation);
             Check(!card.CanApply(input.gameObject) && !tryApply(card), "a replacement card requires a registered action on the player");
 
-            var configuration = new SerializedObject(combat);
-            int index = Array.IndexOf(combat.ActionBindings.ToArray(), combat.GetBinding(slot));
-            var replacements = configuration.FindProperty("actionBindings").GetArrayElementAtIndex(index)
-                .FindPropertyRelative("replacements");
-            replacements.arraySize = 1;
-            var replacement = replacements.GetArrayElementAtIndex(0);
-            replacement.FindPropertyRelative("card").objectReferenceValue = card;
-            replacement.FindPropertyRelative("action").objectReferenceValue = stance;
-            configuration.ApplyModifiedPropertiesWithoutUndo();
+            PlayerActionBinding binding = combat.GetBinding(slot);
+            PlayerActionValidationUtility.SetReplacement(binding, card, stance);
             Check(!tryApply(card) && combat.GetAction(slot) == original && augmentation.GetAcquisitionCount(card.Id) == 0,
                 "an already enabled replacement is rejected without changing the slot or recording the card");
-            stance.enabled = false;
+            stance.Enabled = false;
 
             int executions = 0;
             Action<PlayerActionSlot> onExecution = executed => { if (executed == slot) executions++; };
@@ -463,8 +480,8 @@ namespace ProjectU.Editor
             Check(combat.TryStartAction(slot) && original.Phase == ActionPhase.Windup && card.CanApply(input.gameObject),
                 "the original Skill1 has a pending cast before replacement");
             combat.RequestAction(slot);
-            Check(tryApply(card) && !original.enabled && original.Phase == ActionPhase.Ready &&
-                stance.enabled && combat.GetAction(slot) == stance && augmentation.GetAcquisitionCount(card.Id) == 1 && !tryApply(card),
+            Check(tryApply(card) && !original.Enabled && original.Phase == ActionPhase.Ready &&
+                stance.Enabled && combat.GetAction(slot) == stance && augmentation.GetAcquisitionCount(card.Id) == 1 && !tryApply(card),
                 "acquisition replaces one slot, cancels its old action and records one successful acquisition");
             yield return null;
             yield return null;
@@ -487,7 +504,7 @@ namespace ProjectU.Editor
             extraHeld = 0;
             typeof(PlayerAugmentation).GetMethod("ResetForNewRun", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(augmentation, null);
-            Check(combat.GetAction(slot) == original && original.enabled && !stance.enabled && stance.Cleanups == 2 &&
+            Check(combat.GetAction(slot) == original && original.Enabled && !stance.Enabled && stance.Cleanups == 2 &&
                 augmentation.GetAcquisitionCount(card.Id) == 0, "new-run reset cleans up the running replacement and restores the default action");
 
             PlayerActionValidationUtility.Set(original, "windupTime", 0f);
@@ -499,9 +516,8 @@ namespace ProjectU.Editor
             augmentationSettings.Update();
             catalogField.objectReferenceValue = originalCatalog;
             augmentationSettings.ApplyModifiedPropertiesWithoutUndo();
-            replacements.arraySize = 0;
-            configuration.ApplyModifiedPropertiesWithoutUndo();
-            Destroy(stance);
+            PlayerActionValidationUtility.SetReplacement(binding, null, null);
+            PlayerActionValidationUtility.RemoveAction(stance);
             Destroy(catalog);
             Destroy(card);
             yield return new WaitForSeconds(original.RecoveryTime + 0.1f);

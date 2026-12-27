@@ -2,6 +2,7 @@ using System;
 
 namespace ProjectU
 {
+    [Serializable]
     public sealed class SoilderSkill1Action : PlayerAttackActionBase, IProjectileLaunchModifier
     {
         private float explosionRadiusMultiplier = 1f;
@@ -13,7 +14,7 @@ namespace ProjectU
         public override float DamageMultiplier =>
             (float)Math.Min(float.MaxValue, (double)base.DamageMultiplier * grenadeDamageMultiplier);
         internal bool UsesGrenadeProjectile =>
-            Attack is ProjectileAttack attack && attack != null && attack.gameObject == gameObject &&
+            Attack is ProjectileAttack attack && attack.OwningAction == this &&
             attack.IsConfiguredForExecution && attack.Data is ProjectileAttackData data &&
             data.ProjectilePrefab is ProjectileGrenade;
 

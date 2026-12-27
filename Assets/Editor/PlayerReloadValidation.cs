@@ -251,7 +251,7 @@ namespace ProjectU.Editor
             var bindings = new List<PlayerActionBinding>(attacks.ActionBindings.Where(item => item.Attack != null).ToList());
             foreach (PlayerActionSlot slot in new[] { PlayerActionSlot.Skill2, PlayerActionSlot.Ultimate })
             {
-                var attack = input.gameObject.AddComponent<HitscanAttack>();
+                var attack = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(input.gameObject);
                 SetField(attack, "data", primaryData);
                 var binding = new PlayerActionBinding();
                 SetField(binding, "slot", slot);
