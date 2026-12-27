@@ -15,6 +15,7 @@ namespace ProjectU
         private NavMeshAgent agent;
         private Combatant owner;
         private EnemyAI brain;
+        private CapsuleCollider capsule;
         private float baseMoveSpeed;
         private Vector3 destination, facing;
         private bool wantsMove, wantsFace;
@@ -27,6 +28,7 @@ namespace ProjectU
         {
             owner = GetComponent<Combatant>();
             brain = GetComponent<EnemyAI>();
+            capsule = GetComponent<CapsuleCollider>();
             NavMeshAgent navigation = Agent;
             navigation.updateRotation = false;
             if (!TryGetComponent(out UnitDataContainer container) || container.UnitData == null)
@@ -60,6 +62,29 @@ namespace ProjectU
             Face(point);
         }
         public void Face(Vector3 point) { facing = point; wantsFace = true; }
+
+        // Normal chase remains locked. Only this frame's authored displacement is allowed.
+        internal void ApplyAttackMotion(Vector3 delta)
+        {
+            if (!IsGrounded || capsule == null || brain == null || !brain.CanAct || owner.IsGameplayBlocked || Time.timeScale <= 0f) return;
+            delta.y = 0f;
+            float distance = delta.magnitude;
+            if (distance < 0.00001f) return;
+            Vector3 direction = delta / distance;
+            Bounds bounds = capsule.bounds;
+            float radius = bounds.extents.x;
+            Vector3 halfSegment = Vector3.up * Mathf.Max(0f, bounds.extents.y - radius);
+            const float skin = 0.02f;
+            // The player capsule is on Ignore Raycast, but it still blocks a physical lunge.
+            foreach (RaycastHit hit in Physics.CapsuleCastAll(bounds.center - halfSegment, bounds.center + halfSegment,
+                radius - skin, direction, distance + skin, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<ProjectileBase>() != null) continue;
+                distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - skin));
+            }
+            if (distance > 0f) Agent.Move(direction * distance);
+        }
+
         public void Stop()
         {
             wantsMove = wantsFace = false;

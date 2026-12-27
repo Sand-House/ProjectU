@@ -14,10 +14,13 @@ namespace ProjectU
         private Collider body;
 
         public void PlayEffect(EffectType effectType, float playTime = 0f)
+            => PlayEffect(effectType, playTime, null);
+
+        internal void PlayEffect(EffectType effectType, float playTime, object source)
         {
             if (!float.IsFinite(playTime) || playTime < 0f || !gameObject.activeInHierarchy) return;
             if (TryGetPlayback(effectType, out Playback playback))
-                RequestPlayback(playback, playTime, false);
+                RequestPlayback(playback, playTime, false, source);
         }
 
         public void PlayEffectAtOnce(EffectType effectType) => PlayEffectAtOnce(effectType, null);

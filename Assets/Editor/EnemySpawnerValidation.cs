@@ -105,7 +105,9 @@ namespace ProjectU.Editor
             Check(!unconfiguredCombat.enabled && unconfiguredCombat.Actions.Count == 0, "missing unit data prevents combat initialization");
             unconfigured.SetActive(false);
             EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
-            Check(savedManager != null && savedManager.Entries.Count == 4 && savedManager.Spawners.Count == 4 &&
+            var slayer = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.SlayerPrefabPath).GetComponent<EnemyAI>();
+            Check(savedManager != null && savedManager.Entries.Count == 5 && savedManager.Spawners.Count == 4 &&
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.Slayer && entry.Prefab == slayer) &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.Striker && entry.Prefab == strikerPrefab) &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.Gunner && entry.Prefab == gunnerPrefab) &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.StrikerUpgrade && entry.Prefab == strikerUpgrade) &&
@@ -378,6 +380,9 @@ namespace ProjectU.Editor
                 standard.GetComponent<UnitDataContainer>().UnitData == standardData &&
                 upgrade.GetComponent<UnitDataContainer>().UnitData == upgradeData,
                 unit + " upgrade uses an independently editable unit data asset");
+            Check(standardData.Attacks.Single().Data == upgradeData.Attacks.Single().Data &&
+                standardData.AttackMultiplier == 1f && upgradeData.AttackMultiplier == 2f,
+                unit + " upgrade doubles damage while sharing the standard attack asset");
         }
 
         private EnemySpawnManager NewSpawner(Vector3 position, EnemyAI prefab, EnemyAI second = null)

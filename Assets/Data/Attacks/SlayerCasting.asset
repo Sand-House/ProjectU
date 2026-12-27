@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be9da86c28734892930fa8c044e4b899, type: 3}
+  m_Name: SlayerCasting
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.MeleeAttackData
+  damage: 32
+  crowdControl:
+    type: 0
+    duration: 0
+    moveSpeedMultiplier: 1
+    attackSpeedMultiplier: 1
+  legacyStunDuration: 0
+  canCritical: 0
+  criticalMultiplier: 2
+  targetRule: 0
+  hitMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  executionSfx: {fileID: 8300000, guid: 81c7da697720a7d489fcd69e1caa6779, type: 3}
+  range: 12
+  shape: 2
+  width: 3.6
+  sectorAngle: 90
+  height: 2.4
+  originOffset: {x: 0, y: 1, z: 0}

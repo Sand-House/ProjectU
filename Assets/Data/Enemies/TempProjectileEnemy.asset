@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemyUnitData
   maxHealth: 80
   moveSpeed: 3
-  attackMultiplier: 10
+  attackMultiplier: 1
   attackSpeed: 1
   landDuration: 0.6
   viewDistance: 30

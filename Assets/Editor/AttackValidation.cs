@@ -647,16 +647,22 @@ namespace ProjectU.Editor
             HitscanAttack tempAttack = Attack<HitscanAttack>(tempSource, tempRifle);
             PlayerAttackActionBase tempAction = PlayerActionValidationUtility.For(tempAttack);
             Physics.SyncTransforms();
+            int initialHP = tempTarget.Mortal.HP;
+            int bodyDamage = (int)Math.Round(tempRifle.Damage, MidpointRounding.AwayFromZero);
+            int headDamage = (int)Math.Round((double)tempRifle.Damage * tempRifle.CriticalMultiplier, MidpointRounding.AwayFromZero);
             Check(tempAction.TryStart(bodyMuzzle, bodyCenter), "body shot request");
             yield return null;
-            Check(tempTarget.Mortal.HP == 80, "penetrating rifle deals 20 damage once through overlapping body colliders");
+            Check(bodyDamage > 0 && tempTarget.Mortal.HP == initialHP - bodyDamage,
+                "penetrating rifle deals its base damage once through overlapping body colliders");
             Check(tempAction.TryStart(bodyMuzzle, headCenter), "head shot request");
             yield return null;
-            Check(tempTarget.Mortal.HP == 40, "rifle deals 40 damage through the visible head trigger");
+            Check(headDamage > bodyDamage && tempTarget.Mortal.HP == initialHP - bodyDamage - headDamage,
+                "rifle applies its critical multiplier through the visible head trigger");
             Set(tempRifle, "canCritical", false);
             Check(tempAction.TryStart(bodyMuzzle, headCenter), "normal damage head shot request");
             yield return null;
-            Check(tempTarget.Mortal.HP == 20, "a critical-disabled attack deals normal damage to the head");
+            int afterRifle = initialHP - 2 * bodyDamage - headDamage;
+            Check(tempTarget.Mortal.HP == afterRifle, "a critical-disabled attack deals normal damage to the head");
 
             ProjectileAttackData headBulletData = Data<ProjectileAttackData>(6f);
             Set(headBulletData, "projectilePrefab", bulletPrefab);
@@ -668,7 +674,7 @@ namespace ProjectU.Editor
             headBullet.Pool = pool;
             Check(PlayerActionValidationUtility.For(headBullet).TryStart(bodyMuzzle, headCenter), "small projectile head shot request");
             yield return new WaitForSeconds(0.55f);
-            Check(tempTarget.Mortal.HP == 8 && !headBullet.LastProjectile.IsActive,
+            Check(tempTarget.Mortal.HP == afterRifle - 12 && !headBullet.LastProjectile.IsActive,
                 "small projectile deals critical damage through the head trigger and returns to the pool");
 
             Combatant lineSource = Unit("Runtime Line", Vector3.right * 200f, Faction.Player);

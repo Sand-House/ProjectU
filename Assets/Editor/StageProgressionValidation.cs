@@ -784,13 +784,16 @@ namespace ProjectU.Editor
             Material gunner = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/Gunner/Gunner {variant}.mat");
             EnemyUnitData strikerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/Striker{dataSuffix}.asset");
             EnemyUnitData gunnerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/Gunner{dataSuffix}.asset");
+            EnemyUnitData slayerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Slayer.asset");
+            int slayerCount = upgraded && pairs == 4 ? 1 : 0;
             EnemyAI[] enemies = Enemies();
             Check(striker != null && gunner != null && strikerData != null && gunnerData != null && enemies.Length == pairs * 2 &&
+                slayerData != null && enemies.Count(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == slayerData) == slayerCount &&
                 enemies.Count(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == strikerData &&
-                    enemy.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.sharedMaterials.Contains(striker))) == pairs &&
+                    enemy.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.sharedMaterials.Contains(striker))) == pairs - slayerCount &&
                 enemies.Count(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == gunnerData &&
                     enemy.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.sharedMaterials.Contains(gunner))) == pairs,
-                $"wave uses {pairs} Striker and {pairs} Gunner {variant} body materials and unit data assets");
+                $"wave uses {pairs - slayerCount} Striker, {pairs} Gunner ({variant}) and {slayerCount} Slayer");
             Check(enemies.All(enemy =>
             {
                 EnemyUnitData data = enemy.GetComponent<UnitDataContainer>().UnitData;

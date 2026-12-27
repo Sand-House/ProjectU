@@ -24,6 +24,7 @@ namespace ProjectU.Editor
         internal const string GunnerPrefabPath = "Assets/Prefabs/Enemies/Gunner.prefab";
         internal const string StrikerUpgradePrefabPath = "Assets/Prefabs/Enemies/Striker Upgrade.prefab";
         internal const string GunnerUpgradePrefabPath = "Assets/Prefabs/Enemies/Gunner Upgrade.prefab";
+        internal const string SlayerPrefabPath = "Assets/Prefabs/Enemies/Slayer.prefab";
         private static readonly (EnemyType Type, string PrefabPath)[] stageEnemies =
         {
             (EnemyType.Striker, StrikerPrefabPath),
@@ -117,7 +118,8 @@ namespace ProjectU.Editor
             if (manager == null) manager = root.AddComponent<EnemySpawnManager>();
             var settings = new SerializedObject(manager);
             SerializedProperty entries = settings.FindProperty("entries");
-            foreach ((EnemyType type, string prefabPath) in stageEnemies.Concat(upgradeStageEnemies))
+            foreach ((EnemyType type, string prefabPath) in stageEnemies.Concat(upgradeStageEnemies)
+                .Append((EnemyType.Slayer, SlayerPrefabPath)))
             {
                 if (manager.Entries.Any(entry => entry != null && entry.Type == type)) continue;
                 EnemyAI prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath)?.GetComponent<EnemyAI>();
@@ -165,7 +167,10 @@ namespace ProjectU.Editor
                         for (int index = 0; index < enemiesToSpawn.Length; index++)
                         {
                             SerializedProperty entry = enemies.GetArrayElementAtIndex(index);
-                            entry.FindPropertyRelative("Key").intValue = (int)enemiesToSpawn[index].Type;
+                            EnemyType type = enemiesToSpawn[index].Type;
+                            if (type == EnemyType.StrikerUpgrade && wave == waves.arraySize - 1 && group == 0)
+                                type = EnemyType.Slayer;
+                            entry.FindPropertyRelative("Key").intValue = (int)type;
                             entry.FindPropertyRelative("Value").intValue = 1;
                         }
                     }

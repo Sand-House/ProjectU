@@ -8,8 +8,7 @@ namespace ProjectU
         internal void Bind(EnemyUnitData.AttackSettings settings)
         {
             ((MeleeAttack)Attack).SetData((MeleeAttackData)settings.Data);
-            ConfigureAction(settings);
-            Enabled = true;
+            BindSettings(settings);
         }
     }
 }

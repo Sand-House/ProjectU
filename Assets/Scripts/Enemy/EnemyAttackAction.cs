@@ -17,6 +17,8 @@ namespace ProjectU
         [SerializeField] private bool useAttackAlert;
         [SerializeField, Tooltip("Full layer 0 Animator state path for the complete attack. Defaults to Base Layer.Combat.")]
         private string animationState;
+        [SerializeField, Tooltip("Consume horizontal movement from this Animator state through EnemyMotor.")]
+        private bool useRootMotion;
         [SerializeField, Tooltip("3D sound during the attack windup.")] private AudioClip preparationSfx;
         private AttackAlert attackAlert;
         protected Vector3 CommittedDirection { get; private set; }
@@ -26,16 +28,23 @@ namespace ProjectU
         public override AttackBase Attack => attack;
         public bool UseAttackAlert => useAttackAlert;
         public string AnimationState => animationState;
+        public bool UseRootMotion => useRootMotion;
         public float AttackMultiplier => unitData != null ? unitData.AttackMultiplier : 1f;
+        public float DamageMultiplier => AttackMultiplier;
         public override bool IsAttackAction => true;
         public override float SpeedMultiplier => (unitData != null ? unitData.AttackSpeed : 1f) * base.SpeedMultiplier;
         private bool HasConfiguredAttack => attack != null && attack.OwningAction == this &&
-            attack.IsConfiguredForExecution && attack.Origin != null &&
-            (UnitData == null || attack.Data.Damage == EnemyUnitData.BaseAttackDamage);
+            attack.IsConfiguredForExecution && attack.Origin != null;
 
         protected override void Initialize()
         {
             unitData = GetOwnerComponent<UnitDataContainer>()?.UnitData;
+        }
+
+        protected void BindSettings(EnemyUnitData.AttackSettings value)
+        {
+            ConfigureAction(value);
+            Enabled = true;
         }
 
         public override bool IsInPosition(Combatant candidate)
@@ -69,7 +78,7 @@ namespace ProjectU
             StopPreparation();
             Vector3 origin = attack.Origin.position;
             Vector3 aim = GetAimPoint(origin, request.Target);
-            return attack.TryExecute(this, origin, aim, AttackMultiplier) ? ActionResult.Completed : ActionResult.Failed;
+            return attack.TryExecute(this, origin, aim, DamageMultiplier) ? ActionResult.Completed : ActionResult.Failed;
         }
 
         private Vector3 GetAimPoint(Vector3 origin, Combatant target)
@@ -89,8 +98,13 @@ namespace ProjectU
             if (attack is MeleeAttack melee && melee.Data is MeleeAttackData meleeData)
             {
                 melee.GetVolume(origin, direction, out Vector3 center, out Vector3 forward);
-                area = new AttackAlertArea(meleeData.Shape == MeleeShape.Circle ? AttackAlertShape.Circle : AttackAlertShape.Sector,
-                    center, forward, meleeData.Range, sectorAngle: meleeData.SectorAngle);
+                AttackAlertShape shape = meleeData.Shape switch
+                {
+                    MeleeShape.Circle => AttackAlertShape.Circle,
+                    MeleeShape.Rectangle => AttackAlertShape.Rectangle,
+                    _ => AttackAlertShape.Sector
+                };
+                area = new AttackAlertArea(shape, center, forward, meleeData.Range, meleeData.Width, melee.SectorAngle);
                 return true;
             }
 
@@ -114,9 +128,15 @@ namespace ProjectU
             base.TickLate();
         }
 
+        protected virtual bool TryGetAttackAlertProgress(out float progress)
+        {
+            progress = WindupProgress;
+            return Phase == ActionPhase.Windup && WindupTime > 0f;
+        }
+
         private void UpdateAttackAlert()
         {
-            if (!useAttackAlert || Phase != ActionPhase.Windup || WindupTime <= 0f ||
+            if (!useAttackAlert || !TryGetAttackAlertProgress(out float progress) ||
                 !CanRequest || !IsValidTarget(Target) || !TryGetAttackAlert(out AttackAlertArea area))
             {
                 HideAttackAlert();
@@ -124,7 +144,7 @@ namespace ProjectU
             }
 
             if (attackAlert == null) attackAlert = new AttackAlert(OwnerTransform);
-            attackAlert.Show(area, WindupProgress);
+            attackAlert.Show(area, progress);
         }
 
         private void HideAttackAlert() => attackAlert?.Hide();
@@ -135,7 +155,7 @@ namespace ProjectU
             HideAttackAlert();
         }
 
-        private void StopPreparation()
+        protected virtual void StopPreparation()
         {
             SfxPlayer.Stop(preparationPlayback);
             preparationPlayback = 0;

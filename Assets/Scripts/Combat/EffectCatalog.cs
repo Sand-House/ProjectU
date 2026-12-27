@@ -7,7 +7,9 @@ namespace ProjectU
     {
         LandingPlasma = 0,
         StunStars = 1,
-        PulseRifle = 2
+        PulseRifle = 2,
+        SlayerImpact = 3,
+        SlayerCharge = 4
     }
 
     [CreateAssetMenu(menuName = "ProjectU/Effects/Catalog")]

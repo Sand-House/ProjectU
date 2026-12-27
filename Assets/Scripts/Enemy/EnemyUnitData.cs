@@ -9,12 +9,10 @@ namespace ProjectU
     {
         private const float MinAttackSpeedMultiplier = 0.01f;
 
-        internal const float BaseAttackDamage = 1f;
-
         [Serializable]
         public sealed class AttackSettings : IActionSettings
         {
-            [SerializeField, Tooltip("Set the attack asset's damage to 1. Configure damage under the unit's Stats.")]
+            [SerializeField, Tooltip("The attack asset supplies the base damage per hit.")]
             private AttackDataBase data;
             [SerializeField, Min(0f)] private float windupTime = 0.5f;
             [SerializeField, Min(0f)] private float recoveryTime = 0.8f;
@@ -34,7 +32,7 @@ namespace ProjectU
         [SerializeField, Min(1)] private int maxHealth = 100;
         [SerializeField, Min(0f), Tooltip("Horizontal movement speed in meters per second.")]
         private float moveSpeed = 3.5f;
-        [SerializeField, Min(0f), Tooltip("Damage dealt by this unit's attacks, which have a base damage of 1.")]
+        [SerializeField, Min(0f), Tooltip("Multiplies the base damage of every attack. 1 keeps the attack asset's damage.")]
         private float attackMultiplier = 1f;
         [SerializeField, Min(MinAttackSpeedMultiplier), Tooltip("Divides attack windup, recovery and cooldown. 1 uses the action's base timings.")]
         private float attackSpeed = 1f;
@@ -73,7 +71,7 @@ namespace ProjectU
             foreach (AttackSettings settings in attacks)
             {
                 AttackDataBase data = settings?.Data;
-                if (data == null || data.Damage != BaseAttackDamage) return false;
+                if (data == null) return false;
                 if (data is MeleeAttackData) continue;
                 if (!(data is ProjectileAttackData ranged) || ranged.ProjectilePrefab == null) return false;
                 requiresPool = true;

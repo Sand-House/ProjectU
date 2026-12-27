@@ -14,8 +14,7 @@ namespace ProjectU
         internal void Bind(EnemyUnitData.AttackSettings settings)
         {
             ((ProjectileAttack)Attack).SetData((ProjectileAttackData)settings.Data);
-            ConfigureAction(settings);
-            Enabled = true;
+            BindSettings(settings);
         }
     }
 }

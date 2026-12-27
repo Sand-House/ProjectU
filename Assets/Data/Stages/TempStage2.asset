@@ -50,7 +50,7 @@ MonoBehaviour:
   - spawnGroups:
     - enemies:
         _serializedList:
-        - Key: 7
+        - Key: 9
           Value: 1
         - Key: 8
           Value: 1
