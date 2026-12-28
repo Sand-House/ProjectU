@@ -26,7 +26,7 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  executionSfx: {fileID: 8300000, guid: 6668d63aaad96214995a3336694009ee, type: 3}
+  executionSfx: {fileID: 8300000, guid: b0ce3741fa2f44369ca36d73fe75f266, type: 3}
   spreadAngle: 3
   spreadStartShot: 4
   spreadResetDelay: 0.5

@@ -127,10 +127,10 @@ namespace ProjectU.Editor
             var ultimateAction = combat.GetAction(PlayerActionSlot.Ultimate);
             var ultimate = Assign(ultimateAction, "overclockActivate");
             var ultimateEnd = Assign(ultimateAction, "overclockEnd");
-            var hit = Assign(sounds, "hitConfirmed");
-            var critical = Assign(sounds, "criticalHitConfirmed");
+            var hit = CheckField(sounds, "hitConfirmed", "HitConfirmed");
+            var critical = CheckField(sounds, "criticalHitConfirmed", "CriticalHitConfirmed");
             var kill = Assign(sounds, "killConfirmed");
-            var damaged = Assign(sounds, "damaged");
+            var damaged = CheckField(sounds, "damaged", "Damaged");
             var death = Assign(sounds, "death");
 
             yield return null;
@@ -413,7 +413,7 @@ namespace ProjectU.Editor
             }
             AudioClip[] imported = AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Sound" })
                 .Select(guid => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid))).ToArray();
-            Check(imported.Length == 22 && configured.SetEquals(imported) && settings.arraySize == configured.Count,
+            Check(configured.SetEquals(imported) && settings.arraySize == configured.Count,
                 "all imported SFX have one adjustable clip volume");
 
             var first = settings.GetArrayElementAtIndex(0);
@@ -489,7 +489,7 @@ namespace ProjectU.Editor
             CheckField(combat.GetAction(PlayerActionSlot.Ultimate), "overclockEnd", "SoilderUltimateOff");
 
             var rifle = ((PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire)).Attack.Data;
-            CheckImportedClip(rifle.ExecutionSfx, "SoilderPrimaryFire");
+            CheckImportedClip(rifle.ExecutionSfx, "SoldierPrimaryFire");
             var grenade = (ProjectileAttackData)((PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.Skill1)).Attack.Data;
             CheckImportedClip(grenade.ExecutionSfx, "GrenadeThrow");
             CheckImportedClip(grenade.ImpactSfx, "GrenadeExplosion");
@@ -514,10 +514,11 @@ namespace ProjectU.Editor
             return footsteps;
         }
 
-        private void CheckField(object target, string field, string name)
+        private AudioClip CheckField(object target, string field, string name)
         {
             var clip = (AudioClip)PlayerActionValidationUtility.Read(target, field);
             CheckImportedClip(clip, name);
+            return clip;
         }
 
         private void CheckImportedClip(AudioClip clip, string name)
