@@ -1,0 +1,205 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &6965111013503180304
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5126323200480033554}
+  - component: {fileID: 8082217538732964364}
+  - component: {fileID: 6089955206975606871}
+  - component: {fileID: 1672500793567739436}
+  - component: {fileID: 941172170353282564}
+  m_Layer: 0
+  m_Name: Game Manager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5126323200480033554
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6965111013503180304}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8082217538732964364
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6965111013503180304}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c813354d55345a0bbe2116ba0e94e53, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StageRunner
+  spawnManager: {fileID: 0}
+--- !u!114 &6089955206975606871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6965111013503180304}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57c245e4dacb47258f1b0894eb0c9dfd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.GameManager
+  stages:
+  - {fileID: 11400000, guid: 6807fc16a4d344fd839be8601c2c496f, type: 2}
+  - {fileID: 11400000, guid: f3629bd2e2dfd6b45b042df017551943, type: 2}
+  - {fileID: 11400000, guid: ec1581093d410cd44ac8fe02630e2713, type: 2}
+  - {fileID: 11400000, guid: d4c9f0a757fe45c09a648a4aea382a85, type: 2}
+  - {fileID: 11400000, guid: 4a5e0f9b32e1428fbdd774969af0f14b, type: 2}
+  - {fileID: 11400000, guid: 4c2ac2a2a1e8463d8a2366692573dce4, type: 2}
+  - {fileID: 11400000, guid: 0ef909981092478189714ae2eefed105, type: 2}
+  - {fileID: 11400000, guid: d423e4e5456a4d898b7500414f03d127, type: 2}
+  stageRunner: {fileID: 8082217538732964364}
+  player: {fileID: 0}
+  intro:
+    playerCamera: {fileID: 0}
+    overlays:
+    - {fileID: 0}
+    - {fileID: 0}
+    duration: 3
+    start: {x: -16, y: 12, z: -16}
+    control: {x: 4, y: 7, z: -14}
+    focus: {x: 0, y: 1, z: 0}
+  projectilePools:
+  - {fileID: 0}
+  rarityChances:
+    common: 50
+    rare: 30
+    epic: 15
+    unique: 5
+--- !u!114 &1672500793567739436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6965111013503180304}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a5394fc9764434caa8c95da4f1e35a7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StageFlowUI
+  game: {fileID: 6089955206975606871}
+  canvas: {fileID: 0}
+  modal: {fileID: 0}
+  deathModal: {fileID: 0}
+  retryPanel: {fileID: 0}
+  status: {fileID: 0}
+  rewardTitle: {fileID: 0}
+  rewardCards:
+  - button: {fileID: 0}
+    background: {fileID: 0}
+    rarityLabel: {fileID: 0}
+    titleLabel: {fileID: 0}
+    descriptionLabel: {fileID: 0}
+  - button: {fileID: 0}
+    background: {fileID: 0}
+    rarityLabel: {fileID: 0}
+    titleLabel: {fileID: 0}
+    descriptionLabel: {fileID: 0}
+  - button: {fileID: 0}
+    background: {fileID: 0}
+    rarityLabel: {fileID: 0}
+    titleLabel: {fileID: 0}
+    descriptionLabel: {fileID: 0}
+  retry: {fileID: 0}
+  restart: {fileID: 0}
+  restartDescription: {fileID: 0}
+  commonCardColor: {r: 0.38, g: 0.41, b: 0.46, a: 1}
+  rareCardColor: {r: 0.12, g: 0.42, b: 0.82, a: 1}
+  epicCardColor: {r: 0.52, g: 0.24, b: 0.76, a: 1}
+  uniqueCardColor: {r: 0.95, g: 0.72, b: 0.12, a: 1}
+  stageStatusFormat: STAGE {0} / {1}
+  rewardTitleFormat: "STAGE {0} \uD074\uB9AC\uC5B4"
+  restartingMessage: "\uCCAB \uC2A4\uD14C\uC774\uC9C0\uB97C \uC900\uBE44\uD558\uACE0
+    \uC788\uC2B5\uB2C8\uB2E4\u2026"
+  deathMessage: "\uD50C\uB808\uC774\uC5B4\uAC00 \uC0AC\uB9DD\uD588\uC2B5\uB2C8\uB2E4.\n\uCCAB
+    \uC2A4\uD14C\uC774\uC9C0\uBD80\uD130 \uB2E4\uC2DC \uB3C4\uC804\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
+  restartFailedMessage: "\uC7AC\uC2DC\uC791\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.
+    \uB2E4\uC2DC \uC2DC\uB3C4\uD574 \uC8FC\uC138\uC694."
+--- !u!114 &941172170353282564
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6965111013503180304}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35347e3d28d748eca9e1b8dad3f8ff16, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SfxPlayer
+  masterVolume: 1
+  clipVolumes:
+  - clip: {fileID: 8300000, guid: faa9d1ffa7446d04187854e258cb56d2, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: f9894683eabd3fe44a171913a2410836, type: 3}
+    volume: 0.15
+  - clip: {fileID: 8300000, guid: fd2458535ce308441b3fefe6155c1af8, type: 3}
+    volume: 0.15
+  - clip: {fileID: 8300000, guid: fe1390922cda55445b3f1f9b9955895d, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 46f0cc8c607854547b7358a1fc4c07af, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: b7c6f8b5418ec3b40a68ce894842ff5e, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 426f0c10632b1e34391df9b83e030276, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: a083d7d68db2db24bbbc75174a173306, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 3d22e7d317324df4b865a4463175277d, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 422b58e8bbc2b0c45932bbd867dc152b, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 577a7ad6b5e17ae4181deeb0a1556cfa, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 6ad8d8d543b0e254dbc79b25b20c7fd6, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 2e2d51daacf90db4e8e740d5232e3aab, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: f3b133290aa7138428be95ca24da2ff2, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 8353aeb67332bf344ab64eacfbbdd6f7, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: b0ce3741fa2f44369ca36d73fe75f266, type: 3}
+    volume: 0.2
+  - clip: {fileID: 8300000, guid: 805875c8dd68307418b9cefaed1b5a93, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 0aac72c48027bda4aad12e0ec1c96338, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 24d34af93b080bb4ab62445d9f2af205, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: 6911535b40fdd334fa737c549e660caa, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: 81c7da697720a7d489fcd69e1caa6779, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: 469cff0aeae4ebf43a7b6f71e48132f0, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: 746e07a9c141463a8c5bcb8600406577, type: 3}
+    volume: 1
+  - clip: {fileID: 8300000, guid: 9dd429069e05482eab46125d6dffe7cf, type: 3}
+    volume: 0.7
+  - clip: {fileID: 8300000, guid: 4e090f85a4aa44f5bc5c5a3dec983e02, type: 3}
+    volume: 0.7
+  minDistance: 5
+  maxDistance: 50
