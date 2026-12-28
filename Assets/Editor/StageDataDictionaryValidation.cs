@@ -112,17 +112,18 @@ namespace ProjectU.Editor
                     "nested entries survive native asset save and reload");
                 check(AssetDatabase.AssetPathToGUID(FixturePath) == guid, "asset GUID preserved across reload");
 
-                StageData migrated = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath);
-                check(migrated != null && migrated.TryValidate(out _) && migrated.Waves.Count == 3, "migrated TempStage loads and validates");
-                for (int index = 0; index < 3; index++)
+                foreach (string path in StageSetup.DefaultStagePaths)
                 {
-                    WaveData wave = migrated.Waves[index];
-                    bool correct = wave.SpawnGroups.Count == index + 2 && wave.NextWaveRemainingEnemyThreshold == (index < 2 ? 1 : 0);
-                    foreach (EnemySpawnGroup group in wave.SpawnGroups)
-                        correct &= group.Enemies.Count == 2 &&
-                            group.Enemies.Any(entry => entry.EnemyType == EnemyType.Striker && entry.Count == 1) &&
-                            group.Enemies.Any(entry => entry.EnemyType == EnemyType.Gunner && entry.Count == 1);
-                    check(correct, "migrated wave " + (index + 1) + " retains groups types counts and threshold");
+                    var stage = AssetDatabase.LoadAssetAtPath<StageData>(path);
+                    check(stage != null && stage.TryValidate(out _) && stage.Waves.Count == 3,
+                        $"{path} loads three valid waves");
+                    int previousCount = 0;
+                    foreach (WaveData wave in stage.Waves)
+                    {
+                        int waveCount = wave.SpawnGroups.Sum(group => group.Enemies.Sum(entry => entry.Count));
+                        check(waveCount > previousCount, $"{stage.name} increases from {previousCount} to {waveCount} enemies");
+                        previousCount = waveCount;
+                    }
                 }
                 Debug.Log("STAGE ENTRIES VALIDATION PASSED: " + checks + " checks.");
             }

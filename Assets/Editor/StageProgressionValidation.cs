@@ -20,6 +20,7 @@ namespace ProjectU.Editor
     {
         private const string Running = "ProjectU.StageProgressionValidation";
         internal const string Automatic = "ProjectU.StageProgressionValidation.Automatic";
+        internal const string SequenceOnly = "ProjectU.StageProgressionValidation.SequenceOnly";
         internal const string DebugPanel = "ProjectU.StageProgressionValidation.DebugPanel";
         static StageProgressionValidation()
         {
@@ -42,6 +43,13 @@ namespace ProjectU.Editor
             SessionState.SetBool(Automatic, false);
             SessionState.SetBool(Running, true);
             EditorApplication.EnterPlaymode();
+        }
+
+        [MenuItem("ProjectU/Validation/Validate Saved Stage Sequence")]
+        public static void RunStageSequence()
+        {
+            SessionState.SetBool(SequenceOnly, true);
+            RunSavedScene();
         }
 
         public static void RunSavedScene()
@@ -80,6 +88,7 @@ namespace ProjectU.Editor
         {
             SessionState.SetBool(Running, false);
             SessionState.SetBool(DebugPanel, false);
+            SessionState.SetBool(SequenceOnly, false);
             Time.timeScale = 1f;
             Time.captureDeltaTime = 0f;
             if (Application.isBatchMode) EditorApplication.Exit(code);
@@ -581,9 +590,16 @@ namespace ProjectU.Editor
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(game.State == StageState.BeforeStage && game.CurrentStageIndex == 0 && runner.RemainingEnemyCount == 0,
                 "saved SampleScene waits for interaction with no enemies");
-            Check(game.Stages.Count == 2 && game.Stages[0] == AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.StagePath) &&
-                game.Stages[1] == AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.UpgradeStagePath),
-                "saved game uses separate standard and upgrade stage data");
+            Check(game.Stages.Count == StageSetup.DefaultStagePaths.Length &&
+                game.Stages.All(stage => stage != null && stage.TryValidate(out _)) &&
+                game.Stages.Select(stage => AssetDatabase.GetAssetPath(stage)).SequenceEqual(StageSetup.DefaultStagePaths),
+                "saved stages are valid and registered in campaign order");
+            if (SessionState.GetBool(StageProgressionValidation.SequenceOnly, false))
+            {
+                IEnumerator sequence = PlaySavedStages(0);
+                while (sequence.MoveNext()) yield return sequence.Current;
+                yield break;
+            }
             Check(ui != null && !ui.IsRewardVisible && !player.GetComponent<Combatant>().IsGameplayBlocked, "saved UI leaves preparation freely controllable");
             InputAction interaction = (InputAction)typeof(PlayerInputReader).GetField("interact", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(probe.Reader);
             Check(interaction.bindings.Any(binding => binding.path == "<Keyboard>/g"), "start interaction is bound to G without changing skill keys");
@@ -681,7 +697,7 @@ namespace ProjectU.Editor
             Check(!button.IsAvailable && !prompt.enabled && hud.Canvas.transform.Find("Crosshair").gameObject.activeSelf,
                 "combat disables the start device, hides the prompt and restores the crosshair");
             Check(runner.CurrentWaveIndex == 0 && runner.RemainingEnemyCount == 4, "saved first wave spawns four enemies");
-            CheckWaveAssets(false, 2);
+            CheckWaveAssets(game.Stages[0].Waves[0], Enemies());
             Check(!ui.enabled && !ui.Canvas.gameObject.activeInHierarchy,
                 "the central device starts combat independently of the disabled presenter");
             ui.enabled = true;
@@ -709,9 +725,12 @@ namespace ProjectU.Editor
             Capture("Central-Device-Retracted", hud.Canvas);
             foreach (EnemyAI enemy in Enemies().Take(3)) enemy.GetComponent<Mortal>().Dead();
             for (int frame = 0; frame < 4; frame++) yield return null;
-            Check(runner.CurrentWaveIndex == 1 && runner.RemainingEnemyCount == 7, "saved second wave adds six to one carryover");
+            Check(runner.CurrentWaveIndex == 0 && runner.RemainingEnemyCount == 1, "first wave waits for its last enemy");
+            Enemies().Single().GetComponent<Mortal>().Dead();
+            for (int frame = 0; frame < 4; frame++) yield return null;
+            Check(runner.CurrentWaveIndex == 1 && runner.RemainingEnemyCount == 6, "saved second wave adds six after a full clear");
             foreach (EnemyAI enemy in Enemies()) enemy.enabled = false;
-            foreach (EnemyAI enemy in Enemies().Take(6)) enemy.GetComponent<Mortal>().Dead();
+            foreach (EnemyAI enemy in Enemies().Take(5)) enemy.GetComponent<Mortal>().Dead();
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(runner.CurrentWaveIndex == 2 && runner.RemainingEnemyCount == 9, "saved third wave adds eight to one carryover");
             foreach (EnemyAI enemy in Enemies()) enemy.GetComponent<Mortal>().Dead();
@@ -749,51 +768,70 @@ namespace ProjectU.Editor
             yield return null;
             Capture("Saved-Completed");
 
-            yield return probe.HoldInteract(button.HoldDuration);
-            Check(game.State == StageState.OnStage && game.CurrentStageIndex == 1 && runner.CurrentStage == game.Stages[1],
-                "saved stage two starts through the central device and uses the upgrade stage data");
-            for (int waveIndex = 0; waveIndex < 3; waveIndex++)
-            {
-                int pairs = waveIndex + 2;
-                Check(runner.CurrentWaveIndex == waveIndex && runner.RemainingEnemyCount == pairs * 2,
-                    "upgraded stage spawns wave " + (waveIndex + 1) + " with the saved count");
-                CheckWaveAssets(true, pairs);
-                foreach (EnemyAI enemy in Enemies())
-                {
-                    enemy.enabled = false;
-                    enemy.GetComponent<Mortal>().Dead();
-                }
-                for (int frame = 0; frame < 7; frame++) yield return null;
-            }
-            Check(game.State == StageState.AfterStage && runner.IsComplete && runner.RemainingEnemyCount == 0 && ui.IsRewardVisible,
-                "upgraded stage clears and opens the final reward");
-            ClickReward();
-            for (int frame = 0; frame < 4; frame++) yield return null;
-            Check(game.Result == GameResult.Won && game.CurrentStageIndex == 1 && !ui.IsRewardVisible,
-                "final reward after the upgraded stage finishes the run");
+            IEnumerator remainingStages = PlaySavedStages(1);
+            while (remainingStages.MoveNext()) yield return remainingStages.Current;
             yield return new WaitForSeconds(travelDuration);
             Check(bodyRenderer.bounds.max.y < frameBounds.min.y && FrameIsFixed() && !bodyCollider.enabled && !button.IsAvailable,
                 "final victory leaves the frame in place and the body retracted and unavailable");
         }
 
-        private void CheckWaveAssets(bool upgraded, int pairs)
+        private IEnumerator PlaySavedStages(int firstStage)
         {
-            string variant = upgraded ? "Upgrade" : "Tripo";
-            string dataSuffix = upgraded ? " Upgrade" : "";
-            Material striker = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/Striker/Striker {variant}.mat");
-            Material gunner = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/Gunner/Gunner {variant}.mat");
-            EnemyUnitData strikerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/Striker{dataSuffix}.asset");
-            EnemyUnitData gunnerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/Gunner{dataSuffix}.asset");
-            EnemyUnitData slayerData = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/Slayer.asset");
-            int slayerCount = upgraded && pairs == 4 ? 1 : 0;
-            EnemyAI[] enemies = Enemies();
-            Check(striker != null && gunner != null && strikerData != null && gunnerData != null && enemies.Length == pairs * 2 &&
-                slayerData != null && enemies.Count(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == slayerData) == slayerCount &&
-                enemies.Count(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == strikerData &&
-                    enemy.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.sharedMaterials.Contains(striker))) == pairs - slayerCount &&
-                enemies.Count(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == gunnerData &&
-                    enemy.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.sharedMaterials.Contains(gunner))) == pairs,
-                $"wave uses {pairs - slayerCount} Striker, {pairs} Gunner ({variant}) and {slayerCount} Slayer");
+            for (int index = firstStage; index < game.Stages.Count; index++)
+            {
+                StageData stage = game.Stages[index];
+                probe.PlaceNearStarter();
+                yield return probe.WaitForStarter();
+                Check(game.Result == GameResult.None && game.CurrentStageIndex == index &&
+                    game.State == StageState.BeforeStage && probe.StartButton.IsAvailable, $"{stage.name} ready");
+                yield return probe.HoldInteract(probe.StartButton.HoldDuration);
+                Check(game.State == StageState.OnStage && runner.CurrentStage == stage, $"{stage.name} starts through G");
+
+                EnemyAI[] survivors = Array.Empty<EnemyAI>();
+                for (int waveIndex = 0; waveIndex < stage.Waves.Count; waveIndex++)
+                {
+                    WaveData wave = stage.Waves[waveIndex];
+                    int count = wave.SpawnGroups.Sum(group => group.Enemies.Sum(entry => entry.Count));
+                    EnemyAI[] alive = Enemies();
+                    Check(!game.IsSpawnFailed && runner.CurrentWaveIndex == waveIndex &&
+                        runner.RemainingEnemyCount == count + survivors.Length && alive.Length == count + survivors.Length &&
+                        survivors.All(alive.Contains), $"{stage.name} wave {waveIndex + 1} spawns {count} with {survivors.Length} survivors");
+                    CheckWaveAssets(wave, alive.Except(survivors).ToArray());
+
+                    int threshold = waveIndex + 1 < stage.Waves.Count ? wave.NextWaveRemainingEnemyThreshold : 0;
+                    survivors = alive.Take(threshold).ToArray();
+                    foreach (EnemyAI enemy in alive) enemy.enabled = false;
+                    foreach (EnemyAI enemy in alive.Skip(threshold)) enemy.GetComponent<Mortal>().Dead();
+                    for (int frame = 0; frame < 7; frame++) yield return null;
+                }
+
+                Check(game.State == StageState.AfterStage && runner.IsComplete && runner.RemainingEnemyCount == 0 &&
+                    ui.IsRewardVisible, $"{stage.name} clears and opens the reward");
+                ClickReward();
+                for (int frame = 0; frame < 4; frame++) yield return null;
+                Check(!ui.IsRewardVisible, $"{stage.name} reward accepted");
+            }
+            Check(game.Result == GameResult.Won && game.CurrentStageIndex == game.Stages.Count - 1,
+                "selecting the last stage reward finishes the run");
+        }
+
+        private void CheckWaveAssets(WaveData wave, EnemyAI[] enemies)
+        {
+            var entries = wave.SpawnGroups.SelectMany(group => group.Enemies).ToArray();
+            Check(enemies.Length == entries.Sum(entry => entry.Count), "all enemies in the new batch are present");
+            foreach (var group in entries.GroupBy(entry => entry.EnemyType))
+            {
+                string name = group.Key.ToString().Replace("Upgrade", " Upgrade");
+                var data = AssetDatabase.LoadAssetAtPath<EnemyUnitData>($"Assets/Data/Enemies/{name}.asset");
+                EnemyAI[] matching = enemies.Where(enemy => enemy.GetComponent<UnitDataContainer>().UnitData == data).ToArray();
+                Check(data != null && matching.Length == group.Sum(entry => entry.Count), $"wave contains {matching.Length} {name}");
+                if (group.Key == EnemyType.Slayer) continue;
+                string unit = name.Split(' ')[0];
+                string variant = name.EndsWith(" Upgrade") ? "Upgrade" : "Tripo";
+                var material = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/{unit}/{unit} {variant}.mat");
+                Check(material != null && matching.All(enemy => enemy.GetComponentsInChildren<Renderer>(true)
+                    .Any(renderer => renderer.sharedMaterials.Contains(material))), $"{name} uses its own material");
+            }
             Check(enemies.All(enemy =>
             {
                 EnemyUnitData data = enemy.GetComponent<UnitDataContainer>().UnitData;

@@ -393,6 +393,12 @@ MonoBehaviour:
   stages:
   - {fileID: 11400000, guid: 6807fc16a4d344fd839be8601c2c496f, type: 2}
   - {fileID: 11400000, guid: f3629bd2e2dfd6b45b042df017551943, type: 2}
+  - {fileID: 11400000, guid: ec1581093d410cd44ac8fe02630e2713, type: 2}
+  - {fileID: 11400000, guid: d4c9f0a757fe45c09a648a4aea382a85, type: 2}
+  - {fileID: 11400000, guid: 4a5e0f9b32e1428fbdd774969af0f14b, type: 2}
+  - {fileID: 11400000, guid: 4c2ac2a2a1e8463d8a2366692573dce4, type: 2}
+  - {fileID: 11400000, guid: 0ef909981092478189714ae2eefed105, type: 2}
+  - {fileID: 11400000, guid: d423e4e5456a4d898b7500414f03d127, type: 2}
   stageRunner: {fileID: 83339672}
   player: {fileID: 1295477704}
   intro:

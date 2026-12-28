@@ -17,50 +17,44 @@ MonoBehaviour:
     - enemies:
       - enemyType: 7
         count: 1
-      - enemyType: 8
+      - enemyType: 5
         count: 1
     - enemies:
-      - enemyType: 7
-        count: 1
-      - enemyType: 8
-        count: 1
+      - enemyType: 6
+        count: 2
     nextWaveRemainingEnemyThreshold: 1
   - spawnGroups:
     - enemies:
       - enemyType: 7
         count: 1
-      - enemyType: 8
+      - enemyType: 6
         count: 1
     - enemies:
-      - enemyType: 7
-        count: 1
       - enemyType: 8
+        count: 1
+      - enemyType: 5
         count: 1
     - enemies:
-      - enemyType: 7
-        count: 1
-      - enemyType: 8
-        count: 1
-    nextWaveRemainingEnemyThreshold: 1
+      - enemyType: 5
+        count: 2
+    nextWaveRemainingEnemyThreshold: 0
   - spawnGroups:
     - enemies:
       - enemyType: 9
         count: 1
+    - enemies:
       - enemyType: 8
         count: 1
+      - enemyType: 6
+        count: 1
+    - enemies:
+      - enemyType: 5
+        count: 2
     - enemies:
       - enemyType: 7
         count: 1
-      - enemyType: 8
+      - enemyType: 5
         count: 1
-    - enemies:
-      - enemyType: 7
-        count: 1
-      - enemyType: 8
-        count: 1
-    - enemies:
-      - enemyType: 7
-        count: 1
-      - enemyType: 8
+      - enemyType: 6
         count: 1
     nextWaveRemainingEnemyThreshold: 0
