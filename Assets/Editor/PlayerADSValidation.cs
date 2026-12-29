@@ -324,15 +324,15 @@ namespace ProjectU.Editor
 
             // A delayed skill holds a reservation before ADS begins; it must be discarded.
             pressed = Primary;
-            yield return new WaitForSeconds(0.04f);
+            yield return null;
             pressed = Skill1;
-            yield return new WaitForSeconds(0.04f);
+            yield return null;
             Check(controller.BufferedAction == PlayerActionSlot.Skill1, "fixture reserves a skill during shot recovery");
             held = Secondary;
-            yield return new WaitForSeconds(0.04f);
-            Check(!stance.IsAiming && controller.BufferedAction == PlayerActionSlot.Skill1,
+            yield return null;
+            Check(primary.Phase == ActionPhase.Recovery && !stance.IsAiming && controller.BufferedAction == PlayerActionSlot.Skill1,
                 "ADS waits for primary recovery without bypassing its lock to clear a skill reservation");
-            yield return new WaitForSeconds(0.22f);
+            yield return new WaitForSeconds(savedRecovery + 0.05f);
             Check(stance.IsAiming && controller.BufferedAction == PlayerActionSlot.None, "entering ADS discards a previously buffered forbidden action");
             held = 0;
             yield return new WaitForSeconds(0.35f);

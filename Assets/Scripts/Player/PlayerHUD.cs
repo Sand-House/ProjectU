@@ -150,7 +150,8 @@ namespace ProjectU
             RefreshUltimate();
             RefreshStamina();
             foreach (ActionView view in actionViews) view.Refresh(combat);
-            bool showCrosshair = hasHealth && !health.isDead && combat != null && combat.isActiveAndEnabled && !hasInteractionPrompt &&
+            bool showCrosshair = GameSettings.Current.Crosshair && hasHealth && !health.isDead &&
+                combat != null && combat.isActiveAndEnabled && !hasInteractionPrompt &&
                 (game == null || (game.isActiveAndEnabled && game.IsGameplayEnabled));
             crosshair.SetActive(showCrosshair);
             if (showCrosshair) RefreshHitMarker();

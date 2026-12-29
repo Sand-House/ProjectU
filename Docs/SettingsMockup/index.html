@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ProjectU 설정 패널 시안</title>
+  <style>
+    :root {
+      --accent: #58f6ed;
+      --ink: #eaf3fa;
+      --muted: #a3b5c6;
+      --edge: #344958;
+      --panel: #09131f;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      color: var(--ink);
+      background: #071019;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-width: 320px; }
+    body::before, body::after {
+      position: fixed; inset: 0; z-index: -1; content: ""; pointer-events: none;
+    }
+    body::before {
+      background: #182b37 url("arena-menu.jpg") center / cover no-repeat;
+    }
+    body[data-context="gameplay"]::before { background-image: url("arena-combat.jpg"); }
+    body::after {
+      background: linear-gradient(180deg, #050c16b8 0%, #050c1638 36%, #050c1670 100%),
+                  linear-gradient(90deg, #050d17a0, transparent 54%);
+    }
+    body[data-context="gameplay"]::after { background: #060c16a6; }
+    body[data-screen="play"]::after { background: #060c1630; }
+    button, select, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 3px;
+    }
+    .topbar {
+      min-height: 82px; display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 16px clamp(20px, 4.1vw, 70px);
+    }
+    .wordmark {
+      font: 750 17px/1 "Segoe UI", sans-serif; letter-spacing: .23em; white-space: nowrap;
+    }
+    .wordmark strong { color: var(--accent); font-size: 1.35em; letter-spacing: 0; }
+    .preview-switch { display: flex; align-items: center; gap: 12px; }
+    .preview-label { color: #d0dce7; font-size: 12px; white-space: nowrap; }
+    .segments {
+      display: flex; padding: 3px; gap: 2px; background: #0a1521ed; border: 1px solid var(--edge);
+    }
+    .segments button {
+      border: 0; min-height: 33px; padding: 5px 13px;
+      color: var(--muted); background: transparent; font-size: 13px; white-space: nowrap;
+    }
+    .segments button:hover { color: var(--ink); }
+    .segments button[aria-pressed="true"] { background: #20404a; color: var(--accent); }
+    .stage {
+      display: grid; place-items: center; min-height: calc(100svh - 82px);
+      padding: 18px 24px clamp(32px, 7vh, 72px);
+    }
+    .panel {
+      position: relative; width: min(1020px, 100%); background: #09131ff7;
+      border: 1px solid var(--edge); box-shadow: 0 28px 95px #01050bd0;
+    }
+    .panel::before {
+      content: ""; position: absolute; width: 106px; height: 3px;
+      top: -1px; left: -1px; background: var(--accent); box-shadow: 0 0 22px #58f6ed55;
+    }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 24px 32px 22px; border-bottom: 1px solid #263a48;
+      background: linear-gradient(105deg, #132936 0%, #0c1825 55%, #0c182500 100%);
+    }
+    .origin {
+      color: var(--accent); margin: 0 0 6px; font-size: 12px; letter-spacing: .07em;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(29px, 3.5vw, 40px); font-weight: 700; letter-spacing: -.065em; }
+    .close-icon {
+      position: relative; width: 42px; height: 42px; flex: none;
+      border: 1px solid var(--edge); background: #0b1723; color: var(--ink);
+    }
+    .close-icon::before, .close-icon::after {
+      content: ""; position: absolute; top: calc(50% - 1px); left: calc(50% - 8px);
+      width: 16px; height: 1px; background: currentColor; transform: rotate(45deg);
+    }
+    .close-icon::after { transform: rotate(-45deg); }
+    .close-icon:hover { border-color: var(--accent); color: var(--accent); }
+    .layout { display: grid; grid-template-columns: 218px minmax(0, 1fr); }
+    .tabs {
+      display: flex; flex-direction: column; align-items: stretch; gap: 7px;
+      background: #0b1926; border-right: 1px solid #263a48; padding: 26px 15px;
+    }
+    .tab {
+      display: flex; align-items: center; gap: 13px; position: relative;
+      width: 100%; min-height: 51px; padding: 10px 13px;
+      color: var(--muted); text-align: left; font-weight: 700; font-size: 15px;
+      border: 1px solid transparent; background: transparent;
+    }
+    .tab:hover { background: #162835; color: var(--ink); }
+    .tab[aria-selected="true"] {
+      border-color: #315f66; background: linear-gradient(90deg, #1b3c46, #142b36);
+      color: var(--accent);
+    }
+    .tab[aria-selected="true"]::before {
+      content: ""; position: absolute; inset: -1px auto -1px -1px; width: 3px; background: var(--accent);
+    }
+    .tab-icon { position: relative; display: inline-block; flex: 0 0 18px; height: 18px; }
+    .tab-icon::before, .tab-icon::after { content: ""; position: absolute; }
+    .tab-icon.monitor::before { inset: 1px 0 5px; border: 1px solid currentColor; }
+    .tab-icon.monitor::after { inset: auto 4px 1px; height: 4px; border-bottom: 1px solid currentColor;
+      background: linear-gradient(90deg, transparent 45%, currentColor 45% 55%, transparent 55%); }
+    .tab-icon.speaker::before { inset: 2px 6px 2px 0; background: currentColor;
+      clip-path: polygon(0 32%, 36% 32%, 90% 0, 90% 100%, 36% 68%, 0 68%); }
+    .tab-icon.speaker::after { inset: 2px 0 2px 7px; border-right: 1px solid currentColor; border-radius: 50%; }
+    .tab-icon.crosshair::before { inset: 3px; border: 1px solid currentColor; border-radius: 50%; }
+    .tab-icon.crosshair::after { inset: 0; background:
+      linear-gradient(currentColor 0 28%, transparent 28% 72%, currentColor 72%) center / 1px 100% no-repeat,
+      linear-gradient(90deg, currentColor 0 28%, transparent 28% 72%, currentColor 72%) center / 100% 1px no-repeat; }
+    .settings-content { min-height: 474px; padding: 26px 32px 24px; }
+    .category-head { padding-bottom: 17px; }
+    .category-head h2 { font-size: 26px; letter-spacing: -.055em; }
+    .group + .group { margin-top: 18px; }
+    .group h3 {
+      color: #9cb4c4; font-size: 12px; letter-spacing: .045em; padding-bottom: 9px;
+      border-bottom: 1px solid #30434f;
+    }
+    .setting {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, 242px);
+      align-items: center; min-height: 55px; gap: 15px; border-bottom: 1px solid #21323e;
+    }
+    .setting:last-child { border-bottom: 0; }
+    .setting label { font-weight: 700; font-size: 15px; }
+    .row-note { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+    select {
+      appearance: none; min-width: 0; width: 100%; height: 37px; padding: 0 33px 0 11px;
+      background: #111f2d; border: 1px solid var(--edge); color: var(--ink); cursor: pointer;
+      font-size: 14px; font-variant-numeric: tabular-nums;
+    }
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: ""; position: absolute; top: 43%; right: 14px; width: 6px; height: 6px;
+      border: solid var(--muted); border-width: 0 1px 1px 0;
+      transform: rotate(45deg); pointer-events: none;
+    }
+    select:hover { border-color: #6a8695; }
+    .switch-wrap, .range-wrap { display: flex; align-items: center; gap: 12px; }
+    .switch-wrap { min-height: 37px; }
+    .switch-wrap input {
+      appearance: none; position: relative; cursor: pointer; flex: 0 0 42px; height: 23px;
+      margin: 0; border: 1px solid #5f7685; border-radius: 2px; background: #1b2b39;
+    }
+    .switch-wrap input::after {
+      content: ""; position: absolute; top: 4px; left: 4px; width: 13px; height: 13px; background: #adbfcd;
+    }
+    .switch-wrap input:checked { background: #214b51; border-color: #5baba8; }
+    .switch-wrap input:checked::after { left: 23px; background: var(--accent); }
+    .switch-wrap output { font-size: 13px; color: var(--muted); }
+    .range-wrap input[type="range"] { min-width: 0; flex: 1; cursor: pointer; margin: 0; accent-color: var(--accent); }
+    .range-value { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+    .range-value input {
+      width: 65px; height: 34px; padding: 0 6px; border: 1px solid var(--edge);
+      background: #142533; color: var(--accent); text-align: right; font-variant-numeric: tabular-nums;
+    }
+    .panel-foot {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+      align-items: center; gap: 10px; min-height: 79px; padding: 14px 32px;
+      border-top: 1px solid #2b414e; background: #0d1a27;
+    }
+    .button {
+      min-height: 41px; padding: 8px 16px; border: 1px solid #456172;
+      background: #142533; color: var(--ink); font-size: 14px; font-weight: 700;
+    }
+    .button:hover { border-color: var(--accent); color: var(--accent); }
+    .button.primary { background: var(--accent); color: #09242b; border-color: var(--accent); }
+    .button.primary:hover { background: #a0fff9; color: #09242b; }
+    .button.primary:disabled { cursor: default; background: #1c363f; color: #a6bcc8; border-color: #385964; }
+    #apply-button { min-width: 112px; }
+    .button.subtle { background: transparent; color: var(--muted); border-color: transparent; padding-inline: 0; }
+    .button.subtle:hover { color: var(--ink); }
+    .status { justify-self: end; margin-right: 8px; color: var(--muted); font-size: 12px; }
+    .status[data-pending="true"] { color: #f4cc88; }
+    kbd {
+      display: inline-block; border: 1px solid #6f8795; padding: 2px 4px; margin-right: 5px;
+      font: 600 11px/1 "Segoe UI", sans-serif; border-radius: 2px; vertical-align: 1px;
+    }
+    .entry {
+      justify-self: start; margin-left: clamp(0px, 7.5vw, 118px); width: min(318px, 100%);
+      padding: 24px; background: #0a1420ed; border-left: 3px solid var(--accent);
+      box-shadow: 0 20px 65px #03060b83;
+    }
+    .entry h1 { margin-bottom: 24px; }
+    body[data-context="gameplay"] .entry { justify-self: center; margin: 0; width: min(380px, 100%); }
+    .entry .button { display: block; text-align: left; width: 100%; margin-top: 8px; }
+    .entry-play { align-self: start; justify-self: end; margin: 0; }
+    dialog { width: min(465px, calc(100% - 36px)); padding: 24px; background: #0f1e2c; border: 1px solid #4b6678; color: var(--ink); }
+    dialog::backdrop { background: #02060bc9; }
+    dialog h2 { font-size: 24px; letter-spacing: -.035em; }
+    dialog p { color: var(--muted); font-size: 14px; margin-top: 10px; }
+    .dialog-actions { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 155px minmax(0, 1fr); }
+      .panel-head, .panel-foot, .settings-content { padding-inline: 20px; }
+      .tabs { padding-inline: 10px; }
+    }
+    @media (max-width: 560px) {
+      .topbar { min-height: 65px; padding: 11px 12px; }
+      .preview-label { display: none; }
+      .wordmark { font-size: 13px; }
+      .segments button { padding-inline: 8px; }
+      .stage { padding: 8px 12px 27px; min-height: calc(100svh - 65px); }
+      .layout { display: block; }
+      .tabs { flex-direction: row; padding: 9px; border-right: 0; border-bottom: 1px solid #263a48; gap: 5px; }
+      .tab { min-height: 42px; gap: 6px; padding: 5px 8px; justify-content: center; font-size: 14px; }
+      .panel-head, .panel-foot, .settings-content { padding-inline: 14px; }
+      .panel-head { padding-block: 16px; }
+      .settings-content { min-height: 0; padding-block: 18px; }
+      .setting { grid-template-columns: minmax(0, 1fr) minmax(110px, 48%); gap: 8px; }
+      .setting label { font-size: 14px; }
+      .panel-foot { grid-template-columns: 1fr auto auto; gap: 7px; }
+      .status { grid-column: 1 / -1; justify-self: start; grid-row: 2; min-height: 18px; }
+      #apply-button { min-width: 64px; }
+      .button { padding-inline: 10px; }
+      .entry { margin-left: 0; }
+    }
+  </style>
+</head>
+<body data-context="menu" data-screen="settings">
+  <header class="topbar">
+    <div class="wordmark" aria-label="ProjectU">PROJECT<strong>U</strong></div>
+    <div class="preview-switch">
+      <span class="preview-label" id="preview-label">진입 화면 미리보기</span>
+      <div class="segments" role="group" aria-labelledby="preview-label">
+        <button type="button" data-context="menu" aria-pressed="true">메인 메뉴</button>
+        <button type="button" data-context="gameplay" aria-pressed="false">인게임</button>
+      </div>
+    </div>
+  </header>
+  <main class="stage">
+    <section class="panel" id="settings" aria-labelledby="settings-title">
+      <header class="panel-head">
+        <div><p class="origin" id="origin">메인 메뉴</p><h1 id="settings-title">설정</h1></div>
+        <button type="button" class="close-icon" id="close-button" aria-label="설정 닫기" title="설정 닫기 (Esc)"></button>
+      </header>
+      <div class="layout">
+        <div class="tabs" role="tablist" aria-label="설정 카테고리" aria-orientation="vertical">
+          <button type="button" class="tab" role="tab" id="tab-graphics" aria-selected="true" aria-controls="category-graphics" data-category="graphics"><span class="tab-icon monitor" aria-hidden="true"></span>그래픽</button>
+          <button type="button" class="tab" role="tab" id="tab-audio" aria-selected="false" aria-controls="category-audio" data-category="audio" tabindex="-1"><span class="tab-icon speaker" aria-hidden="true"></span>오디오</button>
+          <button type="button" class="tab" role="tab" id="tab-game" aria-selected="false" aria-controls="category-game" data-category="game" tabindex="-1"><span class="tab-icon crosshair" aria-hidden="true"></span>게임</button>
+        </div>
+        <div class="settings-content">
+          <section id="category-graphics" role="tabpanel" aria-labelledby="tab-graphics"></section>
+          <section id="category-audio" role="tabpanel" aria-labelledby="tab-audio" hidden></section>
+          <section id="category-game" role="tabpanel" aria-labelledby="tab-game" hidden></section>
+        </div>
+      </div>
+      <footer class="panel-foot">
+        <button type="button" class="button subtle" id="reset-button">이 탭 기본값</button>
+        <p class="status" id="status" role="status"></p>
+        <button type="button" class="button" id="back-button"><kbd>Esc</kbd>뒤로</button>
+        <button type="button" class="button primary" id="apply-button" disabled>적용</button>
+      </footer>
+    </section>
+
+    <section class="entry" id="entry" aria-labelledby="entry-title" hidden>
+      <h1 id="entry-title">메인 메뉴</h1>
+      <button type="button" class="button" id="play-button">게임 시작</button>
+      <button type="button" class="button primary" id="open-button">설정</button>
+      <button type="button" class="button" id="home-button" hidden>메인 화면으로 돌아가기</button>
+    </section>
+    <div class="entry-play" id="play" hidden>
+      <button type="button" class="button" id="menu-button"><kbd>Esc</kbd>게임 메뉴</button>
+    </div>
+  </main>
+
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message"></p>
+    <div class="dialog-actions">
+      <button type="button" class="button" id="reject-button"></button>
+      <button type="button" class="button primary" id="accept-button"></button>
+    </div>
+  </dialog>
+
+  <script>
+    const categories = {
+      graphics: {
+        title: '그래픽',
+        groups: [
+          { title: '디스플레이', fields: [
+            { id: 'mode', label: '화면 모드', default: '전체 화면', options: ['전체 화면', '테두리 없는 창', '창 모드'] },
+            { id: 'resolution', label: '해상도', default: '1920 × 1080', options: ['1280 × 720', '1600 × 900', '1920 × 1080', '2560 × 1440', '3840 × 2160'] },
+            { id: 'vsync', label: '수직 동기화 (VSync)', default: false }
+          ] },
+          { title: '성능', fields: [
+            { id: 'fps', label: '최대 프레임', default: '120 FPS', options: ['30 FPS', '60 FPS', '120 FPS', '144 FPS', '제한 없음'] },
+            { id: 'quality', label: '그래픽 품질', default: '높음', options: ['낮음', '보통', '높음'] }
+          ] }
+        ]
+      },
+      audio: {
+        title: '오디오',
+        groups: [
+          { title: '전체', fields: [
+            { id: 'master', label: '전체 음량', default: 80, min: 0, max: 100, step: 1, unit: '%' }
+          ] },
+          { title: '채널별 음량', fields: [
+            { id: 'music', label: '배경 음악', default: 65, min: 0, max: 100, step: 1, unit: '%' },
+            { id: 'sfx', label: '효과음', default: 90, min: 0, max: 100, step: 1, unit: '%' },
+            { id: 'ui', label: 'UI 음량', default: 75, min: 0, max: 100, step: 1, unit: '%' }
+          ] }
+        ]
+      },
+      game: {
+        title: '게임',
+        groups: [
+          { title: '시점 및 조준', fields: [
+            { id: 'look', label: '마우스 감도', default: 50, min: 1, max: 100, step: .01 },
+            { id: 'ads', label: '정밀 조준 감도', note: '마우스 우클릭으로 조준할 때 적용', default: 37.5, min: 1, max: 100, step: .01 },
+          ] },
+          { title: '전투 HUD', fields: [
+            { id: 'crosshair', label: '조준점 표시', default: true },
+          ] }
+        ]
+      }
+    };
+
+    const byId = id => document.getElementById(id);
+    const fieldsIn = category => categories[category].groups.flatMap(group => group.fields);
+    const fields = Object.keys(categories).flatMap(fieldsIn);
+    const defaults = Object.fromEntries(fields.map(field => [field.id, field.default]));
+    const storageKey = 'projectu-settings-mockup-v2';
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    const contextButtons = Array.from(document.querySelectorAll('button[data-context]'));
+    const confirm = byId('confirm');
+    const applyButton = byId('apply-button');
+    const openButton = byId('open-button');
+    const reducedWidth = matchMedia('(max-width: 560px)');
+    let saved = loadSaved();
+    let draft = { ...saved };
+    let currentCategory = 'graphics';
+    let context = 'menu';
+    let screen = 'settings';
+    let decision = null;
+    let displayTimer;
+
+    function loadSaved() {
+      try {
+        let stored = JSON.parse(localStorage.getItem(storageKey));
+        if (!stored) {
+          stored = JSON.parse(localStorage.getItem('projectu-settings-mockup-v1'));
+          if (stored) {
+            const look = typeof stored.look === 'number' && stored.look >= .25 && stored.look <= 2 ? stored.look : 1;
+            const ads = typeof stored.ads === 'number' && stored.ads >= .25 && stored.ads <= 2 ? stored.ads : .75;
+            stored.look = normalizeRange(fields.find(field => field.id === 'look'), look * 50);
+            stored.ads = normalizeRange(fields.find(field => field.id === 'ads'), look * ads * 50);
+          }
+        }
+        return Object.fromEntries(fields.map(field => {
+          const value = stored?.[field.id];
+          const valid = field.options ? field.options.includes(value)
+            : typeof field.default === 'boolean' ? typeof value === 'boolean'
+            : typeof value === 'number' && value >= field.min && value <= field.max;
+          return [field.id, valid ? value : field.default];
+        }));
+      } catch {
+        return { ...defaults };
+      }
+    }
+
+    function normalizeRange(field, value) {
+      const clamped = Math.max(field.min, Math.min(field.max, value));
+      const scale = field.step === .01 ? 100 : 1;
+      return Math.round((clamped + Number.EPSILON * clamped) * scale) / scale;
+    }
+
+    function makeElement(tag, content, className) {
+      const element = document.createElement(tag);
+      if (content) element.textContent = content;
+      if (className) element.className = className;
+      return element;
+    }
+
+    function buildField(field) {
+      const row = makeElement('div', '', 'setting');
+      const text = makeElement('div');
+      const label = makeElement('label', field.label);
+      label.htmlFor = field.id;
+      text.append(label);
+      if (field.note) {
+        const note = makeElement('small', field.note, 'row-note');
+        note.id = `${field.id}-note`;
+        text.append(note);
+      }
+
+      const isSwitch = typeof field.default === 'boolean';
+      const control = makeElement(field.options ? 'select' : 'input');
+      control.id = field.id;
+      if (field.note) control.setAttribute('aria-describedby', `${field.id}-note`);
+      const wrapperClass = field.options ? 'select-wrap' : isSwitch ? 'switch-wrap' : 'range-wrap';
+      const wrapper = makeElement('div', '', wrapperClass);
+      wrapper.append(control);
+      if (field.options) {
+        for (const value of field.options) control.add(new Option(value, value));
+      } else if (isSwitch) {
+        const output = makeElement('output');
+        output.id = `${field.id}-output`;
+        output.htmlFor = field.id;
+        output.setAttribute('aria-hidden', 'true');
+        wrapper.append(output);
+        control.type = 'checkbox';
+        control.setAttribute('role', 'switch');
+      } else {
+        control.type = 'range';
+        control.min = field.min;
+        control.max = field.max;
+        control.step = field.step;
+        const numberBox = makeElement('div', '', 'range-value');
+        const number = makeElement('input');
+        number.id = `${field.id}-value`;
+        number.type = 'text';
+        number.inputMode = field.step === .01 ? 'decimal' : 'numeric';
+        number.setAttribute('aria-label', `${field.label} 직접 입력`);
+        numberBox.append(number);
+        if (field.unit) numberBox.append(makeElement('span', field.unit));
+        wrapper.append(numberBox);
+        let prior;
+        number.addEventListener('focus', () => { prior = draft[field.id]; });
+        number.addEventListener('input', () => {
+          const raw = number.value.trim().replace(',', '.');
+          const parsed = Number(raw);
+          draft[field.id] = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) && Number.isFinite(parsed)
+            ? normalizeRange(field, parsed) : prior;
+          control.value = draft[field.id];
+          updateStatus();
+        });
+        number.addEventListener('blur', () => reflectField(field));
+        number.addEventListener('keydown', event => {
+          if (event.key !== 'Enter' && event.key !== 'Escape') return;
+          event.stopPropagation();
+          if (event.key === 'Escape') {
+            draft[field.id] = prior;
+            updateStatus();
+          }
+          number.blur();
+        });
+      }
+      control.addEventListener('input', () => {
+        draft[field.id] = field.options ? control.value : isSwitch ? control.checked : control.valueAsNumber;
+        reflectField(field);
+        updateStatus();
+      });
+      row.append(text, wrapper);
+      return row;
+    }
+
+    function buildCategory(id, category) {
+      const panel = byId(`category-${id}`);
+      const heading = makeElement('header', '', 'category-head');
+      heading.append(makeElement('h2', category.title));
+      panel.append(heading);
+      for (const group of category.groups) {
+        const section = makeElement('section', '', 'group');
+        section.append(makeElement('h3', group.title));
+        for (const field of group.fields) section.append(buildField(field));
+        panel.append(section);
+      }
+    }
+
+    function reflectField(field) {
+      const control = byId(field.id);
+      const value = draft[field.id];
+      if (field.options) {
+        control.value = value;
+      } else if (typeof field.default === 'boolean') {
+        control.checked = value;
+        byId(`${field.id}-output`).textContent = value ? '켜짐' : '꺼짐';
+      } else {
+        control.value = value;
+        const text = field.step === .01 ? value.toFixed(2) : String(value);
+        byId(`${field.id}-value`).value = text;
+        control.setAttribute('aria-valuetext', text + (field.unit ?? ''));
+      }
+    }
+
+    function hasChanges() {
+      return fields.some(field => saved[field.id] !== draft[field.id]);
+    }
+
+    function updateStatus(message = '') {
+      const dirty = hasChanges();
+      applyButton.disabled = !dirty;
+      byId('status').dataset.pending = dirty;
+      byId('status').textContent = message || (dirty ? '적용 대기 중' : '');
+    }
+
+    function selectCategory(id, focus = false) {
+      currentCategory = id;
+      for (const tab of tabs) {
+        const active = tab.dataset.category === id;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        byId(tab.getAttribute('aria-controls')).hidden = !active;
+        if (active && focus) tab.focus();
+      }
+    }
+
+    function show(nextScreen, nextContext = context, focus = true) {
+      screen = nextScreen;
+      context = nextContext;
+      document.body.dataset.screen = screen;
+      document.body.dataset.context = context;
+      const gameplay = context === 'gameplay';
+      byId('settings').hidden = screen !== 'settings';
+      byId('entry').hidden = screen !== 'entry';
+      byId('play').hidden = screen !== 'play';
+      byId('origin').textContent = gameplay ? '게임 메뉴' : '메인 메뉴';
+      byId('entry-title').textContent = gameplay ? '게임 메뉴' : '메인 메뉴';
+      byId('play-button').hidden = gameplay;
+      byId('home-button').hidden = !gameplay;
+      for (const button of contextButtons) button.setAttribute('aria-pressed', String(button.dataset.context === context));
+      if (!focus) return;
+      if (screen === 'entry') openButton.focus();
+      if (screen === 'settings') byId(`tab-${currentCategory}`).focus();
+      if (screen === 'play') byId('menu-button').focus();
+    }
+
+    function ask(options) {
+      decision = options;
+      byId('confirm-title').textContent = options.title;
+      byId('confirm-message').textContent = options.message;
+      byId('reject-button').textContent = options.rejectLabel;
+      byId('accept-button').textContent = options.acceptLabel;
+      confirm.showModal();
+      byId('reject-button').focus();
+    }
+
+    function answer(accepted) {
+      if (!decision) return;
+      clearInterval(displayTimer);
+      const options = decision;
+      decision = null;
+      confirm.close();
+      if (accepted) options.accept();
+      else options.reject?.();
+    }
+
+    function leaveSettings() {
+      if (!hasChanges()) {
+        show('entry');
+        return;
+      }
+      ask({
+        title: '변경 사항을 취소할까요?', message: '마지막으로 적용한 설정으로 돌아갑니다.',
+        rejectLabel: '계속 편집', acceptLabel: '변경 취소',
+        accept() {
+          draft = { ...saved };
+          fields.forEach(reflectField);
+          updateStatus();
+          show('entry');
+        }
+      });
+    }
+
+    function save() {
+      saved = { ...draft };
+      try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch { /* Preserve the values for the open preview. */ }
+      updateStatus('변경 사항 적용됨');
+      byId(`tab-${currentCategory}`).focus();
+    }
+
+    function applySettings() {
+      const displayChanged = draft.mode !== saved.mode || draft.resolution !== saved.resolution;
+      if (!displayChanged) {
+        save();
+        return;
+      }
+      let remaining = 15;
+      const message = () => `${remaining}초 안에 선택하지 않으면 이전 화면 설정으로 돌아갑니다.`;
+      ask({
+        title: '화면 변경을 유지할까요?', message: message(),
+        rejectLabel: '이전 화면 설정', acceptLabel: '변경 유지', accept: save,
+        reject() {
+          draft.mode = saved.mode;
+          draft.resolution = saved.resolution;
+          fieldsIn('graphics').forEach(reflectField);
+          updateStatus();
+          if (applyButton.disabled) byId(`tab-${currentCategory}`).focus();
+        }
+      });
+      displayTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining === 0) answer(false);
+        else byId('confirm-message').textContent = message();
+      }, 1000);
+    }
+
+    for (const [id, category] of Object.entries(categories)) buildCategory(id, category);
+    fields.forEach(reflectField);
+
+    for (const tab of tabs) tab.addEventListener('click', () => selectCategory(tab.dataset.category));
+    function updateOrientation() {
+      byId('tab-graphics').parentElement.setAttribute('aria-orientation', reducedWidth.matches ? 'horizontal' : 'vertical');
+    }
+    reducedWidth.addEventListener('change', updateOrientation);
+    updateOrientation();
+    byId('tab-graphics').parentElement.addEventListener('keydown', event => {
+      const previous = reducedWidth.matches ? 'ArrowLeft' : 'ArrowUp';
+      const next = reducedWidth.matches ? 'ArrowRight' : 'ArrowDown';
+      if (![previous, next, 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const index = tabs.findIndex(tab => tab.dataset.category === currentCategory);
+      const destination = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+        : (index + (event.key === previous ? -1 : 1) + tabs.length) % tabs.length;
+      selectCategory(tabs[destination].dataset.category, true);
+    });
+
+    for (const button of contextButtons) button.addEventListener('click', () => show('settings', button.dataset.context, false));
+    byId('close-button').addEventListener('click', leaveSettings);
+    byId('back-button').addEventListener('click', leaveSettings);
+    openButton.addEventListener('click', () => show('settings'));
+    byId('menu-button').addEventListener('click', () => show('entry'));
+    byId('play-button').addEventListener('click', () => show('play', 'gameplay'));
+    byId('home-button').addEventListener('click', () => show('entry', 'menu'));
+    applyButton.addEventListener('click', applySettings);
+    byId('reset-button').addEventListener('click', () => {
+      for (const field of fieldsIn(currentCategory)) {
+        draft[field.id] = field.default;
+        reflectField(field);
+      }
+      updateStatus();
+    });
+    byId('reject-button').addEventListener('click', () => answer(false));
+    byId('accept-button').addEventListener('click', () => answer(true));
+    confirm.addEventListener('cancel', event => {
+      event.preventDefault();
+      answer(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || confirm.open || event.defaultPrevented || event.repeat) return;
+      if (screen === 'settings') leaveSettings();
+      else if (screen === 'play') show('entry');
+      else if (context === 'gameplay') show('play');
+    });
+  </script>
+</body>
+</html>

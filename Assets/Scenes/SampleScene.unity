@@ -3764,6 +3764,24 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 863342169}
   m_CullTransparentMesh: 1
+--- !u!114 &1808037101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 866823911}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c1eed3bb8164207a8fbffeec0634723, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SettingsPanel
+  view: {fileID: 34317399}
+  clickSound: {fileID: 8300000, guid: 746e07a9c141463a8c5bcb8600406577, type: 3}
+  backgroundMusic: {fileID: 0}
+  game: {fileID: 83339671}
+  input: {fileID: 1295477693}
+  mainMenuScene: MainMenu
 --- !u!1 &866823911
 GameObject:
   m_ObjectHideFlags: 0
@@ -3773,6 +3791,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 866823915}
+  - component: {fileID: 1808037101}
   - component: {fileID: 866823914}
   - component: {fileID: 866823913}
   - component: {fileID: 866823912}
@@ -12115,6 +12134,34 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 58abfa4c183b714459c737326ec40478, type: 3}
+--- !u!1001 &34317398
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 5631659719278805050, guid: d7f244033b8a48f49930acbd983500a7, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d7f244033b8a48f49930acbd983500a7, type: 3}
+--- !u!114 &34317399 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1549296305115784272, guid: d7f244033b8a48f49930acbd983500a7, type: 3}
+  m_PrefabInstance: {fileID: 34317398}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ada1339a26b84fb783409bd83e8033f6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SettingsView
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -12138,3 +12185,4 @@ SceneRoots:
   - {fileID: 1193650329}
   - {fileID: 2100019727}
   - {fileID: 408199976}
+  - {fileID: 34317398}

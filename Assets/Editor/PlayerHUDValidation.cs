@@ -128,7 +128,7 @@ namespace ProjectU.Editor
             Text prompt = hud.Canvas.GetComponentsInChildren<Text>(true).Single(label => label.name == "Prompt");
             Text stageNumber = flow.Canvas.GetComponentsInChildren<Text>(true).Single(label => label.name == "Stage Number");
             Check(flow.Canvas.transform.Find("Interaction Prompt") == null, "only PlayerHUD owns the interaction prompt");
-            Check(stageNumber.text == "STAGE 1 / 2" && flow.Canvas.transform.Find("Stage Status") == null,
+            Check(stageNumber.text == $"STAGE 1 / {game.Stages.Count}" && flow.Canvas.transform.Find("Stage Status") == null,
                 "normal stage display contains only the stage number and count");
             Check(prompt.text == "중앙 장치로 이동하세요" && prompt.isActiveAndEnabled &&
                 ((RectTransform)prompt.transform.parent).anchorMin == new Vector2(0.5f, 1f),
@@ -238,7 +238,7 @@ namespace ProjectU.Editor
                 while (markerChecks.MoveNext()) yield return markerChecks.Current;
             Check(game.TryStartStage(), "stage starts for reward integration");
             yield return null; yield return null;
-            Check(!prompt.isActiveAndEnabled && stageNumber.text == "STAGE 1 / 2", "combat hides approach instructions and keeps the stage-only label");
+            Check(!prompt.isActiveAndEnabled && stageNumber.text == $"STAGE 1 / {game.Stages.Count}", "combat hides approach instructions and keeps the stage-only label");
             var skill = combat.GetAction(PlayerActionSlot.Skill1);
             Transform cooldownOverlay = actionBar.Find("Skill1/Tile/Cooldown Overlay");
             Text cooldownNumber = cooldownOverlay.Find("Cooldown").GetComponent<Text>();
@@ -283,7 +283,7 @@ namespace ProjectU.Editor
             flow.RewardButton.onClick.Invoke();
             for (int i = 0; i < 4; i++) yield return null;
             Check(!flow.IsRewardVisible && crosshair.gameObject.activeSelf, "reward selection restores crosshair");
-            Check(prompt.isActiveAndEnabled && prompt.text == "중앙 장치로 이동하세요" && stageNumber.text == "STAGE 2 / 2",
+            Check(prompt.isActiveAndEnabled && prompt.text == "중앙 장치로 이동하세요" && stageNumber.text == $"STAGE 2 / {game.Stages.Count}",
                 "HUD restores central device directions and advances the stage-only label after reward selection");
             health.Dead();
             yield return null; yield return null;
@@ -321,10 +321,13 @@ namespace ProjectU.Editor
                 Physics.SyncTransforms();
 
                 Image[] arms = marker.GetComponentsInChildren<Image>(true);
+                var shot = new DamageContext(hud.GetComponent<Combatant>(), attack.Data);
+                int bodyDamage = DamageResolver.CalculateDamage(shot, false);
+                int criticalDamage = DamageResolver.CalculateDamage(shot, true);
                 Check(arms.Length == 4, "the marker has four diagonal arms");
                 Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "normal hit test fires the Soldier rifle");
                 yield return null;
-                Check(enemy.Mortal.HP == 180 && marker.gameObject.activeInHierarchy &&
+                Check(bodyDamage > 0 && enemy.Mortal.HP == 200 - bodyDamage && marker.gameObject.activeInHierarchy &&
                     marker.localScale == Vector3.one && arms.All(arm => arm.color == Color.white), "body shot shows a white marker");
                 Capture(hud, flow, "NormalHit", 1280, 720);
 
@@ -337,7 +340,7 @@ namespace ProjectU.Editor
                 serializedHitbox.ApplyModifiedPropertiesWithoutUndo();
                 Check(combat.TryStartAction(PlayerActionSlot.PrimaryFire), "critical hit test fires the Soldier rifle");
                 yield return null;
-                Check(enemy.Mortal.HP == 140 && marker.gameObject.activeInHierarchy &&
+                Check(criticalDamage > bodyDamage && enemy.Mortal.HP == 200 - bodyDamage - criticalDamage && marker.gameObject.activeInHierarchy &&
                     Mathf.Approximately(marker.localScale.x, 1.25f) && arms.All(arm => arm.color == new Color(1f, 0.22f, 0.22f)),
                     "weak-point shot shows a bigger red marker");
                 DamageResolver.Apply(new DamageContext(hud.GetComponent<Combatant>(), attack.Data), enemy);

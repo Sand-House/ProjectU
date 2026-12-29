@@ -11,7 +11,7 @@ namespace ProjectU
     public sealed class MainMenu : MonoBehaviour
     {
         [SerializeField] private GameObject home;
-        [SerializeField] private GameObject settings;
+        [SerializeField] private SettingsPanel settings;
         [SerializeField] private GameObject classes;
         [SerializeField] private Text loading;
         [SerializeField] private ModeMenu modes;
@@ -21,14 +21,15 @@ namespace ProjectU
 
         private void Update()
         {
-            if (!isLoading && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
-                ShowHome();
+            if (isLoading || Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
+            if (settings.IsOpen) settings.Back();
+            else ShowHome();
         }
 
         public void ShowHome()
         {
             if (isLoading) return;
-            settings.SetActive(false);
+            settings.Hide();
             classes.SetActive(false);
             modes.Close();
             home.SetActive(true);
@@ -38,7 +39,7 @@ namespace ProjectU
         {
             if (!home.activeSelf || isLoading) return;
             home.SetActive(false);
-            settings.SetActive(true);
+            settings.Open(ShowHome);
         }
 
         public void SelectNormal()

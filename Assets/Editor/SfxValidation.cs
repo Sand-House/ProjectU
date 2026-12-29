@@ -432,18 +432,18 @@ namespace ProjectU.Editor
 
             long firstId = SfxPlayer.Play3D(firstClip, Vector3.one);
             AudioSource firstVoice = Voice(firstClip, true);
-            Check(firstVoice != null && Mathf.Approximately(firstVoice.volume, 0.2f),
-                "3D playback multiplies master and clip volumes");
+            Check(firstVoice != null && Mathf.Approximately(firstVoice.volume, 0.2f * SfxPlayer.EffectsVolume),
+                "3D playback multiplies effects, master and clip volumes");
             SfxPlayer.Stop(firstId);
             SfxPlayer.Play2D(secondClip);
             AudioSource secondVoice = Voice(secondClip, false);
-            Check(secondVoice == firstVoice && Mathf.Approximately(secondVoice.volume, 0.4f),
+            Check(secondVoice == firstVoice && Mathf.Approximately(secondVoice.volume, 0.4f * SfxPlayer.EffectsVolume),
                 "reused voice applies the new clip volume in 2D");
             secondVoice.Stop();
 
             var unconfigured = AudioClip.Create("Volume fallback fixture", 8000, 1, 8000, false);
             long fallbackId = SfxPlayer.Play3D(unconfigured, Vector3.zero);
-            Check(Mathf.Approximately(Voice(unconfigured, true).volume, 0.5f),
+            Check(Mathf.Approximately(Voice(unconfigured, true).volume, 0.5f * SfxPlayer.EffectsVolume),
                 "a clip without a volume entry uses the master volume");
             SfxPlayer.Stop(fallbackId);
 

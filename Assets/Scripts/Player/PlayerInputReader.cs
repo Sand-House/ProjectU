@@ -32,6 +32,7 @@ namespace ProjectU
         private void HandleGameplayEnabledChanged(bool enabled) => SetGameplayBlocked(!enabled);
 
         public bool IsGameplayInputEnabled { get; private set; }
+        public event System.Action MenuRequested;
 
         public Vector2 Move { get; private set; }
         public Vector2 Look { get; private set; }
@@ -100,6 +101,12 @@ namespace ProjectU
         private void Update()
         {
             ClearInput();
+            if (releaseCursor.WasPressedThisFrame() && MenuRequested != null)
+            {
+                skipLook = suppressPrimaryFire = true;
+                MenuRequested.Invoke();
+                return;
+            }
             if (UICursorRequest.IsRequested)
             {
                 skipLook = true;

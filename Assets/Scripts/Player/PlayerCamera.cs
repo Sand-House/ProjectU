@@ -13,7 +13,7 @@ namespace ProjectU
         [SerializeField] private Transform target;
         [SerializeField] private PlayerInputReader input;
         [Header("Look")]
-        [SerializeField, Min(0f), Tooltip("Degrees per mouse pixel.")]
+        [SerializeField, Min(0f), Tooltip("Degrees per mouse pixel at sensitivity 50.")]
         private float mouseSensitivity = 0.12f;
         [SerializeField] private bool invertY;
         [SerializeField, Range(-85f, 0f)] private float minimumPitch = -40f;
@@ -67,8 +67,11 @@ namespace ProjectU
         private void Update()
         {
             // Mouse delta is already accumulated per frame; do not multiply by deltaTime.
-            Yaw = Mathf.Repeat(Yaw + input.Look.x * mouseSensitivity, 360f);
-            pitch = Mathf.Clamp(pitch + input.Look.y * mouseSensitivity * (invertY ? 1f : -1f),
+            GameSettings settings = GameSettings.Current;
+            float setting = ads != null && ads.IsAiming ? settings.AimSensitivity : settings.Sensitivity;
+            float sensitivity = mouseSensitivity * setting / GameSettings.DefaultSensitivity;
+            Yaw = Mathf.Repeat(Yaw + input.Look.x * sensitivity, 360f);
+            pitch = Mathf.Clamp(pitch + input.Look.y * sensitivity * (invertY ? 1f : -1f),
                 minimumPitch, maximumPitch);
         }
 

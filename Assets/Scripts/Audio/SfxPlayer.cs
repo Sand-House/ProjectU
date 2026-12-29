@@ -36,6 +36,7 @@ namespace ProjectU
         private static SfxPlayer instance;
         private static long nextPlaybackId;
         private readonly List<Voice> voices = new List<Voice>();
+        public static float EffectsVolume => GameSettings.Current.Effects / 100f;
 
         public static void Play2D(AudioClip clip)
         {
@@ -95,9 +96,16 @@ namespace ProjectU
             return voice.PlaybackId;
         }
 
+        internal static void RefreshVolume()
+        {
+            if (instance == null) return;
+            foreach (Voice voice in instance.voices)
+                voice.Source.volume = instance.GetVolume(voice.Source.clip);
+        }
+
         private float GetVolume(AudioClip clip)
         {
-            float master = Mathf.Clamp01(masterVolume);
+            float master = Mathf.Clamp01(masterVolume) * EffectsVolume;
             if (clipVolumes == null) return master;
             foreach (ClipVolume setting in clipVolumes)
                 if (setting != null && setting.Clip == clip)
