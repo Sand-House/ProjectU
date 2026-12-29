@@ -46,8 +46,9 @@ namespace ProjectU
 
         public float RecoveryDelayRemaining => recoveryDelayRemaining;
 
-        // Arguments are the current amount and the current maximum, for a future HUD.
+        // Arguments are the current amount and the current maximum.
         public event Action<float, float> OnChanged;
+        public event Action OnConsumed;
 
         private void Awake()
         {
@@ -81,7 +82,7 @@ namespace ProjectU
         public bool TryConsume(float amount)
         {
             if (!TryConsumeWithoutNotification(amount)) return false;
-            NotifyChanged();
+            PublishConsumption();
             return true;
         }
 
@@ -95,7 +96,11 @@ namespace ProjectU
             return true;
         }
 
-        internal void PublishChanged() => NotifyChanged();
+        internal void PublishConsumption()
+        {
+            NotifyChanged();
+            OnConsumed?.Invoke();
+        }
 
         // Explicit recovery (e.g. a pickup) bypasses the wait without resetting it.
         // Returns the amount actually restored; automatic recovery calls this too.

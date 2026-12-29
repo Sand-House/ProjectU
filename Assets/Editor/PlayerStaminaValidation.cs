@@ -1,8 +1,10 @@
 using System;
+using System.Collections;
 using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ProjectU.Editor
 {
@@ -25,6 +27,9 @@ namespace ProjectU.Editor
         {
             EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
             GameFlowValidationUtility.DisableAutomaticGameFlow();
+            var hudSettings = new SerializedObject(UnityEngine.Object.FindFirstObjectByType<PlayerHUD>());
+            hudSettings.FindProperty("game").objectReferenceValue = null;
+            hudSettings.ApplyModifiedPropertiesWithoutUndo();
             SessionState.SetBool(Running, true);
             EditorApplication.EnterPlaymode();
         }
@@ -33,6 +38,7 @@ namespace ProjectU.Editor
         {
             SessionState.SetBool(Running, false);
             Time.timeScale = 1f;
+            Time.captureDeltaTime = 0f;
             if (Application.isBatchMode)
                 EditorApplication.Exit(code);
             else
@@ -48,6 +54,11 @@ namespace ProjectU.Editor
         private PlayerStamina stamina;
         private PlayerStat stat;
         private PlayerMotor motor;
+        private PlayerHUD hud;
+        private RectTransform staminaWidget;
+        private Image staminaFill;
+        private Camera staminaCamera;
+        private IEnumerator gaugeChecks;
         private Vector3 initialPosition;
         private int phase;
         private int frames;
@@ -64,10 +75,19 @@ namespace ProjectU.Editor
             try
             {
                 wallStarted = EditorApplication.timeSinceStartup;
+                Time.captureDeltaTime = 1f / 60f;
                 input = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>();
                 stamina = input.GetComponent<PlayerStamina>();
                 stat = input.GetComponent<PlayerStat>();
                 motor = input.GetComponent<PlayerMotor>();
+                hud = input.GetComponent<PlayerHUD>();
+                var hudSettings = new SerializedObject(hud);
+                staminaWidget = (RectTransform)hudSettings.FindProperty("staminaWidget").objectReferenceValue;
+                staminaFill = (Image)hudSettings.FindProperty("staminaFill").objectReferenceValue;
+                staminaCamera = (Camera)hudSettings.FindProperty("staminaCamera").objectReferenceValue;
+                Check(staminaWidget != null && !staminaWidget.gameObject.activeSelf &&
+                    staminaFill != null && staminaFill.sprite != null && staminaCamera != null,
+                    "Saved stamina gauge is connected and starts hidden.");
                 // Isolate resource timing from the full dash/post-delay validation.
                 var motorSettings = new SerializedObject(motor);
                 stat.DashDistance = 0.1f;
@@ -196,6 +216,14 @@ namespace ProjectU.Editor
                 return;
             try
             {
+                if (gaugeChecks != null)
+                {
+                    if (gaugeChecks.MoveNext()) return;
+                    Debug.Log("PLAYER STAMINA VALIDATION PASSED: resource API, Shift dashes, recovery and pause, consumption-driven HUD placement, fill, timeout and death.");
+                    finished = true;
+                    PlayerStaminaValidation.Finish(0);
+                    return;
+                }
                 frames++;
                 if (phase == 1)
                 {
@@ -203,6 +231,8 @@ namespace ProjectU.Editor
                     // Headless batches can run three frames before the short dash finishes.
                     if (frames >= 3 && motor.CanPerformActions)
                     {
+                        Check(staminaWidget.gameObject.activeInHierarchy && Mathf.Approximately(staminaFill.fillAmount, 0.75f),
+                            "A successful Shift dash reveals its spent stamina.");
                         Vector3 displacement = input.transform.position - initialPosition;
                         displacement.y = 0f;
                         Check(Mathf.Abs(displacement.magnitude - 0.1f) < 0.02f, "Shift also requests the configured dash displacement.");
@@ -233,6 +263,7 @@ namespace ProjectU.Editor
                 {
                     Check(stamina.Current == previous && stamina.RecoveryDelayRemaining == pauseRemaining,
                         "Pause freezes amount and remaining delay.");
+                    Check(staminaWidget.gameObject.activeSelf, "Pause keeps the active stamina gauge visible.");
                     if (frames >= 5)
                     {
                         Time.timeScale = 1f;
@@ -263,12 +294,52 @@ namespace ProjectU.Editor
                     stat.MoveSpeed = 3f;
                     Check(motor.MoveSpeed == 3f, "Motor uses PlayerStat.MoveSpeed.");
                     Check(notifications >= 4, "Resource changes emit notifications.");
-            Debug.Log("PLAYER STAMINA VALIDATION PASSED: stats, scene references, both Shift bindings, press/hold, insufficient/invalid consumption, recovery delay/reset/rate/clamp, pause/resume, max changes, Inspector starting amount, events, movement-speed source, configured dash displacement.");
-                    finished = true;
-                    PlayerStaminaValidation.Finish(0);
+                    gaugeChecks = ValidateGauge();
                 }
             }
             catch (Exception exception) { Fail(exception); }
+        }
+
+        private IEnumerator ValidateGauge()
+        {
+            float displaySeconds = new SerializedObject(hud).FindProperty("staminaDisplaySeconds").floatValue;
+            stamina.RecoveryRate = 0f;
+            Check(stamina.TryConsume(25f), "Direct stamina consumption is accepted.");
+            double firstSpend = Time.timeAsDouble;
+            yield return null;
+
+            Vector3 playerPoint = staminaCamera.WorldToScreenPoint(input.transform.position + Vector3.up * 0.26f);
+            Vector2 gaugePoint = RectTransformUtility.WorldToScreenPoint(null, staminaWidget.position);
+            Check(staminaWidget.gameObject.activeInHierarchy && gaugePoint.x > playerPoint.x &&
+                Mathf.Abs(gaugePoint.y - playerPoint.y) < 1f, "Gauge is drawn to the player's right at torso height.");
+            while (Time.timeAsDouble < firstSpend + 0.75 * displaySeconds) yield return null;
+
+            Check(stamina.TryConsume(25f), "Another successful spend extends the display.");
+            double secondSpend = Time.timeAsDouble;
+            yield return null;
+            stat.MaxStamina = 125f;
+            stamina.Recover(10f);
+            yield return null;
+            Check(Mathf.Approximately(staminaFill.fillAmount, 60f / 125f),
+                "Gauge uses both the restored amount and the new maximum.");
+
+            while (Time.timeAsDouble < firstSpend + displaySeconds + 0.05) yield return null;
+            Check(staminaWidget.gameObject.activeSelf, "Gauge stays visible past the first spend's deadline.");
+            while (Time.timeAsDouble < secondSpend + 0.75 * displaySeconds) yield return null;
+            Check(!stamina.TryConsume(stamina.Max), "An unaffordable spend is rejected.");
+            stamina.RecoveryRate = 5f;
+            while (Time.timeAsDouble < secondSpend + displaySeconds + 0.05) yield return null;
+            Check(!staminaWidget.gameObject.activeSelf, "Gauge times out during recovery despite a rejected spend.");
+
+            stamina.Recover(1000f);
+            yield return null;
+            Check(!staminaWidget.gameObject.activeSelf, "Recovery alone leaves the gauge hidden.");
+            Check(stamina.TryConsume(25f), "A later successful spend reveals the gauge again.");
+            yield return null;
+            Check(staminaWidget.gameObject.activeSelf, "Gauge returns after a successful spend.");
+            input.GetComponent<Mortal>().Dead();
+            yield return null;
+            Check(!staminaWidget.gameObject.activeSelf, "Death clears the gauge.");
         }
 
         private void SetInput(string name, object value)

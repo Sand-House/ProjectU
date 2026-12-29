@@ -962,6 +962,12 @@ MonoBehaviour:
     keyLabel: {fileID: 0}
     cooldownOverlay: {fileID: 0}
     cooldownNumber: {fileID: 0}
+  staminaCamera: {fileID: 0}
+  staminaWidget: {fileID: 0}
+  staminaFill: {fileID: 0}
+  staminaDisplaySeconds: 3
+  staminaAnchorHeight: 0.26
+  staminaRightOffset: 0.5
   healthColor: {r: 0.94, g: 0.97, b: 1, a: 1}
   lowHealthColor: {r: 1, g: 0.28, b: 0.24, a: 1}
   hitMarkerColor: {r: 1, g: 1, b: 1, a: 1}

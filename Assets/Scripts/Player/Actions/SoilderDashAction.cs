@@ -40,7 +40,7 @@ namespace ProjectU
         {
             Combat?.CancelReload();
             Motor.NotifyDashExecuted();
-            if (StaminaCost > 0f) Stamina.PublishChanged();
+            if (StaminaCost > 0f) Stamina.PublishConsumption();
             SfxPlayer.Play2D(dashSfx);
         }
 

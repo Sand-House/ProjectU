@@ -29,6 +29,13 @@ namespace ProjectU
         [SerializeField] private GameObject ultimateIconWidget;
         [SerializeField] private Vector2 chargedUltimateNumberPosition = new Vector2(0f, -20f);
         [SerializeField] private ActionView[] actionViews = Array.Empty<ActionView>();
+        [Header("Stamina")]
+        [SerializeField] private Camera staminaCamera;
+        [SerializeField] private RectTransform staminaWidget;
+        [SerializeField] private Image staminaFill;
+        [SerializeField, Min(0f)] private float staminaDisplaySeconds = 3f;
+        [SerializeField] private float staminaAnchorHeight = 0.26f;
+        [SerializeField, Min(0f)] private float staminaRightOffset = 0.5f;
         [Header("Health State Colors")]
         [SerializeField] private Color healthColor = new Color(0.94f, 0.97f, 1f);
         [SerializeField] private Color lowHealthColor = new Color(1f, 0.28f, 0.24f);
@@ -53,6 +60,7 @@ namespace ProjectU
         private PlayerStat stat;
         private PlayerCombat combat;
         private PlayerUltimateGauge ultimateGauge;
+        private PlayerStamina stamina;
         private PlayerInteraction interaction;
         private bool viewReady;
         private int displayedHealth = -1;
@@ -69,6 +77,7 @@ namespace ProjectU
         private bool displayedCriticalHit;
         private double hitMarkerUntil;
         private double criticalHitMarkerUntil;
+        private double staminaVisibleUntil;
 
         public Canvas Canvas => canvas;
 
@@ -79,6 +88,7 @@ namespace ProjectU
             stat = GetComponent<PlayerStat>();
             combat = GetComponent<PlayerCombat>();
             ultimateGauge = GetComponent<PlayerUltimateGauge>();
+            stamina = GetComponent<PlayerStamina>();
             interaction = GetComponent<PlayerInteraction>();
             viewReady = canvas != null && safeArea != null && healthWidget != null && ammoWidget != null &&
                 crosshair != null && healthNumber != null && ammoNumber != null && prompt != null && healthFill != null;
@@ -138,12 +148,50 @@ namespace ProjectU
                 }
             }
             RefreshUltimate();
+            RefreshStamina();
             foreach (ActionView view in actionViews) view.Refresh(combat);
             bool showCrosshair = hasHealth && !health.isDead && combat != null && combat.isActiveAndEnabled && !hasInteractionPrompt &&
                 (game == null || (game.isActiveAndEnabled && game.IsGameplayEnabled));
             crosshair.SetActive(showCrosshair);
             if (showCrosshair) RefreshHitMarker();
             else ClearHitMarker();
+        }
+
+        private void HandleStaminaConsumed()
+        {
+            staminaVisibleUntil = Time.timeAsDouble + staminaDisplaySeconds;
+        }
+
+        private void HandleGameplayEnabledChanged(bool gameplayEnabled)
+        {
+            if (!gameplayEnabled) staminaVisibleUntil = 0d;
+        }
+
+        private void RefreshStamina()
+        {
+            if (staminaWidget == null || staminaFill == null || staminaCamera == null) return;
+
+            if (stamina == null || !stamina.isActiveAndEnabled || health == null || health.isDead ||
+                (game != null && (!game.isActiveAndEnabled || !game.IsGameplayEnabled)))
+                staminaVisibleUntil = 0d;
+
+            bool visible = false;
+            if (Time.timeAsDouble < staminaVisibleUntil && staminaCamera.isActiveAndEnabled)
+            {
+                Vector3 anchor = transform.position + Vector3.up * staminaAnchorHeight +
+                    staminaCamera.transform.right * staminaRightOffset;
+                Vector3 screenPoint = staminaCamera.WorldToScreenPoint(anchor);
+                if (screenPoint.z > staminaCamera.nearClipPlane &&
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform,
+                        screenPoint, null, out Vector2 canvasPoint))
+                {
+                    staminaWidget.localPosition = canvasPoint;
+                    float maximum = stamina.Max;
+                    staminaFill.fillAmount = maximum > 0f ? stamina.Current / maximum : 0f;
+                    visible = true;
+                }
+            }
+            staminaWidget.gameObject.SetActive(visible);
         }
 
         private void HandleHitConfirmed(bool critical)
@@ -259,6 +307,8 @@ namespace ProjectU
         {
             if (!viewReady) return;
             if (owner != null && hitMarker != null) owner.OnHitConfirmed += HandleHitConfirmed;
+            if (stamina != null) stamina.OnConsumed += HandleStaminaConsumed;
+            if (game != null) game.OnGameplayEnabledChanged += HandleGameplayEnabledChanged;
             RefreshPresentation();
             canvas.gameObject.SetActive(true);
         }
@@ -266,6 +316,10 @@ namespace ProjectU
         private void OnDisable()
         {
             if (owner != null) owner.OnHitConfirmed -= HandleHitConfirmed;
+            if (stamina != null) stamina.OnConsumed -= HandleStaminaConsumed;
+            if (game != null) game.OnGameplayEnabledChanged -= HandleGameplayEnabledChanged;
+            staminaVisibleUntil = 0d;
+            if (staminaWidget != null) staminaWidget.gameObject.SetActive(false);
             ClearHitMarker();
             if (canvas != null) canvas.gameObject.SetActive(false);
         }

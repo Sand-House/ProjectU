@@ -169,6 +169,7 @@ namespace ProjectU.Editor
             PlayerStamina stamina = player.GetComponent<PlayerStamina>();
             stamina.RecoveryRate = 0f;
             Check(stamina.TryConsume(75f), "fixture depletes stamina before restart");
+            Transform staminaWidget = player.GetComponent<PlayerHUD>().Canvas.transform.Find("Stamina Gauge");
             PlayerCombat combat = player.GetComponent<PlayerCombat>();
             var ultimate = combat.GetAction(PlayerActionSlot.Ultimate);
             PlayerActionValidationUtility.Set(gauge, "current", gauge.Max);
@@ -198,6 +199,7 @@ namespace ProjectU.Editor
             for (int frame = 0; frame < 4; frame++) yield return null;
             Check(deaths == 1 && health.isDead && health.HP == 0, "lethal damage publishes exactly one death");
             Check(game.Result == GameResult.Lost && Time.timeScale == 0f, "death suspends combat and records Lost");
+            Check(!staminaWidget.gameObject.activeSelf, "death hides the stamina gauge");
             Check(buffs.GetStatModifier(PlayerStatType.MoveSpeed) == 0f && gauge.Current == 0,
                 "death ends the active Overclock and leaves charge stopped");
             Check(ui.IsDeathVisible && !ui.IsRewardVisible && ui.RestartButton.interactable, "death opens selectable restart UI and closes rewards");
@@ -243,12 +245,17 @@ namespace ProjectU.Editor
             int chargeAtStart = restartedGauge.Current;
             yield return new WaitForSeconds(0.25f);
             Check(restartedGauge.Current > chargeAtStart, "passive charge works in the first battle after dying with Overclock active");
+            Check(player.GetComponent<PlayerStamina>().TryConsume(25f), "fixture spends stamina before clearing the stage");
+            staminaWidget = player.GetComponent<PlayerHUD>().Canvas.transform.Find("Stamina Gauge");
+            yield return null;
+            Check(staminaWidget.gameObject.activeSelf, "successful spend reveals the gauge during gameplay");
             while (game.State == StageState.OnStage)
             {
                 KillEnemies();
                 for (int frame = 0; frame < 4; frame++) yield return null;
             }
             Check(ui.IsRewardVisible && game.IsChoosingReward, "restarted run can clear and request rewards normally");
+            Check(!staminaWidget.gameObject.activeSelf, "reward modal hides the stamina gauge");
             invalidatedReward = game.PendingRewardId;
             invalidatedCard = game.RewardChoices[0];
             PlayerActionValidationUtility.Set(restartedGauge, "current", 2800);
@@ -284,6 +291,8 @@ namespace ProjectU.Editor
                 "scene restart restores the fully raised and usable central device");
             Check(player.GetComponent<PlayerCombat>().CurrentAmmo == player.GetComponent<PlayerCombat>().MaxAmmo &&
                 Mathf.Approximately(player.GetComponent<PlayerStamina>().Current, startingStamina), "new run restores starting magazine and stamina");
+            Check(!player.GetComponent<PlayerHUD>().Canvas.transform.Find("Stamina Gauge").gameObject.activeSelf,
+                "reloaded scene starts with the stamina gauge hidden");
             Check(player.GetComponent<Combatant>().ActionContainer.OwnedActions.All(action => action.CooldownRemaining <= 0f && action.Phase == ActionPhase.Ready),
                 "new run starts without action locks or cooldowns");
             Check(Vector3.Distance(player.transform.position, startingPosition) < 0.15f, "new run restores saved player spawn position");
