@@ -66,6 +66,8 @@ Unity 메뉴의 `ProjectU/Validation/Validate Saved Stage Sequence`에서 저장
 | `Assets/Data/` | 공격, 버프, 적 능력치, 스테이지, 강화 카드와 카탈로그 |
 | `Assets/Scenes/` · `Assets/Prefabs/` | 메인 메뉴, 테스트 아레나, NavMesh, 적과 투사체 프리팹 |
 | `Assets/Editor/` | 설정 도구와 에디터 검증기 |
+| [`Docs/ConceptArt/`](Docs/ConceptArt/) | 유닛과 장비, 중앙 시작 장치의 컨셉아트 |
+| [`Modeling/`](Modeling/) | Blender·FBX 원본, 모델 텍스처와 애니메이션 미리보기 |
 | `Logs/` | 로컬 실행 기록. Git에서 제외 |
 
 Slayer는 일반 베기, 전진하는 3연속 베기, 전방 12m에 충격파를 일으키는 모아 베기를 사용한다. Unity 메뉴의 `ProjectU/Validation/Validate Slayer`에서 스폰과 공격 동작을 검증할 수 있다.
