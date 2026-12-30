@@ -105,8 +105,10 @@ namespace ProjectU.Editor
             unconfigured.SetActive(false);
             EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
             var slayer = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.SlayerPrefabPath).GetComponent<EnemyAI>();
-            Check(savedManager != null && savedManager.Entries.Count == 5 && savedManager.Spawners.Count == 4 &&
+            var vanguard = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.VanguardPrefabPath).GetComponent<EnemyAI>();
+            Check(savedManager != null && savedManager.Entries.Count == 6 && savedManager.Spawners.Count == 4 &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.Slayer && entry.Prefab == slayer) &&
+                savedManager.Entries.Any(entry => entry.Type == EnemyType.Vanguard && entry.Prefab == vanguard) &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.Striker && entry.Prefab == strikerPrefab) &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.Gunner && entry.Prefab == gunnerPrefab) &&
                 savedManager.Entries.Any(entry => entry.Type == EnemyType.StrikerUpgrade && entry.Prefab == strikerUpgrade) &&

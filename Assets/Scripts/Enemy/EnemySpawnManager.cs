@@ -76,7 +76,7 @@ namespace ProjectU
                     created.Add(enemy);
                     enemy.Sensor.SetPlayer(player);
                     foreach (EnemyActionBase action in enemy.Combat.Actions)
-                        if (action is EnemyProjectileAttack ranged) ranged.BindPool(projectilePool);
+                        if (action is EnemyAttackAction attack) attack.BindProjectilePool(projectilePool);
                 }
                 foreach (EnemyAI enemy in created)
                     if (enemy == null || !enemy.isActiveAndEnabled || !enemy.IsInitialized ||

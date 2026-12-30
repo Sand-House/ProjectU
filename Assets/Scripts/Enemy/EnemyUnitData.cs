@@ -14,6 +14,8 @@ namespace ProjectU
         {
             [SerializeField, Tooltip("Use the combo action's own melee attacks. Leave Data empty for a combo.")]
             private bool useComboAttacks;
+            [SerializeField, Tooltip("Use the next pattern action and its own attack assets. Leave Data empty.")]
+            private bool usePatternAttacks;
             [SerializeField, Tooltip("Base attack asset for a single strike.")]
             private AttackDataBase data;
             [SerializeField, Min(0f)] private float windupTime = 0.5f;
@@ -23,6 +25,7 @@ namespace ProjectU
             [SerializeField] private bool canMove;
 
             public bool UseComboAttacks => useComboAttacks;
+            public bool UsePatternAttacks => usePatternAttacks;
             public AttackDataBase Data => data;
             public float WindupTime => windupTime;
             public float RecoveryTime => recoveryTime;
@@ -32,6 +35,8 @@ namespace ProjectU
         }
 
         [Header("Stats")]
+        [SerializeField, Tooltip("Boss units are immune to crowd control.")]
+        private bool isBoss;
         [SerializeField, Min(1)] private int maxHealth = 100;
         [SerializeField, Min(0f), Tooltip("Horizontal movement speed in meters per second.")]
         private float moveSpeed = 3.5f;
@@ -53,6 +58,7 @@ namespace ProjectU
         [SerializeField, Min(0.1f)] private float projectileRange = 10f;
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
 
+        public bool IsBoss => isBoss;
         public int MaxHealth => Mathf.Max(1, maxHealth);
         public float MoveSpeed => AttackDataBase.FiniteAtLeast(moveSpeed, 0f);
         public float AttackMultiplier => AttackDataBase.FiniteAtLeast(attackMultiplier, 0f);
@@ -75,9 +81,9 @@ namespace ProjectU
             {
                 if (settings == null) return false;
                 AttackDataBase data = settings.Data;
-                if (settings.UseComboAttacks)
+                if (settings.UseComboAttacks || settings.UsePatternAttacks)
                 {
-                    if (data != null) return false;
+                    if (data != null || (settings.UseComboAttacks && settings.UsePatternAttacks)) return false;
                     continue;
                 }
                 if (data == null) return false;

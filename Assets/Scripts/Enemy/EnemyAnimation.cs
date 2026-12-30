@@ -118,6 +118,7 @@ namespace ProjectU
 
         private void EndAttack()
         {
+            if (animator == null || !animator.isActiveAndEnabled) return;
             if (brain.State == EnemyState.Combat) animator.Play(attackState, 0, 1f);
             else PlayState(brain.State);
         }

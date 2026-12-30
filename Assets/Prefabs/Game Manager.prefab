@@ -69,6 +69,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4c2ac2a2a1e8463d8a2366692573dce4, type: 2}
   - {fileID: 11400000, guid: 0ef909981092478189714ae2eefed105, type: 2}
   - {fileID: 11400000, guid: d423e4e5456a4d898b7500414f03d127, type: 2}
+  - {fileID: 11400000, guid: 3f19742af8bc49d4b289126e43943061, type: 2}
   stageRunner: {fileID: 8082217538732964364}
   player: {fileID: 0}
   intro:

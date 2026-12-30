@@ -190,7 +190,23 @@ namespace ProjectU.Editor
             launcher.OnExecuted += () => releasePose = gunnerAnimator.GetCurrentAnimatorStateInfo(0).IsName("Combat") &&
                 Vector3.Dot(launcher.Origin.forward, shooterAI.transform.forward) > .94f &&
                 Vector3.Distance(launcher.LastAttackPosition, launcher.Origin.position) < .01f;
-            for (int frame = 0; frame < 90 && launcher.LastProjectile == null; frame++) yield return null;
+            Check(rangedActionComponent.AttackAlertLeadTime < 0f, "The saved ranged action defaults to the full warning window.");
+            PlayerActionValidationUtility.Set(rangedActionComponent, "overrideAttackAlertLeadTime", true);
+            PlayerActionValidationUtility.Set(rangedActionComponent, "attackAlertLeadTime", 0.2f);
+            bool hiddenDuringWindup = false;
+            bool visibleBeforeRelease = false;
+            for (int frame = 0; frame < 90 && launcher.LastProjectile == null; frame++)
+            {
+                if (rangedActionComponent.Phase == ActionPhase.Windup)
+                {
+                    Transform alert = shooterAI.transform.Find("Attack Alert");
+                    bool visible = alert != null && alert.gameObject.activeSelf;
+                    hiddenDuringWindup |= !visible;
+                    visibleBeforeRelease |= visible;
+                }
+                yield return null;
+            }
+            Check(hiddenDuringWindup && visibleBeforeRelease, "Gunner uses a delayed projectile warning before muzzle release.");
             ProjectileBase bullet = launcher.LastProjectile;
             Check(bullet != null && bullet.IsActive && bullet.Owner == shooterAI.gameObject &&
                 Mathf.Approximately(bullet.EffectiveLifeTime, 3f) && Mathf.Approximately(bullet.GetComponent<Rigidbody>().linearVelocity.magnitude, 8f) &&

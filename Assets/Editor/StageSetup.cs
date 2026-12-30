@@ -19,6 +19,7 @@ namespace ProjectU.Editor
 
         public const string StagePath = "Assets/Data/Stages/TempStage.asset";
         public const string UpgradeStagePath = "Assets/Data/Stages/TempStage2.asset";
+        internal const string VanguardTestStagePath = "Assets/Data/Stages/VanguardTestStage.asset";
         internal static readonly string[] DefaultStagePaths =
         {
             StagePath, UpgradeStagePath,
@@ -27,20 +28,23 @@ namespace ProjectU.Editor
             "Assets/Data/Stages/TempStage5.asset",
             "Assets/Data/Stages/TempStage6.asset",
             "Assets/Data/Stages/TempStage7.asset",
-            "Assets/Data/Stages/TempStage8.asset"
+            "Assets/Data/Stages/TempStage8.asset",
+            VanguardTestStagePath
         };
         internal const string StrikerPrefabPath = "Assets/Prefabs/Enemies/Striker.prefab";
         internal const string GunnerPrefabPath = "Assets/Prefabs/Enemies/Gunner.prefab";
         internal const string StrikerUpgradePrefabPath = "Assets/Prefabs/Enemies/Striker Upgrade.prefab";
         internal const string GunnerUpgradePrefabPath = "Assets/Prefabs/Enemies/Gunner Upgrade.prefab";
         internal const string SlayerPrefabPath = "Assets/Prefabs/Enemies/Slayer.prefab";
+        internal const string VanguardPrefabPath = "Assets/Prefabs/Enemies/Vanguard.prefab";
         private static readonly (EnemyType Type, string PrefabPath)[] stageEnemies =
         {
             (EnemyType.Striker, StrikerPrefabPath),
             (EnemyType.Gunner, GunnerPrefabPath),
             (EnemyType.StrikerUpgrade, StrikerUpgradePrefabPath),
             (EnemyType.GunnerUpgrade, GunnerUpgradePrefabPath),
-            (EnemyType.Slayer, SlayerPrefabPath)
+            (EnemyType.Slayer, SlayerPrefabPath),
+            (EnemyType.Vanguard, VanguardPrefabPath)
         };
 
         [MenuItem("ProjectU/Setup/Prepare Stage Arena")]

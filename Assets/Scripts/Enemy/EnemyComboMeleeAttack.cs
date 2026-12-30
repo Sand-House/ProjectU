@@ -63,8 +63,9 @@ namespace ProjectU
             if (Phase != ActionPhase.Active) return base.TryGetAttackAlertProgress(out progress);
 
             // TickLate draws before TickActive, so sample the same clip time as this frame's hit test.
-            progress = Mathf.InverseLerp(HitTime(nextHit - 1), HitTime(nextHit), ElapsedAfter(Time.deltaTime));
-            return true;
+            float previousHit = HitTime(nextHit - 1);
+            return TryGetTimedAttackAlertProgress(ElapsedAfter(Time.deltaTime) - previousHit,
+                HitTime(nextHit) - previousHit, out progress);
         }
 
         protected override void TickActive(float deltaTime)

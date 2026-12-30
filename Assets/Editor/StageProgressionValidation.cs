@@ -594,6 +594,12 @@ namespace ProjectU.Editor
                 game.Stages.All(stage => stage != null && stage.TryValidate(out _)) &&
                 game.Stages.Select(stage => AssetDatabase.GetAssetPath(stage)).SequenceEqual(StageSetup.DefaultStagePaths),
                 "saved stages are valid and registered in campaign order");
+            StageData vanguardStage = game.Stages.Last();
+            Check(vanguardStage.Waves.Count == 1 && vanguardStage.Waves[0].SpawnGroups.Count == 1 &&
+                vanguardStage.Waves[0].SpawnGroups[0].Enemies.Count == 1 &&
+                vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].EnemyType == EnemyType.Vanguard &&
+                vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].Count == 1,
+                "VanguardTestStage has a single wave containing one Vanguard");
             if (SessionState.GetBool(StageProgressionValidation.SequenceOnly, false))
             {
                 IEnumerator sequence = PlaySavedStages(0);
@@ -828,7 +834,10 @@ namespace ProjectU.Editor
                 if (group.Key == EnemyType.Slayer) continue;
                 string unit = name.Split(' ')[0];
                 string variant = name.EndsWith(" Upgrade") ? "Upgrade" : "Tripo";
-                var material = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Characters/{unit}/{unit} {variant}.mat");
+                string materialPath = group.Key == EnemyType.Vanguard
+                    ? "Assets/Characters/MidBoss/Mid Boss.mat"
+                    : $"Assets/Characters/{unit}/{unit} {variant}.mat";
+                var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
                 Check(material != null && matching.All(enemy => enemy.GetComponentsInChildren<Renderer>(true)
                     .Any(renderer => renderer.sharedMaterials.Contains(material))), $"{name} uses its own material");
             }

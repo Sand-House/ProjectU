@@ -29,12 +29,18 @@ namespace ProjectU
 
         private readonly List<Effect> effects = new List<Effect>();
         private Mortal mortal;
+        private UnitDataContainer unit;
+        public bool IsImmune => unit != null && unit.UnitData != null && unit.UnitData.IsBoss;
         public float MoveSpeedMultiplier { get; private set; } = 1f;
         public float AttackSpeedMultiplier { get; private set; } = 1f;
         public bool IsStunned { get; private set; }
         public event Action OnChanged;
 
-        private void Awake() => mortal = GetComponent<Mortal>();
+        private void Awake()
+        {
+            mortal = GetComponent<Mortal>();
+            TryGetComponent(out unit);
+        }
 
         private void OnEnable() => mortal.OnDead += HandleDeath;
 
@@ -62,7 +68,7 @@ namespace ProjectU
 
         private Effect Apply(CrowdControlType type, float? duration, float moveSpeedMultiplier, float attackSpeedMultiplier)
         {
-            if (!isActiveAndEnabled || mortal == null || !mortal.isActiveAndEnabled || mortal.isDead || mortal.HP <= 0 ||
+            if (IsImmune || !isActiveAndEnabled || mortal == null || !mortal.isActiveAndEnabled || mortal.isDead || mortal.HP <= 0 ||
                 (duration.HasValue && (!float.IsFinite(duration.Value) || duration.Value <= 0f))) return null;
 
             double? expiresAt = duration.HasValue ? Time.timeAsDouble + duration.Value : null;

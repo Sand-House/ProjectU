@@ -19,9 +19,11 @@ namespace ProjectU
         private float baseMoveSpeed;
         private Vector3 destination, facing;
         private bool wantsMove, wantsFace;
+        private bool attackLeap, restoreNavigationPosition;
+        private Vector3 leapStart, leapEnd, leapGroundPosition;
         private double nextRepath;
         public NavMeshAgent Agent => agent != null ? agent : (agent = GetComponent<NavMeshAgent>());
-        public bool IsGrounded => isActiveAndEnabled && Agent.enabled && Agent.isOnNavMesh && !Agent.isOnOffMeshLink;
+        public bool IsGrounded => !attackLeap && isActiveAndEnabled && Agent.enabled && Agent.isOnNavMesh && !Agent.isOnOffMeshLink;
         public bool HasCompletePath => IsGrounded && !Agent.pathPending && Agent.hasPath && Agent.pathStatus == NavMeshPathStatus.PathComplete;
 
         private void Awake()
@@ -63,18 +65,75 @@ namespace ProjectU
         }
         public void Face(Vector3 point) { facing = point; wantsFace = true; }
 
-        // Normal chase remains locked. Only this frame's authored displacement is allowed.
-        internal void ApplyAttackMotion(Vector3 delta)
+        internal bool TryGetAttackLanding(Vector3 target, out Vector3 point)
         {
-            if (!IsGrounded || capsule == null || brain == null || !brain.CanAct || owner.IsGameplayBlocked || Time.timeScale <= 0f) return;
+            point = default;
+            if (!IsGrounded) return false;
+            target.y = Agent.nextPosition.y;
+            var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
+            if (!NavMesh.SamplePosition(target, out NavMeshHit landing, SampleDistance, filter) ||
+                Agent.Raycast(landing.position, out _)) return false;
+            point = landing.position;
+            return true;
+        }
+
+        internal bool BeginAttackLeap(Vector3 landing)
+        {
+            if (!IsGrounded) return false;
+            Stop();
+            leapStart = leapGroundPosition = Agent.nextPosition;
+            leapEnd = landing;
+            restoreNavigationPosition = Agent.updatePosition;
+            Agent.updatePosition = false;
+            attackLeap = true;
+            return true;
+        }
+
+        internal void SampleAttackLeap(float progress, float height)
+        {
+            if (!attackLeap) return;
+            leapGroundPosition = Vector3.Lerp(leapStart, leapEnd, progress);
+            transform.position = leapGroundPosition + Vector3.up * height;
+        }
+
+        internal bool LandAttackLeap() => attackLeap && EndAttackLeap(leapEnd);
+
+        internal void CancelAttackLeap()
+        {
+            if (attackLeap) EndAttackLeap(leapGroundPosition);
+        }
+
+        private bool EndAttackLeap(Vector3 point)
+        {
+            NavMeshAgent navigation = Agent;
+            bool canWarp = navigation.isActiveAndEnabled && navigation.isOnNavMesh;
+            bool reached = canWarp && navigation.Warp(point);
+            if (!reached)
+            {
+                point = leapStart;
+                if (canWarp) navigation.Warp(point);
+            }
+            transform.position = point;
+            navigation.updatePosition = restoreNavigationPosition;
+            attackLeap = false;
+            return reached;
+        }
+
+        // Normal chase remains locked. Only this frame's authored displacement is allowed.
+        internal float ApplyAttackMotion(Vector3 delta, bool limitToNavMesh = false)
+        {
+            if (!IsGrounded || capsule == null || brain == null || !brain.CanAct || owner.IsGameplayBlocked || Time.timeScale <= 0f) return 0f;
             delta.y = 0f;
             float distance = delta.magnitude;
-            if (distance < 0.00001f) return;
+            if (distance < 0.00001f) return 0f;
             Vector3 direction = delta / distance;
             Bounds bounds = capsule.bounds;
             float radius = bounds.extents.x;
             Vector3 halfSegment = Vector3.up * Mathf.Max(0f, bounds.extents.y - radius);
             const float skin = 0.02f;
+            Vector3 navigationPosition = Agent.nextPosition;
+            if (limitToNavMesh && Agent.Raycast(navigationPosition + delta, out NavMeshHit edge))
+                distance = Mathf.Clamp(Vector3.Dot(edge.position - navigationPosition, direction) - skin, 0f, distance);
             // The player capsule is on Ignore Raycast, but it still blocks a physical lunge.
             foreach (RaycastHit hit in Physics.CapsuleCastAll(bounds.center - halfSegment, bounds.center + halfSegment,
                 radius - skin, direction, distance + skin, Physics.AllLayers, QueryTriggerInteraction.Ignore))
@@ -83,6 +142,7 @@ namespace ProjectU
                 distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - skin));
             }
             if (distance > 0f) Agent.Move(direction * distance);
+            return distance;
         }
 
         public void Stop()
@@ -93,7 +153,7 @@ namespace ProjectU
 
         private void Update()
         {
-            if (!Agent.enabled || !Agent.isOnNavMesh) return;
+            if (attackLeap || !Agent.enabled || !Agent.isOnNavMesh) return;
             bool locked = owner == null || !owner.IsAlive || owner.IsMovementLocked ||
                 (brain != null && !brain.CanAct) || Time.timeScale <= 0f;
             Agent.isStopped = locked || !wantsMove;
@@ -117,6 +177,7 @@ namespace ProjectU
         {
             if (owner != null)
                 owner.CrowdControl.OnChanged -= UpdateCrowdControlSpeed;
+            CancelAttackLeap();
             Stop();
         }
     }

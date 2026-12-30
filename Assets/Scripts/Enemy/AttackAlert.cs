@@ -13,9 +13,10 @@ namespace ProjectU
         public float Range { get; }
         public float Width { get; }
         public float SectorAngle { get; }
+        public float? GroundHeight { get; }
 
         public AttackAlertArea(AttackAlertShape shape, Vector3 origin, Vector3 direction, float range,
-            float width = 0f, float sectorAngle = 360f)
+            float width = 0f, float sectorAngle = 360f, float? groundHeight = null)
         {
             Shape = shape;
             Origin = origin;
@@ -23,6 +24,7 @@ namespace ProjectU
             Range = range;
             Width = width;
             SectorAngle = sectorAngle;
+            GroundHeight = groundHeight;
         }
     }
 
@@ -78,7 +80,7 @@ namespace ProjectU
             Vector3 forward = Vector3.ProjectOnPlane(area.Direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < MinDirectionSqrMagnitude) forward = owner.forward;
             Vector3 position = area.Origin;
-            position.y = owner.position.y + GroundOffset;
+            position.y = (area.GroundHeight ?? owner.position.y) + GroundOffset;
             if (rectangle) position += forward * (area.Range * 0.5f);
             float width = rectangle ? area.Width : area.Range * 2f;
             float length = rectangle ? area.Range : area.Range * 2f;

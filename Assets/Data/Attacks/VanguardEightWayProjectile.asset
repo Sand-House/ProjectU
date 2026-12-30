@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9774b2d9a1e44cb1835125ef3b10af71, type: 3}
+  m_Name: VanguardEightWayProjectile
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.ProjectileAttackData
+  damage: 12
+  ultimateChargeOnHit: 0
+  crowdControl:
+    type: 0
+    duration: 0
+    moveSpeedMultiplier: 1
+    attackSpeedMultiplier: 1
+  legacyStunDuration: 0
+  canCritical: 0
+  criticalMultiplier: 2
+  targetRule: 0
+  hitMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  executionSfx: {fileID: 8300000, guid: 422b58e8bbc2b0c45932bbd867dc152b, type: 3}
+  projectilePrefab: {fileID: 7558706935545952277, guid: 197596ea44c7e5945a3231d83bf7f5b6, type: 3}
+  speed: 12
+  lifetime: 2
+  piercesEnemies: 0
+  sizeMultiplier: 2.7
+  explosionRadiusMultiplier: 1
+  launchAngle: 0
+  impactSfx: {fileID: 0}

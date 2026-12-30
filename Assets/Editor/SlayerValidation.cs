@@ -336,6 +336,26 @@ namespace ProjectU.Editor
             Destroy(speedData);
             yield return null;
             Check(fastCombo.Attacks.All(hit => hit.OwningAction == null), "Teardown detaches every combo attack");
+
+            PlayerActionValidationUtility.Set(combo, "overrideAttackAlertLeadTime", true);
+            PlayerActionValidationUtility.Set(combo, "attackAlertLeadTime", 0.18f);
+            combo.ResetForStage();
+            times.Clear();
+            target.transform.position = unit.transform.position + unit.transform.forward * 2.2f;
+            Physics.SyncTransforms();
+            Check(combo.TryStartFor(target) && !alert.gameObject.activeSelf, "A short lead hides the opening combo warning.");
+            for (int i = 0; i < 75 && times.Count == 0; i++) yield return null;
+            double firstStrikeAt = began + times.Single();
+            yield return null;
+            yield return null;
+            Check(!alert.gameObject.activeSelf, "The opening warning clears during the gap before the next strike.");
+            for (int i = 0; i < 56 && !alert.gameObject.activeSelf; i++) yield return null;
+            Check(alert.gameObject.activeSelf && times.Count == 1 &&
+                Math.Abs(Time.timeAsDouble - firstStrikeAt - (26d / 30d - 0.18d)) < 0.045d,
+                "The follow-up sector first appears at the same tuned lead time.");
+            combo.Cancel();
+            PlayerActionValidationUtility.Set(combo, "overrideAttackAlertLeadTime", false);
+
             for (int strike = 2; strike <= 3; strike++)
             {
                 attacks[1].ResetForStage();

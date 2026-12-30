@@ -27,12 +27,17 @@ namespace ProjectU
             IReadOnlyList<ActionBase> owned = OwnedActions;
             var ordered = new EnemyAttackAction[unit.Attacks.Count];
             var executors = new HashSet<AttackBase>();
-            int meleeIndex = 0, projectileIndex = 0;
+            int meleeIndex = 0, projectileIndex = 0, patternIndex = 0;
             for (int index = 0; index < ordered.Length; index++)
             {
                 EnemyAttackAction action;
                 EnemyUnitData.AttackSettings settings = unit.Attacks[index];
-                if (settings.UseComboAttacks || settings.Data is MeleeAttackData)
+                if (settings.UsePatternAttacks)
+                {
+                    action = Next<EnemyPatternActionBase>(owned, ref patternIndex);
+                    if (action == null || action.AttackCount == 0) return false;
+                }
+                else if (settings.UseComboAttacks || settings.Data is MeleeAttackData)
                 {
                     action = Next<EnemyMeleeAttack>(owned, ref meleeIndex);
                     if (!(action?.Attack is MeleeAttack)) return false;
@@ -48,7 +53,13 @@ namespace ProjectU
                 {
                     AttackBase executor = action.GetAttack(hit);
                     if (executor == null || executor.Origin == null || !executors.Add(executor)) return false;
-                    if (settings.UseComboAttacks && (!executor.Enabled || executor.Data == null)) return false;
+                    if ((settings.UseComboAttacks || settings.UsePatternAttacks) &&
+                        (!executor.Enabled || executor.Data == null)) return false;
+                    if (settings.UsePatternAttacks && executor is ProjectileAttack)
+                    {
+                        if (!(executor.Data is ProjectileAttackData projectile) || projectile.ProjectilePrefab == null) return false;
+                        requiresPool = true;
+                    }
                 }
                 ordered[index] = action;
             }

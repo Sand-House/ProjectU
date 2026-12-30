@@ -24,11 +24,13 @@ namespace ProjectU
             }
 
             foreach (ActionBase action in actionContainer.OwnedActions)
-                if (action is EnemyMeleeAttack || action is EnemyProjectileAttack) action.Enabled = false;
+                if (action is EnemyMeleeAttack || action is EnemyProjectileAttack || action is EnemyPatternActionBase)
+                    action.Enabled = false;
             for (int index = 0; index < ordered.Length; index++)
             {
                 if (ordered[index] is EnemyMeleeAttack melee) melee.Bind(unit.Attacks[index]);
-                else ((EnemyProjectileAttack)ordered[index]).Bind(unit.Attacks[index]);
+                else if (ordered[index] is EnemyProjectileAttack ranged) ranged.Bind(unit.Attacks[index]);
+                else ordered[index].BindSettings(unit.Attacks[index]);
             }
             actions = ordered;
             IsInitialized = true;

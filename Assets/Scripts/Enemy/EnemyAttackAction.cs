@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace ProjectU
 {
@@ -15,6 +16,11 @@ namespace ProjectU
         [SerializeField, Range(0f, 180f)] private float facingTolerance = 30f;
         [SerializeField] private LayerMask obstructionMask = ~0;
         [SerializeField] private bool useAttackAlert;
+        [SerializeField, Tooltip("Use a specific lead time instead of warning throughout the preparation for each hit.")]
+        private bool overrideAttackAlertLeadTime;
+        [FormerlySerializedAs("landingAlertLeadTime")]
+        [SerializeField, Min(0f), Tooltip("Game seconds before each hit to show the warning when overriding. Zero hides the warning.")]
+        private float attackAlertLeadTime;
         [SerializeField, Tooltip("Full layer 0 Animator state path for the complete attack. Defaults to Base Layer.Combat.")]
         private string animationState;
         [SerializeField, Tooltip("Consume horizontal movement from this Animator state through EnemyMotor.")]
@@ -27,6 +33,8 @@ namespace ProjectU
         protected EnemyUnitData UnitData => unitData;
         public override AttackBase Attack => attack;
         public bool UseAttackAlert => useAttackAlert;
+        public float AttackAlertLeadTime => overrideAttackAlertLeadTime
+            ? AttackDataBase.FiniteAtLeast(attackAlertLeadTime, 0f) : -1f;
         public string AnimationState => animationState;
         public bool UseRootMotion => useRootMotion;
         public float AttackMultiplier => unitData != null ? unitData.AttackMultiplier : 1f;
@@ -41,10 +49,20 @@ namespace ProjectU
             unitData = GetOwnerComponent<UnitDataContainer>()?.UnitData;
         }
 
-        protected void BindSettings(EnemyUnitData.AttackSettings value)
+        internal void BindSettings(EnemyUnitData.AttackSettings value)
         {
             ConfigureAction(value);
             Enabled = true;
+        }
+
+        internal void BindProjectilePool(ProjectilePool pool)
+        {
+            for (int index = 0; index < AttackCount; index++)
+                if (GetAttack(index) is ProjectileAttack projectile && projectile.Data is ProjectileAttackData data)
+                {
+                    pool.Register(data.ProjectilePrefab);
+                    projectile.Pool = pool;
+                }
         }
 
         public override bool IsInPosition(Combatant candidate)
@@ -131,8 +149,24 @@ namespace ProjectU
 
         protected virtual bool TryGetAttackAlertProgress(out float progress)
         {
-            progress = WindupProgress;
-            return Phase == ActionPhase.Windup && WindupTime > 0f;
+            progress = 0f;
+            return Phase == ActionPhase.Windup &&
+                TryGetTimedAttackAlertProgress(WindupProgress * WindupTime, WindupTime, out progress);
+        }
+
+        protected bool TryGetTimedAttackAlertProgress(float elapsed, float impactTime, out float progress, float? leadReferenceTime = null)
+        {
+            progress = 0f;
+            float leadTime = AttackAlertLeadTime;
+            if (leadTime == 0f || impactTime <= 0f) return false;
+
+            // The attack supplies clip time. An explicit lead is measured in game seconds.
+            float startsAt = leadTime < 0f ? 0f :
+                Mathf.Max(0f, (leadReferenceTime ?? impactTime) - leadTime * TimingSpeedMultiplier);
+            if (elapsed < startsAt) return false;
+
+            progress = Mathf.InverseLerp(startsAt, impactTime, elapsed);
+            return true;
         }
 
         private void UpdateAttackAlert()
@@ -148,7 +182,7 @@ namespace ProjectU
             attackAlert.Show(area, progress);
         }
 
-        private void HideAttackAlert() => attackAlert?.Hide();
+        protected void HideAttackAlert() => attackAlert?.Hide();
 
         protected override void Cleanup(ActionCancelReason reason)
         {
@@ -186,6 +220,7 @@ namespace ProjectU
         {
             base.Validate();
             attackDistance = AttackDataBase.FiniteAtLeast(attackDistance, MinAttackDistance);
+            attackAlertLeadTime = AttackDataBase.FiniteAtLeast(attackAlertLeadTime, 0f);
             facingTolerance = Mathf.Clamp(AttackDataBase.FiniteAtLeast(facingTolerance, 0f), 0f, 180f);
         }
     }

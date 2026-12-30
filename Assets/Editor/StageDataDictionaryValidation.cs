@@ -115,8 +115,9 @@ namespace ProjectU.Editor
                 foreach (string path in StageSetup.DefaultStagePaths)
                 {
                     var stage = AssetDatabase.LoadAssetAtPath<StageData>(path);
-                    check(stage != null && stage.TryValidate(out _) && stage.Waves.Count == 3,
-                        $"{path} loads three valid waves");
+                    int expectedWaveCount = path == StageSetup.VanguardTestStagePath ? 1 : 3;
+                    check(stage != null && stage.TryValidate(out _) && stage.Waves.Count == expectedWaveCount,
+                        $"{path} loads {expectedWaveCount} valid waves");
                     int previousCount = 0;
                     foreach (WaveData wave in stage.Waves)
                     {
