@@ -14,7 +14,7 @@ namespace ProjectU
 
         public override AttackDataBase Data => data;
         protected override bool IsConfigured => contactCollider != null && contactCollider.enabled;
-        internal Bounds ContactBounds => contactCollider.bounds;
+        internal Bounds ContactBounds => EnemyMotor.GetAttackCapsuleBounds(contactCollider);
 
         protected override bool ExecuteAttack(ActionBase action, Vector3 origin, Vector3 direction, in DamageContext context,
             int bonusEnemyPenetration)
@@ -24,7 +24,7 @@ namespace ProjectU
             return true;
         }
 
-        internal void Sweep(Bounds start, Vector3 direction, float travel)
+        internal void Sweep(Bounds start, Vector3 direction, float travel, Collider contact)
         {
             float radius = start.extents.x;
             Vector3 halfSegment = Vector3.up * Mathf.Max(0f, start.extents.y - radius);
@@ -32,6 +32,8 @@ namespace ProjectU
             Vector3 top = start.center + halfSegment;
             foreach (Collider collider in Physics.OverlapCapsule(bottom, top, radius, data.HitMask, QueryTriggerInteraction.Collide))
                 TryHit(collider);
+            // The motor stops just short of a solid collider, so its contact can be outside the damage sweep.
+            if (contact != null && (data.HitMask.value & (1 << contact.gameObject.layer)) != 0) TryHit(contact);
             if (travel <= 0f) return;
             foreach (RaycastHit hit in Physics.CapsuleCastAll(bottom, top, radius, direction,
                 travel, data.HitMask, QueryTriggerInteraction.Collide))

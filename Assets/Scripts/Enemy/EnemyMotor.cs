@@ -120,14 +120,15 @@ namespace ProjectU
         }
 
         // Normal chase remains locked. Only this frame's authored displacement is allowed.
-        internal float ApplyAttackMotion(Vector3 delta, bool limitToNavMesh = false)
+        internal float ApplyAttackMotion(Vector3 delta, out Collider contact, bool limitToNavMesh = false)
         {
+            contact = null;
             if (!IsGrounded || capsule == null || brain == null || !brain.CanAct || owner.IsGameplayBlocked || Time.timeScale <= 0f) return 0f;
             delta.y = 0f;
             float distance = delta.magnitude;
             if (distance < 0.00001f) return 0f;
             Vector3 direction = delta / distance;
-            Bounds bounds = capsule.bounds;
+            Bounds bounds = GetAttackCapsuleBounds(capsule);
             float radius = bounds.extents.x;
             Vector3 halfSegment = Vector3.up * Mathf.Max(0f, bounds.extents.y - radius);
             const float skin = 0.02f;
@@ -135,14 +136,32 @@ namespace ProjectU
             if (limitToNavMesh && Agent.Raycast(navigationPosition + delta, out NavMeshHit edge))
                 distance = Mathf.Clamp(Vector3.Dot(edge.position - navigationPosition, direction) - skin, 0f, distance);
             // The player capsule is on Ignore Raycast, but it still blocks a physical lunge.
+            float nearestHit = distance + skin;
             foreach (RaycastHit hit in Physics.CapsuleCastAll(bounds.center - halfSegment, bounds.center + halfSegment,
-                radius - skin, direction, distance + skin, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+                radius, direction, nearestHit, Physics.AllLayers, QueryTriggerInteraction.Ignore))
             {
-                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<ProjectileBase>() != null) continue;
-                distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - skin));
+                Collider obstacle = hit.collider;
+                Transform obstacleTransform = obstacle.transform;
+                if (hit.distance >= nearestHit || obstacleTransform.IsChildOf(transform) ||
+                    obstacle.GetComponentInParent<ProjectileBase>() != null) continue;
+                // A cast that starts overlapped reports zero distance even when moving out of the collider.
+                if (hit.distance == 0f && Physics.ComputePenetration(capsule, transform.position, transform.rotation,
+                    obstacle, obstacleTransform.position, obstacleTransform.rotation, out Vector3 separation, out _) &&
+                    Vector3.Dot(direction, separation) > 0f) continue;
+                nearestHit = hit.distance;
+                contact = obstacle;
             }
+            distance = Mathf.Min(distance, Mathf.Max(0f, nearestHit - skin));
             if (distance > 0f) Agent.Move(direction * distance);
             return distance;
+        }
+
+        internal static Bounds GetAttackCapsuleBounds(CapsuleCollider capsule)
+        {
+            // The collider bounds may still have their previous physics pose after Agent.Move.
+            Bounds bounds = capsule.bounds;
+            bounds.center = capsule.transform.TransformPoint(capsule.center);
+            return bounds;
         }
 
         public void Stop()

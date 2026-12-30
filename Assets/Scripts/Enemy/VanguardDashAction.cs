@@ -60,8 +60,8 @@ namespace ProjectU
 
             float displacement = dashDistance * Mathf.Clamp(step, 0f, dashDuration - elapsed) / dashDuration;
             Bounds before = ContactAttack.ContactBounds;
-            float travel = Motor.ApplyAttackMotion(direction * displacement, limitToNavMesh: true);
-            ContactAttack.Sweep(before, direction, travel);
+            float travel = Motor.ApplyAttackMotion(direction * displacement, out Collider contact, limitToNavMesh: true);
+            ContactAttack.Sweep(before, direction, travel, contact);
             if (Phase != ActionPhase.Active) return;
             elapsed += step;
             if (elapsed < dashDuration) return;

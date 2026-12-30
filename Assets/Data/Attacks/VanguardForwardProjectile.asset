@@ -28,8 +28,8 @@ MonoBehaviour:
     m_Bits: 4294967295
   executionSfx: {fileID: 8300000, guid: 422b58e8bbc2b0c45932bbd867dc152b, type: 3}
   projectilePrefab: {fileID: 7558706935545952277, guid: 197596ea44c7e5945a3231d83bf7f5b6, type: 3}
-  speed: 16
-  lifetime: 1.5
+  speed: 30
+  lifetime: 3
   piercesEnemies: 0
   sizeMultiplier: 2.7
   explosionRadiusMultiplier: 1

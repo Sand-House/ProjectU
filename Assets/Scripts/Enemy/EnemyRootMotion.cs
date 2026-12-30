@@ -25,7 +25,7 @@ namespace ProjectU
             {
                 if (!(action is EnemyAttackAction attack) || !attack.UseRootMotion || !attack.IsActive ||
                     !attack.IsAvailable || !state.IsName(attack.AnimationState)) continue;
-                motor.ApplyAttackMotion(animator.deltaPosition);
+                motor.ApplyAttackMotion(animator.deltaPosition, out _);
                 return;
             }
         }

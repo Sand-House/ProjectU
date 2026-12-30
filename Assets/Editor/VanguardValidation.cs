@@ -104,9 +104,12 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.7f);
 
             yield return ValidateEightWay(Action<VanguardEightWayAction>());
+            yield return ValidateArenaReach(Action<VanguardEightWayAction>());
             yield return ValidateBurst(Action<VanguardBurstAction>());
             yield return ValidateCharge(Action<VanguardChargedShotAction>());
+            yield return ValidateArenaReach(Action<VanguardChargedShotAction>());
             yield return ValidateDash(Action<VanguardDashAction>());
+            yield return ValidateDashAtWalls(Action<VanguardDashAction>());
             yield return ValidateSpin(Action<VanguardSpinAction>());
             yield return ValidateGroundSlam(Action<VanguardGroundSlamAction>());
             yield return ValidateWeakPoint();
@@ -252,6 +255,40 @@ namespace ProjectU.Editor
             action.ResetForStage();
         }
 
+        private IEnumerator ValidateArenaReach(EnemyAttackAction action)
+        {
+            Check(NavMesh.SamplePosition(new Vector3(-23f, 0f, -23f), out NavMeshHit near, 1f, NavMesh.AllAreas) &&
+                boss.Motor.Agent.Warp(near.position), "Boss can fire from the southwest corner.");
+            // Use an offset diagonal that clears the central device.
+            Check(NavMesh.SamplePosition(new Vector3(23f, 0f, 18f), out NavMeshHit far, 1f, NavMesh.AllAreas),
+                "The far-side target is inside the arena.");
+            PlaceTarget(near.position + (far.position - near.position).normalized * 7f);
+            Begin(action);
+            if (action is VanguardEightWayAction)
+                yield return new WaitForSeconds(action.WindupTime + 1.3f);
+
+            PlaceTarget(far.position);
+            int hp = player.Mortal.HP;
+            yield return null;
+            yield return null;
+            if (action is VanguardChargedShotAction)
+            {
+                Transform alert = ActiveAlert();
+                Vector3 offset = alert != null ? alert.InverseTransformPoint(far.position) : Vector3.one;
+                Check(alert != null && Mathf.Abs(offset.x) < 0.5f && Mathf.Abs(offset.z) < 0.5f,
+                    "The charged shot warning reaches the target across the arena.");
+            }
+
+            yield return WaitForRecovery(action);
+            Check(player.Mortal.HP == hp - 35, $"{action.GetType().Name} deals finisher damage across the arena.");
+            var impact = boss.GetComponentInChildren<SlayerImpactEffect>();
+            Bounds arena = GameObject.Find("Arena Floor (50 x 50)").GetComponent<Collider>().bounds;
+            float diagonal = new Vector2(arena.size.x, arena.size.z).magnitude;
+            Check(impact != null && impact.transform.lossyScale.z >= diagonal,
+                $"{action.GetType().Name} shows an impact at least as long as the arena diagonal.");
+            action.ResetForStage();
+        }
+
         private IEnumerator ValidateDash(VanguardDashAction action)
         {
             var executed = 0;
@@ -300,6 +337,60 @@ namespace ProjectU.Editor
                 "Stage transition cancels the dash chain and clears its visuals.");
             action.ResetForStage();
             PlayerActionValidationUtility.Set(action, "overrideAttackAlertLeadTime", false);
+        }
+
+        private IEnumerator ValidateDashAtWalls(VanguardDashAction action)
+        {
+            var body = boss.GetComponent<CapsuleCollider>();
+            var eastWall = GameObject.Find("East Wall").GetComponent<BoxCollider>();
+            var northWall = GameObject.Find("North Wall").GetComponent<BoxCollider>();
+            var origins = new[] { new Vector3(20f, 0f, -12f), new Vector3(20f, 0f, 20f) };
+            var targets = new[] { new Vector3(23.3f, 0f, -6f), new Vector3(23f, 0f, 23f) };
+            for (int i = 0; i < origins.Length; i++)
+            {
+                Check(NavMesh.SamplePosition(origins[i], out NavMeshHit hit, 1f, NavMesh.AllAreas) &&
+                    boss.Motor.Agent.Warp(hit.position), "Start the dash near the arena perimeter.");
+                PlaceTarget(targets[i]);
+                Begin(action);
+                Vector3 retreat = hit.position - (targets[i] - origins[i]).normalized * 5f;
+                PlaceTarget(retreat);
+                while (action.Phase == ActionPhase.Windup) yield return null;
+
+                float furthestEast = body.bounds.max.x;
+                float furthestNorth = body.bounds.max.z;
+                float timeout = Time.time + 8f;
+                while (action.Phase == ActionPhase.Active)
+                {
+                    CheckTimeout(Time.time < timeout, action);
+                    furthestEast = Mathf.Max(furthestEast, body.bounds.max.x);
+                    furthestNorth = Mathf.Max(furthestNorth, body.bounds.max.z);
+                    yield return null;
+                }
+
+                float eastOverlap = furthestEast - eastWall.bounds.min.x;
+                float northOverlap = furthestNorth - northWall.bounds.min.z;
+                Check(eastOverlap >= -0.05f && (i == 0 || northOverlap >= -0.05f), "The dash reaches the inside of the perimeter.");
+                Check(eastOverlap <= 0.001f && northOverlap <= 0.001f,
+                    $"The body stays out of the walls during the dash (east {eastOverlap:F4}m, north {northOverlap:F4}m).");
+                Check(action.Phase == ActionPhase.Recovery && boss.Motor.IsGrounded &&
+                    Vector3.Distance(boss.transform.position, retreat) < Vector3.Distance(hit.position, retreat),
+                    "The follow-up dashes turn away from the wall and finish back in the arena.");
+                action.ResetForStage();
+            }
+
+            // The baked NavMesh can place this larger capsule close enough to overlap a wall before the dash.
+            Vector3 corner = new Vector3(eastWall.bounds.min.x, 0f, northWall.bounds.min.z);
+            Check(NavMesh.SamplePosition(corner, out NavMeshHit edge, 1f, NavMesh.AllAreas) &&
+                boss.Motor.Agent.Warp(edge.position), "Start a dash at the closest NavMesh point to the corner.");
+            PlaceTarget(edge.position + new Vector3(-4f, 0f, -4f));
+            Check(body.bounds.max.x > eastWall.bounds.min.x && body.bounds.max.z > northWall.bounds.min.z,
+                $"The corner starts with an existing wall overlap ({body.bounds.max.x:F3}, {body.bounds.max.z:F3}).");
+            Begin(action);
+            yield return new WaitForSeconds(action.WindupTime + 0.15f);
+            Check(action.Phase == ActionPhase.Active && body.bounds.max.x < eastWall.bounds.min.x - 0.5f &&
+                body.bounds.max.z < northWall.bounds.min.z - 0.5f, "A dash into the arena exits both existing wall overlaps.");
+            boss.Combat.CancelAll(ActionCancelReason.StageTransition);
+            action.ResetForStage();
         }
 
         private IEnumerator ValidateSpin(VanguardSpinAction action)
