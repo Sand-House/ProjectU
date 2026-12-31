@@ -180,10 +180,13 @@ namespace ProjectU.Editor
         private IEnumerator ValidateBurst(VanguardBurstAction action)
         {
             ResetPosition();
-            PlaceTarget(start + new Vector3(0f, 4f, 8f));
+            Vector3 forward = Quaternion.Euler(0f, 25f, 0f) * Vector3.forward;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            PlaceTarget(start + forward * 8f + Vector3.up * 4f);
             var shots = new List<ProjectileAttack>();
             var velocities = new List<Vector3>();
-            var launchHeights = new List<float>();
+            var origins = new List<Vector3>();
+            var muzzleErrors = new List<float>();
             for (int i = 0; i < action.AttackCount; i++)
             {
                 var executor = (ProjectileAttack)action.GetAttack(i);
@@ -191,24 +194,37 @@ namespace ProjectU.Editor
                 {
                     shots.Add(executor);
                     velocities.Add(executor.LastProjectile.GetComponent<Rigidbody>().linearVelocity);
-                    launchHeights.Add(executor.LastProjectile.transform.position.y);
+                    Vector3 origin = executor.LastProjectile.transform.position;
+                    origins.Add(origin);
+                    muzzleErrors.Add(Vector3.ProjectOnPlane(origin - executor.Origin.position, Vector3.up).sqrMagnitude);
                 };
             }
             int hp = player.Mortal.HP;
             Begin(action);
-            Check(ActiveAlert() != null, "Forward volley warns during preparation.");
+            Transform alert = ActiveAlert();
+            Check(alert != null && Mathf.Abs(alert.lossyScale.x - 3.8f) < 0.01f && Vector3.Angle(alert.forward, forward) < 0.1f,
+                "The forward volley warns along the facing direction with a fixed 3.8m width.");
             yield return new WaitForSeconds(1.8f);
             Check(player.Mortal.HP == hp, "Level projectiles pass below an elevated target.");
-            PlaceTarget(start + Vector3.forward * 8f);
+            Check(origins.Count >= 2, "Both muzzles fire before the player moves.");
+            Vector3 leftLane = origins[0] + forward * 8f;
+            leftLane.y = start.y;
+            PlaceTarget(leftLane);
             yield return WaitForRecovery(action);
             yield return new WaitForSeconds(0.55f);
             Check(shots.Count == 6 && shots.SequenceEqual(Enumerable.Range(0, 6).Select(i => action.GetAttack(i % 2))),
                 "Six forward projectiles alternate muzzles.");
-            Check(velocities.All(velocity => Mathf.Abs(velocity.y) < 0.001f && velocity.z > 0f) &&
-                launchHeights.All(height => Mathf.Abs(height - (start.y + 1.2f)) < 0.001f),
-                "Each burst shot ignores target elevation and launches at a fixed height.");
+            Check(velocities.All(velocity => Vector3.Angle(velocity, forward) < 0.1f) &&
+                origins.All(origin => Mathf.Abs(origin.y - (start.y + 1.2f)) < 0.001f),
+                "All six projectiles fly parallel to the boss's facing at a fixed height.");
+            float[] offsets = origins.Select(origin => Vector3.Dot(origin - start, right)).ToArray();
+            Check(muzzleErrors.All(error => error < 0.0001f) &&
+                offsets.Where((offset, index) => index % 2 == 0).All(offset => offset < 0f) &&
+                offsets.Where((offset, index) => index % 2 == 1).All(offset => offset > 0f) &&
+                offsets.All(offset => Mathf.Abs(offset) < 1.9f),
+                "The shots start at their animated muzzles on separate sides of the warning.");
             Check(ActiveAlert() == null, "Volley warning clears when firing starts.");
-            Check(player.Mortal.HP < hp, "Forward projectiles damage a target in the warning.");
+            Check(player.Mortal.HP < hp, "Forward projectiles damage a target on the left shot path.");
             action.ResetForStage();
         }
 

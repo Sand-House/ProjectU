@@ -7,13 +7,10 @@ namespace ProjectU
     public sealed class VanguardBurstAction : VanguardRangedActionBase
     {
         private const int ShotCount = 6;
-        private const float MinimumFocusDistance = 6f;
         [SerializeReference] private ProjectileAttack rightShot;
         [SerializeField, Min(0.01f)] private float shotInterval = 0.3f;
         [SerializeField, Min(0.1f)] private float warningWidth = 3.8f;
 
-        private Vector3 direction;
-        private Vector3 aimPoint;
         private int fired;
         private float elapsed;
 
@@ -24,16 +21,13 @@ namespace ProjectU
         protected override void OnAccepted(in ActionContext request)
         {
             base.OnAccepted(request);
-            direction = DirectionToTarget();
-            float focusDistance = Mathf.Max(MinimumFocusDistance, Vector3.Dot(Target.transform.position - OwnerTransform.position, direction));
-            aimPoint = OwnerTransform.position + direction * focusDistance;
-            FaceDirection(direction);
+            FaceDirection(DirectionToTarget());
         }
 
         protected override ActionResult ExecuteCore(in ActionContext request)
         {
             Vector3 origin = ProjectileOrigin(Attack);
-            if (!ExecuteOpening(origin, PlanarAim(origin, aimPoint, direction))) return ActionResult.Failed;
+            if (!ExecuteOpening(origin, OwnerTransform.forward)) return ActionResult.Failed;
             HideAttackAlert();
             elapsed = 0f;
             fired = 1;
@@ -46,7 +40,7 @@ namespace ProjectU
             while (fired < ShotCount && elapsed >= fired * shotInterval)
             {
                 Vector3 origin = ProjectileOrigin(CurrentAttack);
-                if (!ExecuteFollowUp(origin, PlanarAim(origin, aimPoint, direction)))
+                if (!ExecuteFollowUp(origin, OwnerTransform.forward))
                 {
                     Cancel(ActionCancelReason.Disabled);
                     return;
@@ -60,9 +54,8 @@ namespace ProjectU
         {
             var projectile = (ProjectileAttackData)Attack.Data;
             float travel = projectile.Speed * projectile.Lifetime;
-            float distance = Vector3.Dot(aimPoint - OwnerTransform.position, direction);
-            area = new AttackAlertArea(AttackAlertShape.Rectangle, OwnerTransform.position, direction,
-                travel, warningWidth * Mathf.Max(1f, travel / distance - 1f));
+            area = new AttackAlertArea(AttackAlertShape.Rectangle, OwnerTransform.position, OwnerTransform.forward,
+                travel, warningWidth);
             return true;
         }
     }
