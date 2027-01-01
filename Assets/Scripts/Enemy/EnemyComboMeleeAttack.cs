@@ -23,6 +23,7 @@ namespace ProjectU
         public override AttackBase Attack => AttackCount > 0 ? attacks[0] : null;
         protected override AttackBase CurrentAttack => Phase == ActionPhase.Active ? attacks[nextHit] : Attack;
         public int HitCount => AttackCount;
+        public override int AttackAlertStageCount => HitCount;
         public float HitInterval => AttackDataBase.FiniteAtLeast(hitInterval, 0.01f);
 
         internal bool HasValidTiming
@@ -64,7 +65,7 @@ namespace ProjectU
 
             // TickLate draws before TickActive, so sample the same clip time as this frame's hit test.
             float previousHit = HitTime(nextHit - 1);
-            return TryGetTimedAttackAlertProgress(ElapsedAfter(Time.deltaTime) - previousHit,
+            return TryGetTimedAttackAlertProgress(nextHit, ElapsedAfter(Time.deltaTime) - previousHit,
                 HitTime(nextHit) - previousHit, out progress);
         }
 

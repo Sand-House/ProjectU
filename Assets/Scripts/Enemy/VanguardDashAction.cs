@@ -6,21 +6,26 @@ namespace ProjectU
     [Serializable]
     public sealed class VanguardDashAction : VanguardSaberActionBase
     {
+        private const int MaxDashes = 3;
         [SerializeField, Min(0.01f)] private float dashDistance = 10f;
         [SerializeField, Min(0.01f)] private float dashDuration = 0.42f;
         [SerializeField, Min(0f)] private float followUpPause = 0.2f;
         [SerializeField] private Animator animator;
         private Vector3 direction;
         private int dashesRemaining;
+        private int dashIndex;
         private float elapsed;
         private bool followingUp;
 
         private VanguardDashContactAttack ContactAttack => (VanguardDashContactAttack)Attack;
+        public override int AttackAlertStageCount => MaxDashes;
+        public override string GetAttackAlertStageName(int index) => $"Dash {index + 1}";
 
         protected override void OnAccepted(in ActionContext request)
         {
             base.OnAccepted(request);
-            dashesRemaining = UnityEngine.Random.Range(2, 4);
+            dashesRemaining = UnityEngine.Random.Range(2, MaxDashes + 1);
+            dashIndex = 0;
             followingUp = false;
             AimDash();
         }
@@ -71,6 +76,7 @@ namespace ProjectU
                 return;
             }
 
+            dashIndex++;
             followingUp = true;
             elapsed = -followUpPause;
         }
@@ -89,7 +95,7 @@ namespace ProjectU
         protected override bool TryGetAttackAlertProgress(out float progress)
         {
             if (!followingUp || Phase != ActionPhase.Active) return base.TryGetAttackAlertProgress(out progress);
-            return TryGetTimedAttackAlertProgress(elapsed + Time.deltaTime * TimingSpeedMultiplier, WindupTime, out progress);
+            return TryGetTimedAttackAlertProgress(dashIndex, elapsed + Time.deltaTime * TimingSpeedMultiplier, WindupTime, out progress);
         }
 
         protected override bool TryGetAttackAlert(out AttackAlertArea area)

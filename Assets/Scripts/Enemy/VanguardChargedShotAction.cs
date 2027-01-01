@@ -6,7 +6,9 @@ namespace ProjectU
     [Serializable]
     public sealed class VanguardChargedShotAction : EnemyPatternActionBase
     {
-        [SerializeField, Min(0f)] private float lockedAimTime = 1f;
+        internal const float DefaultLockedAimTime = 1f;
+
+        [SerializeField, Min(0f)] private float lockedAimTime = DefaultLockedAimTime;
         private bool aimLocked;
 
         protected override void OnAccepted(in ActionContext request)

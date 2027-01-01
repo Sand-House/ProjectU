@@ -815,6 +815,10 @@ PrefabInstance:
       value: 1.7
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].finisherLockedAimTime
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078214].useRootMotion
       value: 0
       objectReference: {fileID: 0}
@@ -1020,7 +1024,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078214].attackAlertLeadTime
-      value: 0
+      value: 0.8
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078218].attackAlertLeadTime
@@ -1092,7 +1096,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078214].overrideAttackAlertLeadTime
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078218].overrideAttackAlertLeadTime
@@ -1100,6 +1104,30 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371905826816].overrideAttackAlertLeadTime
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.size
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[0]
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[1]
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[2]
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[3]
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[4]
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6779140257815239463, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}

@@ -111,6 +111,7 @@ namespace ProjectU.Editor
 
             yield return ValidateProjectileReach(Action<VanguardBurstAction>(), Action<VanguardEightWayAction>());
             yield return ValidateEightWay(Action<VanguardEightWayAction>());
+            yield return ValidateEightWayVolleyAlert(Action<VanguardEightWayAction>());
             yield return ValidateArenaReach(Action<VanguardEightWayAction>());
             yield return ValidateBurst(Action<VanguardBurstAction>());
             yield return ValidateCharge(Action<VanguardChargedShotAction>());
@@ -560,8 +561,15 @@ namespace ProjectU.Editor
             Vector3 firingLane = origins[0] + shots[0] * 8f;
             firingLane.y = start.y;
             PlaceTarget(firingLane);
-            while (shots.Count < 8 && action.IsActive) yield return null;
+            bool warnedDuringVolleys = false;
+            while (shots.Count < 8 && action.IsActive)
+            {
+                warnedDuringVolleys |= ActiveAlert() != null;
+                yield return null;
+            }
             Check(shots.Count == 8, "Four pairs spawn eight pooled projectiles.");
+            Check(!warnedDuringVolleys && ActiveAlert() == null && !action.UseAttackAlert,
+                "Saved volley stages are hidden while the action default is off.");
             Check(shots.All(shot => Mathf.Abs(shot.y) < 0.001f) && muzzleErrors.All(error => error < 0.000001f),
                 "All eight projectiles launch level from their animated muzzle positions, including height.");
             float[] yaw = { 0f, 180f, 90f, -90f, -45f, 135f, -135f, 45f };
@@ -574,10 +582,56 @@ namespace ProjectU.Editor
                     $"Eight-way scripted turn {i + 1}.");
             Check(player.Mortal.HP < damageBefore, "Opening projectile at muzzle height damages the grounded target.");
             PlaceTarget(start + new Vector3(5.6f, 0f, 2.3f));
+            Vector3 lockedHeading = player.transform.position - boss.transform.position;
+            yield return new WaitForSeconds(0.55f);
+            Check(Vector3.Angle(boss.transform.forward, lockedHeading) < 1f,
+                "The finisher reacquires the target during its windup.");
+            yield return new WaitForSeconds(0.2f);
+            Check(ActiveAlert() == null && Mathf.Approximately(action.FinisherLockedAimTime, 1f),
+                "The saved finisher locks aim one second before impact, before the alert appears.");
+            PlaceTarget(start + Vector3.Cross(Vector3.up, lockedHeading).normalized * 8f);
             damageBefore = player.Mortal.HP;
+            while (action.Phase == ActionPhase.Active && ActiveAlert() == null) yield return null;
+            Transform finisherAlert = ActiveAlert();
+            double alertAt = Time.timeAsDouble;
+            var finisherData = (MeleeAttackData)action.GetAttack(2).Data;
+            Check(finisherAlert != null && Vector3.Angle(finisherAlert.forward, lockedHeading) < 1f &&
+                Vector3.Angle(boss.transform.forward, finisherAlert.forward) < 1f &&
+                Mathf.Abs(finisherAlert.lossyScale.z - finisherData.Range) < 0.01f &&
+                Mathf.Abs(finisherAlert.lossyScale.x - finisherData.Width) < 0.01f,
+                "The finisher's damage rectangle and boss keep the locked heading after the target moves.");
             yield return WaitForRecovery(action);
-            Check(player.Mortal.HP == damageBefore - 35 && ActiveAlert() == null, "Eight-way finisher reacquires the target and applies area damage.");
+            Check(Math.Abs(Time.timeAsDouble - alertAt - 0.8d) <= 2f * Frame,
+                "The saved finisher override warns 0.8 game seconds before impact.");
+            var impact = boss.GetComponentInChildren<SlayerImpactEffect>();
+            Check(player.Mortal.HP == damageBefore && ActiveAlert() == null && impact != null &&
+                Vector3.Angle(impact.transform.forward, lockedHeading) < 1f,
+                "A late dodge avoids the finisher and the impact follows the locked heading.");
             Check(action.CooldownRemaining > 20f && !action.TryStartFor(player), "Eight-way starts its own cooldown.");
+            action.ResetForStage();
+        }
+
+        private IEnumerator ValidateEightWayVolleyAlert(VanguardEightWayAction action)
+        {
+            var stages = new[] { AttackAlertStageMode.Hide, AttackAlertStageMode.Show };
+            PlayerActionValidationUtility.Set(action, "attackAlertStages", stages);
+            ResetPosition();
+            PlaceTarget(start + Vector3.forward * 8f);
+            Begin(action);
+            while (action.Phase == ActionPhase.Windup) yield return null;
+            yield return null;
+            yield return null;
+
+            var warnings = boss.GetComponentsInChildren<MeshRenderer>().Where(renderer => renderer.name == "Attack Alert").ToArray();
+            Check(warnings.Length == 2 && Vector3.Angle(warnings[0].transform.forward, warnings[1].transform.forward) > 179f,
+                "Enabling the second volley previews both opposing projectile paths.");
+            action.Cancel();
+            Check(ActiveAlert() == null, "Cancelling the volley clears both paths immediately.");
+            PlayerActionValidationUtility.Set(action, "attackAlertStages", new[]
+            {
+                AttackAlertStageMode.Hide, AttackAlertStageMode.Hide, AttackAlertStageMode.Hide,
+                AttackAlertStageMode.Hide, AttackAlertStageMode.Show
+            });
             action.ResetForStage();
         }
 

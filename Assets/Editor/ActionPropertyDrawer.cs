@@ -12,13 +12,21 @@ namespace ProjectU.Editor
     {
         private static readonly float RowHeight = EditorGUIUtility.singleLineHeight;
         private static readonly float Spacing = EditorGUIUtility.standardVerticalSpacing;
+        private static readonly GUIContent[] AttackAlertModes =
+        {
+            new GUIContent("Use Default"), new GUIContent("Show"), new GUIContent("Hide")
+        };
 
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
         {
             float height = RowHeight;
             if (property.isExpanded && property.managedReferenceValue != null)
+            {
                 foreach (SerializedProperty field in Fields(property))
-                    height += Spacing + EditorGUI.GetPropertyHeight(field, true);
+                    height += field.name == "attackAlertStages" && property.managedReferenceValue is EnemyAttackAction attack
+                        ? (Spacing + RowHeight) * (1 + attack.AttackAlertStageCount)
+                        : Spacing + EditorGUI.GetPropertyHeight(field, true);
+            }
             return height;
         }
 
@@ -45,12 +53,48 @@ namespace ProjectU.Editor
                 foreach (SerializedProperty field in Fields(property))
                 {
                     row.y += row.height + Spacing;
-                    row.height = EditorGUI.GetPropertyHeight(field, true);
-                    EditorGUI.PropertyField(row, field, true);
+                    if (field.name == "attackAlertStages" && property.managedReferenceValue is EnemyAttackAction attack)
+                    {
+                        row.height = RowHeight;
+                        DrawAttackAlertStages(ref row, field, attack);
+                    }
+                    else
+                    {
+                        row.height = EditorGUI.GetPropertyHeight(field, true);
+                        EditorGUI.PropertyField(row, field, true);
+                    }
                 }
                 EditorGUI.indentLevel--;
             }
             EditorGUI.EndProperty();
+        }
+
+        private static void DrawAttackAlertStages(ref Rect row, SerializedProperty stages, EnemyAttackAction attack)
+        {
+            EditorGUI.LabelField(row, "Attack Alert Stages");
+            EditorGUI.indentLevel++;
+            for (int index = 0; index < attack.AttackAlertStageCount; index++)
+            {
+                row.y += RowHeight + Spacing;
+                var label = new GUIContent(attack.GetAttackAlertStageName(index));
+                int savedCount = stages.arraySize;
+                SerializedProperty stage = index < savedCount ? stages.GetArrayElementAtIndex(index) : null;
+                if (stage != null) label = EditorGUI.BeginProperty(row, label, stage);
+                EditorGUI.BeginChangeCheck();
+                int mode = EditorGUI.Popup(row, label, stage?.enumValueIndex ?? 0, AttackAlertModes);
+                bool changed = EditorGUI.EndChangeCheck();
+                if (stage != null) EditorGUI.EndProperty();
+                if (!changed) continue;
+
+                if (index >= savedCount)
+                {
+                    stages.arraySize = index + 1;
+                    for (int added = savedCount; added < index; added++)
+                        stages.GetArrayElementAtIndex(added).enumValueIndex = (int)AttackAlertStageMode.UseDefault;
+                }
+                stages.GetArrayElementAtIndex(index).enumValueIndex = mode;
+            }
+            EditorGUI.indentLevel--;
         }
 
         private static void ChooseType(Rect position, SerializedProperty property, Type current)

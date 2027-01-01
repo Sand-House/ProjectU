@@ -15,6 +15,8 @@ namespace ProjectU
         private float elapsed;
 
         public override int AttackCount => 2;
+        public override int AttackAlertStageCount => ShotCount;
+        public override string GetAttackAlertStageName(int index) => $"Shot {index + 1}";
         public override AttackBase GetAttack(int index) => index == 0 ? Attack : rightShot;
         protected override AttackBase CurrentAttack => Phase == ActionPhase.Active && fired % 2 == 1 ? rightShot : Attack;
 
@@ -48,8 +50,22 @@ namespace ProjectU
             if (fired == ShotCount) FinishActive();
         }
 
+        protected override bool TryGetAttackAlertProgress(out float progress)
+        {
+            if (Phase != ActionPhase.Active) return base.TryGetAttackAlertProgress(out progress);
+
+            float sinceLastShot = elapsed + Time.deltaTime * TimingSpeedMultiplier - (fired - 1) * shotInterval;
+            return TryGetTimedAttackAlertProgress(fired, sinceLastShot, shotInterval, out progress, showsByDefault: false);
+        }
+
         protected override bool TryGetAttackAlert(out AttackAlertArea area)
         {
+            if (Phase == ActionPhase.Active)
+            {
+                AttackBase shot = CurrentAttack;
+                return TryBuildAttackAlert(shot, shot.GetExecutionOrigin(shot.Origin.position), OwnerTransform.forward, out area);
+            }
+
             var projectile = (ProjectileAttackData)Attack.Data;
             float travel = projectile.Speed * projectile.Lifetime;
             area = new AttackAlertArea(AttackAlertShape.Rectangle, OwnerTransform.position, OwnerTransform.forward,

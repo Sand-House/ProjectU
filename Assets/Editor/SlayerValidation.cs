@@ -356,6 +356,24 @@ namespace ProjectU.Editor
             combo.Cancel();
             PlayerActionValidationUtility.Set(combo, "overrideAttackAlertLeadTime", false);
 
+            PlayerActionValidationUtility.Set(combo, "attackAlertStages", new[]
+            {
+                AttackAlertStageMode.Hide, AttackAlertStageMode.UseDefault, AttackAlertStageMode.Hide
+            });
+            combo.ResetForStage();
+            times.Clear();
+            Check(combo.TryStartFor(target) && !alert.gameObject.activeSelf, "A stage can hide the opening warning while the default is on.");
+            for (int i = 0; i < 75 && times.Count == 0; i++) yield return null;
+            yield return null;
+            yield return null;
+            Check(times.Count == 1 && alert.gameObject.activeSelf, "The second hit inherits the action's warning.");
+            for (int i = 0; i < 60 && times.Count < 2; i++) yield return null;
+            yield return null;
+            yield return null;
+            Check(times.Count == 2 && !alert.gameObject.activeSelf, "The hidden third stage clears the second hit's warning.");
+            combo.Cancel();
+            PlayerActionValidationUtility.Set(combo, "attackAlertStages", Array.Empty<AttackAlertStageMode>());
+
             for (int strike = 2; strike <= 3; strike++)
             {
                 attacks[1].ResetForStage();

@@ -19,6 +19,8 @@ namespace ProjectU
         private float followUpElapsed;
 
         public float LandingAlertLeadTime => AttackAlertLeadTime;
+        public override int AttackAlertStageCount => 2;
+        public override string GetAttackAlertStageName(int index) => $"Landing {index + 1}";
 
         public override bool IsInPosition(Combatant candidate)
         {
@@ -125,7 +127,8 @@ namespace ProjectU
             if (!hasLanding || (phase != ActionPhase.Windup && phase != ActionPhase.Active)) return false;
 
             float elapsed = phase == ActionPhase.Windup ? WindupProgress * WindupTime : followUpElapsed - FollowUpDelay;
-            return TryGetTimedAttackAlertProgress(elapsed, WindupTime, out progress, leadReferenceTime: TouchdownTime);
+            int stage = phase == ActionPhase.Windup ? 0 : 1;
+            return TryGetTimedAttackAlertProgress(stage, elapsed, WindupTime, out progress, leadReferenceTime: TouchdownTime);
         }
 
         protected override bool TryGetAttackAlert(out AttackAlertArea area)
