@@ -81,6 +81,14 @@ MonoBehaviour:
     start: {x: -16, y: 12, z: -16}
     control: {x: 4, y: 7, z: -14}
     focus: {x: 0, y: 1, z: 0}
+  bossIntro:
+    playerCamera: {fileID: 0}
+    playerStart: {fileID: 0}
+    overlays:
+    - {fileID: 0}
+    - {fileID: 0}
+    shotOffset: {x: 5, y: 3.8, z: 9}
+    returnDuration: 0.85
   projectilePools:
   - {fileID: 0}
   rarityChances:

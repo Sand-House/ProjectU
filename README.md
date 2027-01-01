@@ -21,7 +21,7 @@
 
 설정창과 인게임 메뉴의 문구, 배치, 색상은 Unity Prefab Mode에서 편집한다. Hierarchy의 **Settings Page**에서 설정창을, **Game Menu Page**에서 인게임 Esc 메뉴를 찾을 수 있다. 프리팹 변경은 메인 메뉴와 전투 씬에 함께 반영된다. [Settings Canvas 프리팹](Assets/Prefabs/Settings%20Canvas.prefab)
 
-전투만 테스트하려면 [SampleScene.unity](Assets/Scenes/SampleScene.unity)를 직접 연다. 이 경우 연출을 건너뛰고 첫 전투도 중앙 장치에서 G로 시작한다.
+전투만 테스트하려면 [SampleScene.unity](Assets/Scenes/SampleScene.unity)를 직접 연다. 이 경우 씬 진입 연출을 건너뛰고 첫 전투도 중앙 장치에서 G로 시작한다.
 
 다른 창으로 전환해도 Play 모드와 Windows 빌드에서 게임이 계속 진행된다. 게임 창이 포커스를 잃으면 플레이어 조작 입력을 해제한다.
 
@@ -55,7 +55,7 @@
 | 6 | 6 | 8 | 10 | Slayer와 개량형만 등장한다. 마지막 웨이브는 앞선 적을 모두 처치한 뒤 시작한다. |
 | 7 | 7 | 9 | 11 | 첫 웨이브에서 두 명이 남으면 다음 적이 합류한다. 마지막에는 네 지점에서 공격한다. |
 | 8 | 8 | 10 | 12 | 매 웨이브 네 지점에서 등장한다. 마지막에는 Slayer 3명과 개량형 9명이 합류한다. |
-| 9 | 1 | — | — | `VanguardTestStage`에서 아레나 중앙 근처에 등장하는 Vanguard 한 마리와 싸운다. |
+| 9 | 1 | — | — | G 홀드 후 약 3초 뒤 Vanguard가 중앙 근처에 등장한다. 카메라가 어깨 시점으로 복귀하면 전투가 시작된다. |
 
 Unity 메뉴의 `ProjectU/Validation/Validate Saved Stage Sequence`에서 저장된 스테이지의 시작, 웨이브 전환, 보상 선택과 승리까지 자동으로 검사한다.
 

@@ -12172,6 +12172,22 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 866823914}
     - target: {fileID: 6089955206975606871, guid: 58abfa4c183b714459c737326ec40478, type: 3}
+      propertyPath: bossIntro.playerCamera
+      value:
+      objectReference: {fileID: 330585548}
+    - target: {fileID: 6089955206975606871, guid: 58abfa4c183b714459c737326ec40478, type: 3}
+      propertyPath: bossIntro.playerStart
+      value:
+      objectReference: {fileID: 2000000121}
+    - target: {fileID: 6089955206975606871, guid: 58abfa4c183b714459c737326ec40478, type: 3}
+      propertyPath: 'bossIntro.overlays.Array.data[0]'
+      value:
+      objectReference: {fileID: 1747767520}
+    - target: {fileID: 6089955206975606871, guid: 58abfa4c183b714459c737326ec40478, type: 3}
+      propertyPath: 'bossIntro.overlays.Array.data[1]'
+      value:
+      objectReference: {fileID: 866823914}
+    - target: {fileID: 6089955206975606871, guid: 58abfa4c183b714459c737326ec40478, type: 3}
       propertyPath: 'projectilePools.Array.data[0]'
       value: 
       objectReference: {fileID: 264866010}
@@ -12216,6 +12232,37 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ada1339a26b84fb783409bd83e8033f6, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SettingsView
+--- !u!1 &2000000120
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2000000121}
+  m_Layer: 0
+  m_Name: Boss Intro Player Start
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2000000121
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000120}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.05, z: -8}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -12240,3 +12287,4 @@ SceneRoots:
   - {fileID: 2100019727}
   - {fileID: 408199976}
   - {fileID: 34317398}
+  - {fileID: 2000000121}

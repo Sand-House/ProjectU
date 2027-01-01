@@ -21,10 +21,13 @@ namespace ProjectU
         public EffectActivator Effects { get; private set; }
         public Combatant Target { get; private set; }
         public EnemyState State => current != null ? current.Kind : EnemyState.Idle;
-        public bool CanAct => isActiveAndEnabled && owner != null && owner.IsAlive && !owner.IsStunned &&
+        internal bool IsLandingHeld { get; private set; }
+        public bool CanAct => isActiveAndEnabled && !IsLandingHeld && owner != null && owner.IsAlive && !owner.IsStunned &&
             State != EnemyState.Land && State != EnemyState.Stun && State != EnemyState.Dead;
         public bool HasTarget => Target != null && Target.Faction == Faction.Player && owner.CanTarget(Target);
         public event Action<EnemyState> OnStateChanged;
+
+        internal void SetLandingHeld(bool held) => IsLandingHeld = held;
 
         private void Awake()
         {
@@ -75,7 +78,7 @@ namespace ProjectU
 
         private void Update()
         {
-            if (State == EnemyState.Dead || Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
+            if (State == EnemyState.Dead || IsLandingHeld || Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
             if ((State == EnemyState.Chase || State == EnemyState.Combat) && !HasTarget)
             {
                 Target = null;
@@ -154,6 +157,7 @@ namespace ProjectU
         }
         private void OnDisable()
         {
+            IsLandingHeld = false;
             evasionRequested = false;
             if (owner != null)
             {

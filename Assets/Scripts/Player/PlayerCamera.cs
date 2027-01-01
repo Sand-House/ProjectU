@@ -78,6 +78,20 @@ namespace ProjectU
         private void LateUpdate()
         {
             UpdateAimBlend();
+            ApplyFollowPose();
+        }
+
+        internal void FacePoint(Vector3 point)
+        {
+            Vector3 direction = point - (target.position + Vector3.up * targetHeight);
+            if (direction.sqrMagnitude < 0.0001f) return;
+            Vector3 angles = Quaternion.LookRotation(direction).eulerAngles;
+            Yaw = angles.y;
+            pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, angles.x), minimumPitch, maximumPitch);
+        }
+
+        internal void ApplyFollowPose()
+        {
             Quaternion rotation = Quaternion.Euler(pitch, Yaw, 0f);
             Vector3 pivot = target.position + Vector3.up * targetHeight;
             AimCameraPosition = ResolvePosition(pivot, rotation * aimOffset);

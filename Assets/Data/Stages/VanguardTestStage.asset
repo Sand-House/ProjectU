@@ -19,3 +19,5 @@ MonoBehaviour:
       - enemyType: 10
         count: 1
     nextWaveRemainingEnemyThreshold: 0
+  playBossIntro: 1
+  bossSpawnDelay: 3

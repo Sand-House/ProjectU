@@ -15,7 +15,7 @@ namespace ProjectU
         private Vector3 raisedPosition;
         private float extension = 1f;
 
-        private bool ShouldRaise => game != null && game.State == StageState.BeforeStage &&
+        private bool ShouldRaise => game != null && game.State == StageState.BeforeStage && !game.IsPreparingBossIntro &&
             (game.Result == GameResult.None || game.Result == GameResult.Stopped);
         private bool IsRaised => ShouldRaise && extension == 1f;
         private bool CanStart => IsRaised && game.isActiveAndEnabled && game.IsGameplayEnabled &&

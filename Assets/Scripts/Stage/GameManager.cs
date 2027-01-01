@@ -18,6 +18,7 @@ namespace ProjectU
         [SerializeField] private StageRunner stageRunner;
         [SerializeField] private PlayerMortal player;
         [SerializeField] private StageIntro intro = new StageIntro();
+        [SerializeField] private BossIntro bossIntro = new BossIntro();
         [SerializeField] private ProjectilePool[] projectilePools = Array.Empty<ProjectilePool>();
         [Tooltip("Weights apply to rarities with eligible cards. A zero weight excludes that rarity.")]
         [SerializeField] private RewardRarityChances rarityChances = new RewardRarityChances();
@@ -29,6 +30,8 @@ namespace ProjectU
         private int sessionRevision;
         private bool startingStage;
         private bool stoppingGame;
+        private double? bossSpawnAt;
+        private EnemyAI[] introEnemies = Array.Empty<EnemyAI>();
         private readonly List<IPlayerStageSubscriber> playerSubscribers = new List<IPlayerStageSubscriber>();
 #if UNITY_EDITOR
         private GameDebugPanel debugPanel;
@@ -38,7 +41,8 @@ namespace ProjectU
         // Consumed once by the newly loaded scene. Direct scene play retains manual start.
         internal static GameMode? PendingMode { get; set; }
         public GameMode? Mode { get; private set; }
-        public bool IsIntroducing => intro.IsPlaying;
+        public bool IsPreparingBossIntro => bossSpawnAt.HasValue;
+        public bool IsIntroducing => intro.IsPlaying || IsPreparingBossIntro || bossIntro.IsPlaying;
         public IReadOnlyList<StageData> Stages => stages;
         public StageRunner StageRunner => stageRunner;
         public StageState State { get; private set; } = StageState.BeforeStage;
@@ -126,16 +130,26 @@ namespace ProjectU
             if (stages == null || stages.Length == 0) return Invalid("At least one stage is required.");
             foreach (StageData stage in stages)
                 if (stage == null || !stage.TryValidate(out _)) return Invalid("Every stage must contain valid wave data.");
+            StageData nextStage = stages[Result == GameResult.Stopped ? 0 : CurrentStageIndex];
+            if (nextStage.PlayBossIntro)
+            {
+                if (!TryGetBossIntroMotor(out _)) return false;
+                bossSpawnAt = Time.timeAsDouble + nextStage.BossSpawnDelay;
+                ReturnProjectiles();
+                SetGameplayEnabled(false);
+                return IsPreparingBossIntro;
+            }
             return TrySpawnWave(retrySpawn: false);
         }
 
         private void LateUpdate()
         {
-            if (Result != GameResult.None) return;
+            if (Result != GameResult.None && !IsPreparingBossIntro) return;
             // Death wins over both clearance and a queued reward completion.
             if (player == null || !player.IsAlive)
             {
                 intro.End();
+                EndBossIntro();
                 ClearReward();
                 SuspendGameplay();
                 if (stageRunner != null) stageRunner.AbortStage();
@@ -146,10 +160,26 @@ namespace ProjectU
             if (stageRunner == null || !stageRunner.isActiveAndEnabled)
             { StopGame(); return; }
             if (!player.isActiveAndEnabled) { StopGame(); return; }
-            if (IsIntroducing)
+            if (intro.IsPlaying)
             {
                 if (!intro.Advance()) return;
                 intro.End();
+                SetGameplayEnabled(true);
+                return;
+            }
+            if (IsPreparingBossIntro)
+            {
+                if (Time.timeAsDouble < bossSpawnAt.Value) return;
+                bossSpawnAt = null;
+                int revision = sessionRevision;
+                if (!TrySpawnWave(retrySpawn: false) && revision == sessionRevision && isActiveAndEnabled)
+                    SetGameplayEnabled(true);
+                return;
+            }
+            if (bossIntro.IsPlaying)
+            {
+                if (!bossIntro.Advance()) return;
+                EndBossIntro();
                 SetGameplayEnabled(true);
                 return;
             }
@@ -253,7 +283,7 @@ namespace ProjectU
 
         public bool TryRetrySpawn()
         {
-            if (!isActiveAndEnabled || Result != GameResult.None || !IsSpawnFailed || startingStage ||
+            if (!isActiveAndEnabled || Result != GameResult.None || !IsSpawnFailed || startingStage || IsIntroducing ||
                 player == null || !player.isActiveAndEnabled || !player.IsAlive || !stageRunner.isActiveAndEnabled) return false;
             return TrySpawnWave(retrySpawn: true);
         }
@@ -262,6 +292,10 @@ namespace ProjectU
         {
             int revision = sessionRevision;
             bool started;
+            EnemyAI[] spawned;
+            bool opensBossIntro = State == StageState.BeforeStage &&
+                stages[Result == GameResult.Stopped ? 0 : CurrentStageIndex].PlayBossIntro;
+            if (opensBossIntro && !TryGetBossIntroMotor(out _)) return false;
             startingStage = true;
             try
             {
@@ -273,7 +307,10 @@ namespace ProjectU
                     SetResult(GameResult.None);
                     if (revision != sessionRevision || !isActiveAndEnabled) return false;
                 }
-                started = retrySpawn ? stageRunner.TryRetrySpawn() : stageRunner.TryBeginStage(stages[CurrentStageIndex]);
+                started = retrySpawn ? stageRunner.TryRetrySpawn(out spawned) :
+                    stageRunner.TryBeginStage(stages[CurrentStageIndex], out spawned);
+                if (started && opensBossIntro && revision == sessionRevision && isActiveAndEnabled &&
+                    !BeginBossIntro(spawned, revision)) return false;
             }
             finally { startingStage = false; }
             if (revision != sessionRevision || !isActiveAndEnabled) return false;
@@ -284,8 +321,52 @@ namespace ProjectU
             return revision == sessionRevision && Result == GameResult.None && State == StageState.OnStage;
         }
 
+        private bool TryGetBossIntroMotor(out PlayerMotor motor)
+        {
+            motor = null;
+            if (!bossIntro.IsConfigured || !player.TryGetComponent(out motor) || !motor.isActiveAndEnabled)
+                return Invalid("Boss Intro requires a player camera, a start marker and an active player motor.");
+            Physics.SyncTransforms();
+            return motor.CanPlaceAt(bossIntro.PlayerStart.position) ||
+                Invalid("The boss intro player start is obstructed.");
+        }
+
+        private bool BeginBossIntro(EnemyAI[] spawned, int revision)
+        {
+            EnemyAI boss = Array.Find(spawned, enemy => enemy != null && enemy.isActiveAndEnabled &&
+                enemy.State == EnemyState.Land && enemy.GetComponent<UnitDataContainer>().UnitData.IsBoss);
+            if (boss == null || !TryGetBossIntroMotor(out PlayerMotor motor))
+            {
+                stageRunner.AbortStage();
+                return Invalid(boss == null ? "The opening boss must be active and in the Land state." : LastError);
+            }
+            SetGameplayEnabled(false);
+            if (revision != sessionRevision || !isActiveAndEnabled) return false;
+
+            Vector3 position = bossIntro.PlayerStart.position;
+            Vector3 facing = boss.transform.position - position;
+            facing.y = 0f;
+            Quaternion rotation = facing.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(facing) : bossIntro.PlayerStart.rotation;
+            motor.PlaceAt(position, rotation);
+            introEnemies = spawned;
+            foreach (EnemyAI enemy in introEnemies)
+                if (enemy != null) enemy.SetLandingHeld(true);
+            bossIntro.Begin(boss, boss.GetComponent<UnitDataContainer>().UnitData.LandDuration);
+            return true;
+        }
+
+        private void EndBossIntro()
+        {
+            bossSpawnAt = null;
+            bossIntro.End();
+            foreach (EnemyAI enemy in introEnemies)
+                if (enemy != null) enemy.SetLandingHeld(false);
+            introEnemies = Array.Empty<EnemyAI>();
+        }
+
 #if UNITY_EDITOR
-        internal bool CanDebugAdvanceStage => isActiveAndEnabled && !startingStage && !IsRestarting &&
+        internal bool CanDebugAdvanceStage => isActiveAndEnabled && !startingStage && !IsRestarting && !IsIntroducing &&
             player != null && player.isActiveAndEnabled && player.IsAlive &&
             (State == StageState.BeforeStage && (Result == GameResult.None || Result == GameResult.Stopped) ||
              State == StageState.OnStage && Result == GameResult.None && stageRunner != null && stageRunner.IsRunning);
@@ -385,6 +466,7 @@ namespace ProjectU
             try
             {
                 intro.End();
+                EndBossIntro();
                 sessionRevision++;
                 ClearReward();
                 SetGameplayEnabled(false);

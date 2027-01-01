@@ -113,12 +113,28 @@ namespace ProjectU
             if (data == null) { error = "Stage data is missing."; return false; }
             if (!data.TryValidate(out error) || !TryBuildRegistry(out Dictionary<EnemyType, EnemyAI> registry, out error) ||
                 !TryGetCandidates(out List<EnemySpawner> candidates, out error)) return false;
-            foreach (WaveData wave in data.Waves)
+            for (int index = 0; index < data.Waves.Count; index++)
             {
+                WaveData wave = data.Waves[index];
                 if (!TryValidateWaveSpawners(wave, candidates.Count, out error)) return false;
-                if (!TryResolve(wave, registry, out _, out error)) return false;
+                if (!TryResolve(wave, registry, out EnemySpawner.PrefabRequest[][] requests, out error)) return false;
+                if (index == 0 && data.PlayBossIntro && !HasSingleBoss(requests))
+                { error = "A boss intro requires exactly one boss in the first wave."; return false; }
             }
             return true;
+        }
+
+        private static bool HasSingleBoss(EnemySpawner.PrefabRequest[][] groups)
+        {
+            int bosses = 0;
+            foreach (EnemySpawner.PrefabRequest[] group in groups)
+                foreach (EnemySpawner.PrefabRequest request in group)
+                    if (request.Prefab.GetComponent<UnitDataContainer>().UnitData.IsBoss)
+                    {
+                        if (request.Count != 1 || bosses != 0) return false;
+                        bosses++;
+                    }
+            return bosses == 1;
         }
 
         private static bool TryAssign(int group, EnemySpawner.PrefabRequest[][] requests, IReadOnlyList<EnemySpawner>[] groupCandidates,

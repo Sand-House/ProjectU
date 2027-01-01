@@ -22,6 +22,7 @@ namespace ProjectU.Editor
         internal const string Automatic = "ProjectU.StageProgressionValidation.Automatic";
         internal const string SequenceOnly = "ProjectU.StageProgressionValidation.SequenceOnly";
         internal const string DebugPanel = "ProjectU.StageProgressionValidation.DebugPanel";
+        internal const string BossIntroOnly = "ProjectU.StageProgressionValidation.BossIntroOnly";
         static StageProgressionValidation()
         {
             EditorApplication.playModeStateChanged += state =>
@@ -49,6 +50,13 @@ namespace ProjectU.Editor
         public static void RunStageSequence()
         {
             SessionState.SetBool(SequenceOnly, true);
+            RunSavedScene();
+        }
+
+        [MenuItem("ProjectU/Validation/Validate Boss Intro")]
+        public static void RunBossIntro()
+        {
+            SessionState.SetBool(BossIntroOnly, true);
             RunSavedScene();
         }
 
@@ -89,6 +97,7 @@ namespace ProjectU.Editor
             SessionState.SetBool(Running, false);
             SessionState.SetBool(DebugPanel, false);
             SessionState.SetBool(SequenceOnly, false);
+            SessionState.SetBool(BossIntroOnly, false);
             Time.timeScale = 1f;
             Time.captureDeltaTime = 0f;
             if (Application.isBatchMode) EditorApplication.Exit(code);
@@ -595,12 +604,20 @@ namespace ProjectU.Editor
                 game.Stages.Select(stage => AssetDatabase.GetAssetPath(stage)).SequenceEqual(StageSetup.DefaultStagePaths),
                 "saved stages are valid and registered in campaign order");
             StageData vanguardStage = game.Stages.Last();
-            Check(vanguardStage.Waves.Count == 1 && vanguardStage.Waves[0].SpawnGroups.Count == 1 &&
+            Check(vanguardStage.PlayBossIntro && Mathf.Approximately(vanguardStage.BossSpawnDelay, 3f) &&
+                game.Stages.Take(game.Stages.Count - 1).All(stage => !stage.PlayBossIntro) &&
+                vanguardStage.Waves.Count == 1 && vanguardStage.Waves[0].SpawnGroups.Count == 1 &&
                 vanguardStage.Waves[0].SpawnGroups[0].Enemies.Count == 1 &&
                 vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].EnemyType == EnemyType.Vanguard &&
                 vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].Count == 1 &&
                 vanguardStage.Waves[0].SpawnGroups[0].Location == EnemySpawnGroup.SpawnLocation.ArenaCenter,
-                "VanguardTestStage has a single wave containing one Vanguard assigned to the arena center");
+                "only VanguardTestStage has the three-second boss intro and one Vanguard assigned to the arena center");
+            if (SessionState.GetBool(StageProgressionValidation.BossIntroOnly, false))
+            {
+                IEnumerator lifecycle = ValidateBossIntroLifecycle(vanguardStage);
+                while (lifecycle.MoveNext()) yield return lifecycle.Current;
+                yield break;
+            }
             if (SessionState.GetBool(StageProgressionValidation.SequenceOnly, false))
             {
                 IEnumerator sequence = PlaySavedStages(0);
@@ -791,7 +808,12 @@ namespace ProjectU.Editor
                 yield return probe.WaitForStarter();
                 Check(game.Result == GameResult.None && game.CurrentStageIndex == index &&
                     game.State == StageState.BeforeStage && probe.StartButton.IsAvailable, $"{stage.name} ready");
-                yield return probe.HoldInteract(probe.StartButton.HoldDuration);
+                if (stage.PlayBossIntro)
+                {
+                    IEnumerator entrance = PlayBossEntrance(stage);
+                    while (entrance.MoveNext()) yield return entrance.Current;
+                }
+                else yield return probe.HoldInteract(probe.StartButton.HoldDuration);
                 Check(game.State == StageState.OnStage && runner.CurrentStage == stage, $"{stage.name} starts through G");
 
                 EnemyAI[] survivors = Array.Empty<EnemyAI>();
@@ -830,6 +852,122 @@ namespace ProjectU.Editor
             }
             Check(game.Result == GameResult.Won && game.CurrentStageIndex == game.Stages.Count - 1,
                 "selecting the last stage reward finishes the run");
+        }
+
+        private IEnumerator PlayBossEntrance(StageData stage)
+        {
+            double acceptedAt = -1d;
+            double spawnedAt = -1d;
+            int starts = 0;
+            game.OnGameplayEnabledChanged += OnGameplayChanged;
+            runner.OnWaveStarted += OnWaveStarted;
+            void OnGameplayChanged(bool enabled)
+            {
+                if (!enabled && acceptedAt < 0d) acceptedAt = Time.timeAsDouble;
+            }
+            void OnWaveStarted(int wave)
+            {
+                spawnedAt = Time.timeAsDouble;
+                starts++;
+            }
+            try
+            {
+                Vector3 before = player.transform.position;
+                yield return probe.HoldInteract(probe.StartButton.HoldDuration);
+                Check(game.IsPreparingBossIntro && game.State == StageState.BeforeStage && !game.IsGameplayEnabled &&
+                    !probe.StartButton.IsAvailable && !game.TryStartStage() && runner.RemainingEnemyCount == 0,
+                    "boss start is reserved once while the player and device are locked");
+                yield return new WaitForSeconds(2.5f);
+                Check(game.IsPreparingBossIntro && starts == 0 && Enemies().Length == 0 &&
+                    Vector3.Distance(before, player.transform.position) < 0.1f, "no boss or player relocation during the three-second wait");
+                for (int frame = 0; frame < 90 && game.IsPreparingBossIntro; frame++) yield return null;
+                Check(!game.IsPreparingBossIntro && game.IsIntroducing && !game.IsGameplayEnabled && starts == 1 &&
+                    spawnedAt - acceptedAt >= stage.BossSpawnDelay && spawnedAt - acceptedAt < stage.BossSpawnDelay + 0.08d,
+                    "one actual wave starts on the first frame at the three-second delay");
+
+                EnemyAI boss = Enemies().Single();
+                var animator = boss.GetComponentInChildren<Animator>();
+                var camera = FindFirstObjectByType<PlayerCamera>();
+                Canvas hud = player.GetComponent<PlayerHUD>().Canvas;
+                Vector3 root = boss.transform.position;
+                Vector3 shot = camera.transform.position;
+                var marker = GameObject.Find("Boss Intro Player Start").transform;
+                yield return null;
+                Check(Vector3.Distance(player.transform.position, marker.position) < 0.1f &&
+                    Vector3.Distance(player.transform.position, boss.transform.position) >= 12f &&
+                    !hud.enabled && !boss.CanAct && boss.State == EnemyState.Land,
+                    "at the camera cut the player is placed twelve meters away, HUD hidden and boss held in Land");
+                Check(animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Land") &&
+                    animator.GetCurrentAnimatorClipInfo(0).Any(info => info.clip.name == "mid_boss_entrance") &&
+                    boss.GetComponentInChildren<LandingPlasmaEffect>(true) == null,
+                    "the saved entrance clip plays without a spawn plasma instance");
+                Capture("Boss-Entrance");
+                yield return new WaitForSeconds(2.5f);
+                Check(game.IsIntroducing && !game.IsGameplayEnabled && !boss.CanAct &&
+                    Vector3.Distance(root, boss.transform.position) < 0.01f && boss.Motor.Agent.isOnNavMesh &&
+                    Vector3.Distance(shot, camera.transform.position) < 0.01f,
+                    "the camera holds the shot and the boss root stays on its reserved NavMesh point");
+                Capture("Boss-Landed");
+                for (int frame = 0; frame < 300 && game.IsIntroducing; frame++) yield return null;
+                Vector3 toBoss = boss.transform.position + Vector3.up * 1.35f - camera.transform.position;
+                Check(!game.IsIntroducing && game.IsGameplayEnabled && hud.enabled && starts == 1 &&
+                    Vector3.Dot(camera.transform.forward, toBoss.normalized) > 0.99f &&
+                    Vector3.Distance(shot, camera.transform.position) > 3f,
+                    "the camera returns to the shoulder aimed at the boss before restoring input");
+                yield return null;
+                Check(boss.CanAct && boss.State != EnemyState.Land, "the boss can act after the camera return");
+                Capture("Boss-Combat-Start");
+            }
+            finally
+            {
+                game.OnGameplayEnabledChanged -= OnGameplayChanged;
+                runner.OnWaveStarted -= OnWaveStarted;
+            }
+        }
+
+        private IEnumerator ValidateBossIntroLifecycle(StageData stage)
+        {
+            typeof(GameManager).GetField("stages", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(game, new[] { stage });
+            probe.PlaceNearStarter();
+            yield return probe.WaitForStarter();
+            yield return probe.HoldInteract(probe.StartButton.HoldDuration);
+            Check(game.IsPreparingBossIntro && !game.IsGameplayEnabled, "boss entrance queued from the saved central device");
+            game.StopGame();
+            yield return new WaitForSeconds(stage.BossSpawnDelay + 0.1f);
+            Check(game.Result == GameResult.Stopped && !game.IsIntroducing && game.IsGameplayEnabled &&
+                !runner.IsRunning && Enemies().Length == 0 && probe.StartButton.IsAvailable,
+                "stopping during the reservation cancels the spawn and restores the device");
+
+            var center = runner.SpawnManager.ArenaCenterSpawner;
+            var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            blocker.transform.position = center.transform.position + Vector3.up;
+            blocker.transform.localScale = Vector3.one * (2f * center.HalfExtent);
+            Vector3 before = player.transform.position;
+            Canvas hud = player.GetComponent<PlayerHUD>().Canvas;
+            yield return probe.HoldInteract(probe.StartButton.HoldDuration);
+            for (int frame = 0; frame < 240 && game.IsPreparingBossIntro; frame++) yield return null;
+            Check(game.IsSpawnFailed && game.State == StageState.BeforeStage && !game.IsIntroducing &&
+                game.IsGameplayEnabled && hud.enabled && Enemies().Length == 0 &&
+                Vector3.Distance(before, player.transform.position) < 0.1f,
+                "a blocked center reports the spawn failure without moving the player or taking over the camera");
+
+            blocker.SetActive(false);
+            Destroy(blocker);
+            hud.enabled = false;
+            probe.Interact = true;
+            yield return null;
+            yield return null;
+            Check(!game.IsPreparingBossIntro && game.IsIntroducing && !game.IsGameplayEnabled &&
+                !game.IsSpawnFailed && runner.RemainingEnemyCount == 1 && Enemies().Length == 1,
+                "G retries the pending spawn and starts the cinematic once");
+
+            game.StopGame();
+            yield return null;
+            Check(!game.IsIntroducing && game.IsGameplayEnabled && !hud.enabled &&
+                game.State == StageState.BeforeStage && !runner.IsRunning && Enemies().Length == 0,
+                "stopping during the cinematic restores the prior HUD state and clears the boss");
+            hud.enabled = true;
         }
 
         private void CheckWaveAssets(WaveData wave, EnemyAI[] enemies)

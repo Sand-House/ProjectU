@@ -189,6 +189,30 @@ namespace ProjectU
             jumpRequested = false;
         }
 
+        internal bool CanPlaceAt(Vector3 position)
+        {
+            if (controller == null || !controller.enabled || !AttackDataBase.IsFinite(position)) return false;
+            Vector3 center = position + transform.TransformVector(controller.center);
+            Vector3 scale = transform.lossyScale;
+            float radius = controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            float axis = Mathf.Max(0f, controller.height * Mathf.Abs(scale.y) * 0.5f - radius);
+            Vector3 extent = Vector3.up * axis;
+            Collider[] overlaps = Physics.OverlapCapsule(center - extent, center + extent, radius,
+                ~0, QueryTriggerInteraction.Ignore);
+            foreach (Collider overlap in overlaps)
+                if (!overlap.transform.IsChildOf(transform)) return false;
+            return true;
+        }
+
+        internal void PlaceAt(Vector3 position, Quaternion rotation)
+        {
+            ResetMovementState();
+            controller.enabled = false;
+            transform.SetPositionAndRotation(position, rotation);
+            controller.enabled = true;
+            Physics.SyncTransforms();
+        }
+
         public void ResetMovementState()
         {
             verticalSpeed = 0f;

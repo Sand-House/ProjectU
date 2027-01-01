@@ -107,7 +107,7 @@ namespace ProjectU.Editor
             Check(actions.Count == 6 && actions.Select(action => action.Cooldown).SequenceEqual(new[] { 8f, 16f, 14f, 24f, 24f, 16f }),
                 "Six saved internal cooldowns.");
             Check(actions.OfType<EnemyAttackAction>().Count(action => action.UseAttackAlert) == 5, "Five patterns have alerts.");
-            yield return new WaitForSeconds(0.7f);
+            yield return new WaitForSeconds(boss.GetComponent<UnitDataContainer>().UnitData.LandDuration + 0.1f);
 
             yield return ValidateProjectileReach(Action<VanguardBurstAction>(), Action<VanguardEightWayAction>());
             yield return ValidateEightWay(Action<VanguardEightWayAction>());

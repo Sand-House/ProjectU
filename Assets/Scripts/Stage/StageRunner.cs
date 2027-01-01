@@ -37,8 +37,11 @@ namespace ProjectU
         public event Action OnStageCleared;
         public event Action<string> OnSpawnFailed;
 
-        public bool TryBeginStage(StageData data)
+        public bool TryBeginStage(StageData data) => TryBeginStage(data, out _);
+
+        internal bool TryBeginStage(StageData data, out EnemyAI[] spawned)
         {
+            spawned = Array.Empty<EnemyAI>();
             if (!Application.isPlaying || !isActiveAndEnabled || operationInProgress ||
                 IsRunning) return false;
             CurrentStage = data;
@@ -47,14 +50,20 @@ namespace ProjectU
             IsRunning = true;
             IsComplete = false;
             LastError = null;
-            return TrySpawnPendingWave();
+            return TrySpawnPendingWave(out spawned);
         }
 
-        public bool TryRetrySpawn()
-            => IsRunning && HasPendingWave && isActiveAndEnabled && !operationInProgress && TrySpawnPendingWave();
+        public bool TryRetrySpawn() => TryRetrySpawn(out _);
 
-        private bool TrySpawnPendingWave()
+        internal bool TryRetrySpawn(out EnemyAI[] spawned)
         {
+            spawned = Array.Empty<EnemyAI>();
+            return IsRunning && HasPendingWave && isActiveAndEnabled && !operationInProgress && TrySpawnPendingWave(out spawned);
+        }
+
+        private bool TrySpawnPendingWave(out EnemyAI[] spawned)
+        {
+            spawned = Array.Empty<EnemyAI>();
             operationInProgress = true;
             try
             {
@@ -76,6 +85,7 @@ namespace ProjectU
                 lastSpawnFrame = Time.frameCount;
                 LastError = null;
                 countChanged = true;
+                spawned = enemies;
                 OnWaveStarted?.Invoke(CurrentWaveIndex);
                 return true;
             }
@@ -126,7 +136,7 @@ namespace ProjectU
             else if (RemainingEnemyCount <= CurrentStage.Waves[CurrentWaveIndex].NextWaveRemainingEnemyThreshold)
             {
                 pendingWaveIndex = CurrentWaveIndex + 1;
-                TrySpawnPendingWave();
+                TrySpawnPendingWave(out _);
             }
         }
 
