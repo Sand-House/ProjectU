@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProjectU
 {
     [Serializable]
-    public sealed class SoilderUltimateAction : PlayerActionBase
+    public sealed class SoldierUltimateAction : PlayerActionBase
     {
         [SerializeField] private AudioClip overclockActivate;
         [SerializeField] private AudioClip overclockEnd;

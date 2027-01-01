@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5a92467a8a9c4d6ebbb2cbeb46662916, type: 3}
   m_Name: epic_grenade_focused_blast
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderGrenadeExplosionAugmentation
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoldierGrenadeExplosionAugmentation
   id: epic_grenade_focused_blast
   title: "\uC9D1\uC911 \uD3ED\uBC1C \uCF54\uC5B4"
   description: "\uc218\ub958\ud0c4 \ud3ed\ubc1c \ubc18\uacbd - 25%, \ud53c\ud574 + 30%"

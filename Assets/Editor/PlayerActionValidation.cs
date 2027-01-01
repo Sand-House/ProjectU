@@ -146,8 +146,8 @@ namespace ProjectU.Editor
                 skill1.Attack is ProjectileAttack grenade && grenade.OwningAction == skill1 &&
                 rifle.Origin == grenade.Origin && grenade.Pool != null,
                 "saved actions own their serialized attack, muzzle and projectile pool references");
-            string[] names = { "SoilderPrimaryFireAction", "SoilderSecondaryFireAction", "SoilderSkill1Action",
-                "SoilderSkill2Action", "SoilderUltimateAction", "SoilderDashAction", "SoilderReloadAction" };
+            string[] names = { "SoldierPrimaryFireAction", "SoldierSecondaryFireAction", "SoldierSkill1Action",
+                "SoldierSkill2Action", "SoldierUltimateAction", "SoldierDashAction", "SoldierReloadAction" };
             for (int index = 0; index < names.Length; index++)
                 Check(combat.GetAction((PlayerActionSlot)index).GetType().Name == names[index], names[index] + " is wired");
             foreach (string field in new[] { "windupTime", "recoveryTime", "cooldown", "repeatWhileHeld" })
@@ -161,8 +161,8 @@ namespace ProjectU.Editor
             Check(typeof(AttackBase).GetMethod("TryAttack") == null && typeof(AttackBase).GetMethod("LateUpdate",
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) == null,
                 "attack has no public scheduling API or independent timer loop");
-            Check(combat.GetAction(PlayerActionSlot.Skill2) is SoilderSkill2Action &&
-                combat.GetAction(PlayerActionSlot.Ultimate) is SoilderUltimateAction &&
+            Check(combat.GetAction(PlayerActionSlot.Skill2) is SoldierSkill2Action &&
+                combat.GetAction(PlayerActionSlot.Ultimate) is SoldierUltimateAction &&
                 combat.GetBinding(PlayerActionSlot.Skill2).Attack == null && combat.GetBinding(PlayerActionSlot.Ultimate).Attack == null,
                 "buff skills use actions without attack executors");
             Check(primary.RecoveryTime == 0.125f && primary.RepeatWhileHeld &&

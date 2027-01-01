@@ -45,7 +45,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 94931581ab904b35a0fb33f38f7b82d6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderPulseRifleEffect
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoldierPulseRifleEffect
   cycleDuration: 0.14
   muzzleFlash: {fileID: 485885418108726042}
   tracer: {fileID: 2439606704313746706}

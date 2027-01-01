@@ -56,7 +56,7 @@ namespace ProjectU.Editor
         private PlayerInputReader alternativeInput;
         private int alternativePressMask;
         private int alternativeHeldMask;
-        private SoilderAnimation animationController;
+        private SoldierAnimation animationController;
         private PlayerStat stat;
         private ProjectilePool pool;
         private GameObject root;
@@ -107,7 +107,7 @@ namespace ProjectU.Editor
             primaryAttack = launcher.GetBinding(PlayerActionSlot.PrimaryFire).Attack as HitscanAttack;
             secondaryAttack = launcher.GetBinding(PlayerActionSlot.SecondaryFire).Attack as ProjectileAttack;
             grenadeAttack = launcher.GetBinding(PlayerActionSlot.Skill1).Attack as ProjectileAttack;
-            animationController = input.GetComponent<SoilderAnimation>();
+            animationController = input.GetComponent<SoldierAnimation>();
             stat = input.GetComponent<PlayerStat>();
             pool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
             Check(launcher.enabled && input.GetComponent<Combatant>().Faction == Faction.Player && input.GetComponent<Mortal>().HP == 100,
@@ -128,7 +128,7 @@ namespace ProjectU.Editor
             var rifleAsset = AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset");
             var grenadeAsset = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/SoldierGrenadeAttack.asset");
             Check(primaryAttack.Data == rifleAsset && grenadeAttack.Data == grenadeAsset,
-                "saved Soilder PrimaryFire and Skill1 bind the dedicated rifle and grenade assets");
+                "saved Soldier PrimaryFire and Skill1 bind the dedicated rifle and grenade assets");
             const int rifleDamage = 20, grenadeDamage = 60;
             Check(rifleAsset.Damage == rifleDamage && rifleAsset.CanCritical && rifleAsset.CriticalMultiplier == 2f &&
                 grenadeAsset.Damage == grenadeDamage && !grenadeAsset.CanCritical &&
@@ -186,7 +186,7 @@ namespace ProjectU.Editor
             Check(Vector3.Distance(primaryAttack.LastAttackPosition, muzzle) < 0.001f,
                 "primary receives actual muzzle position from launcher");
 
-            var pulse = input.GetComponentInChildren<SoilderPulseRifleEffect>();
+            var pulse = input.GetComponentInChildren<SoldierPulseRifleEffect>();
             Check(pulse != null && pulse.GetComponentsInChildren<ParticleSystem>().Any(system => system.particleCount > 0) &&
                 pulse.GetComponentInChildren<Light>().enabled && input.transform.Find("Hitscan Debug Line") == null,
                 "saved rifle emits lit particles without the yellow debug line");

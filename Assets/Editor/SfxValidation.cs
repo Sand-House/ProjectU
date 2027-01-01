@@ -88,7 +88,7 @@ namespace ProjectU.Editor
         private IEnumerator Validate()
         {
             playback = FindFirstObjectByType<SfxPlayer>();
-            SoilderSfx sounds = FindFirstObjectByType<SoilderSfx>();
+            SoldierSfx sounds = FindFirstObjectByType<SoldierSfx>();
             var combat = sounds.GetComponent<PlayerCombat>();
             var motor = sounds.GetComponent<PlayerMotor>();
             var player = sounds.GetComponent<Combatant>();
@@ -100,7 +100,7 @@ namespace ProjectU.Editor
                 "both saved enemy variants inherit audio fields");
             AudioClip[] footsteps = ValidateSavedClips(sounds, combat);
             var animator = sounds.GetComponentInChildren<Animator>();
-            Check(animator.GetComponent<SoilderFootstepEvents>() != null, "saved Animator has its footstep event receiver");
+            Check(animator.GetComponent<SoldierFootstepEvents>() != null, "saved Animator has its footstep event receiver");
             ValidateFootstepEvents(animator);
             SfxPlayer.Play2D(null);
             SfxPlayer.Play3D(null, Vector3.one);
@@ -155,8 +155,8 @@ namespace ProjectU.Editor
             PlayerActionValidationUtility.Set(otherAttack, "data", rifleData);
             PlayerActionValidationUtility.Set(otherAttack, "origin", otherPlayer.transform);
             int rifleVoices = playback.GetComponentsInChildren<AudioSource>().Count(source => source.clip == rifle);
-            Check(otherAttack.Data == primary.Attack.Data && otherPlayer.GetComponent<SoilderSfx>() == null &&
-                otherAction.TryStart(), "another player action accepts the shared attack without SoilderSfx");
+            Check(otherAttack.Data == primary.Attack.Data && otherPlayer.GetComponent<SoldierSfx>() == null &&
+                otherAction.TryStart(), "another player action accepts the shared attack without SoldierSfx");
             yield return new WaitForSeconds(0.05f);
             Check(playback.GetComponentsInChildren<AudioSource>().Count(source => source.clip == rifle && source.spatialBlend == 0f) > rifleVoices,
                 "shared attack data plays the same 2D execution sound on another player");
@@ -210,7 +210,7 @@ namespace ProjectU.Editor
 
             var eventProbe = animator.gameObject.AddComponent<SfxFootstepEventProbe>();
             var playbackId = typeof(SfxPlayer).GetField("nextPlaybackId", BindingFlags.Static | BindingFlags.NonPublic);
-            var lastFootstep = typeof(SoilderSfx).GetField("lastFootstepTime", BindingFlags.Instance | BindingFlags.NonPublic);
+            var lastFootstep = typeof(SoldierSfx).GetField("lastFootstepTime", BindingFlags.Instance | BindingFlags.NonPublic);
             var observedFootsteps = new bool[footsteps.Length];
             var randomState = UnityEngine.Random.state;
             UnityEngine.Random.InitState(20261221);
@@ -302,7 +302,7 @@ namespace ProjectU.Editor
             Check(Voice(ultimateEnd, false) != null, "actual overclock expiration plays 2D even if the original action was disabled");
             ultimateAction.Enabled = true;
 
-            var grenadeAction = (SoilderSkill1Action)combat.GetAction(PlayerActionSlot.Skill1);
+            var grenadeAction = (SoldierSkill1Action)combat.GetAction(PlayerActionSlot.Skill1);
             var grenadeAttack = (ProjectileAttack)grenadeAction.Attack;
             var grenadeData = Instantiate((ProjectileAttackData)grenadeAttack.Data);
             var grenadeThrow = Assign(grenadeData, "executionSfx");
@@ -471,7 +471,7 @@ namespace ProjectU.Editor
             }
         }
 
-        private AudioClip[] ValidateSavedClips(SoilderSfx sounds, PlayerCombat combat)
+        private AudioClip[] ValidateSavedClips(SoldierSfx sounds, PlayerCombat combat)
         {
             var array = new SerializedObject(sounds).FindProperty("footsteps");
             Check(array.arraySize == 4, "saved footstep array has four entries");
@@ -483,12 +483,12 @@ namespace ProjectU.Editor
             }
             CheckField(sounds, "jump", "Jump");
             CheckField(sounds, "landing", "Land");
-            CheckField(combat.GetAction(PlayerActionSlot.Dash), "dashSfx", "SoilderDash");
-            CheckField(combat.GetAction(PlayerActionSlot.Reload), "magazineRemove", "SoilderRemoveMagazine");
-            CheckField(combat.GetAction(PlayerActionSlot.Reload), "magazineInsert", "SoilderLoadMagazine");
-            CheckField(combat.GetAction(PlayerActionSlot.Skill2), "firstAid", "SoilderSkill2");
-            CheckField(combat.GetAction(PlayerActionSlot.Ultimate), "overclockActivate", "SoilderUltimateOn");
-            CheckField(combat.GetAction(PlayerActionSlot.Ultimate), "overclockEnd", "SoilderUltimateOff");
+            CheckField(combat.GetAction(PlayerActionSlot.Dash), "dashSfx", "SoldierDash");
+            CheckField(combat.GetAction(PlayerActionSlot.Reload), "magazineRemove", "SoldierRemoveMagazine");
+            CheckField(combat.GetAction(PlayerActionSlot.Reload), "magazineInsert", "SoldierLoadMagazine");
+            CheckField(combat.GetAction(PlayerActionSlot.Skill2), "firstAid", "SoldierSkill2");
+            CheckField(combat.GetAction(PlayerActionSlot.Ultimate), "overclockActivate", "SoldierUltimateOn");
+            CheckField(combat.GetAction(PlayerActionSlot.Ultimate), "overclockEnd", "SoldierUltimateOff");
 
             var rifle = ((PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.PrimaryFire)).Attack.Data;
             CheckImportedClip(rifle.ExecutionSfx, "SoldierPrimaryFire");

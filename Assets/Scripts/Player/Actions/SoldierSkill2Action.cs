@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProjectU
 {
     [Serializable]
-    public sealed class SoilderSkill2Action : PlayerActionBase
+    public sealed class SoldierSkill2Action : PlayerActionBase
     {
         [SerializeField] private AudioClip firstAid;
         private PlayerBuff buffs;

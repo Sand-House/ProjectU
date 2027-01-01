@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    public sealed class SoilderPulseRifleEffect : EffectBase
+    public sealed class SoldierPulseRifleEffect : EffectBase
     {
         [SerializeField] private Transform muzzleFlash;
         [SerializeField] private TrailRenderer tracer;

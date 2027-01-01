@@ -4,8 +4,8 @@ namespace ProjectU
 {
     [DefaultExecutionOrder(125)]
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerAim), typeof(SoilderAnimation))]
-    public sealed class SoilderRifleMagazine : MonoBehaviour
+    [RequireComponent(typeof(PlayerAim), typeof(SoldierAnimation))]
+    public sealed class SoldierRifleMagazine : MonoBehaviour
     {
         private const float ExtractionStartProgress = 0.18f;
         private const float InsertionStartProgress = 0.57f;
@@ -21,7 +21,7 @@ namespace ProjectU
         [SerializeField] private Vector3 extractedEulerAngles = new Vector3(0f, 0f, -14f);
 
         private PlayerAim aim;
-        private SoilderAnimation animationController;
+        private SoldierAnimation animationController;
         private PlayerCombat combat;
         private Vector3 seatedPosition;
         private Quaternion seatedRotation;
@@ -33,11 +33,11 @@ namespace ProjectU
         private void Awake()
         {
             aim = GetComponent<PlayerAim>();
-            animationController = GetComponent<SoilderAnimation>();
+            animationController = GetComponent<SoldierAnimation>();
             combat = GetComponent<PlayerCombat>();
             if (magazine == null || magazineGrip == null || !magazineGrip.IsChildOf(magazine))
             {
-                Debug.LogError("SoilderRifleMagazine requires a magazine and its child grip.", this);
+                Debug.LogError("SoldierRifleMagazine requires a magazine and its child grip.", this);
                 enabled = false;
                 return;
             }
@@ -49,7 +49,7 @@ namespace ProjectU
         {
             // Combat can cancel after the aim pose has already placed the weapon this frame.
             if (!aim.isActiveAndEnabled || !animationController.isActiveAndEnabled || !combat.isActiveAndEnabled ||
-                !(combat.GetAction(PlayerActionSlot.Reload) is SoilderReloadAction reload) || !reload.IsReloading)
+                !(combat.GetAction(PlayerActionSlot.Reload) is SoldierReloadAction reload) || !reload.IsReloading)
             {
                 SeatMagazine();
                 return;
@@ -57,8 +57,8 @@ namespace ProjectU
             if (Time.timeScale <= 0f || Time.deltaTime <= 0f) return;
 
             float progress = animationController.ReloadVisualProgress;
-            float extraction = Ease(ExtractionStartProgress, SoilderReloadAction.MagazineRemovedProgress, progress);
-            float insertion = Ease(InsertionStartProgress, SoilderReloadAction.MagazineInsertedProgress, progress);
+            float extraction = Ease(ExtractionStartProgress, SoldierReloadAction.MagazineRemovedProgress, progress);
+            float insertion = Ease(InsertionStartProgress, SoldierReloadAction.MagazineInsertedProgress, progress);
             float travel = extraction * (1f - insertion);
             // Clear the well along its axis before canting the magazine, and straighten before insertion.
             float cant = Ease(CantStartTravel, CantFullTravel, travel);

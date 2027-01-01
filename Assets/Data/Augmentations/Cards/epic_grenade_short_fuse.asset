@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 38f1ba8eccf640e981630341d4827e0d, type: 3}
   m_Name: epic_grenade_short_fuse
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderGrenadeFuseAugmentation
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoldierGrenadeFuseAugmentation
   id: epic_grenade_short_fuse
   title: "\uC2E0\uC18D \uAE30\uD3ED \uCF54\uC5B4"
   description: "\uc218\ub958\ud0c4 \ud3ed\ubc1c \ub300\uae30 \uc2dc\uac04 - 40%"

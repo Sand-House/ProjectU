@@ -88,7 +88,7 @@ namespace ProjectU.Editor
                 AssetDatabase.Contains(stunPrefab), "StunStars enum maps to a prefab with a two second cycle");
 
             Check(catalog.TryGetPrefab(EffectType.PulseRifle, out EffectBase pulsePrefab) &&
-                pulsePrefab is SoilderPulseRifleEffect && pulsePrefab.GetComponentInChildren<TrailRenderer>(true) != null,
+                pulsePrefab is SoldierPulseRifleEffect && pulsePrefab.GetComponentInChildren<TrailRenderer>(true) != null,
                 "PulseRifle maps to the authored particle and trail prefab");
             foreach (var effect in new[] { landingPrefab, stunPrefab, pulsePrefab })
             {

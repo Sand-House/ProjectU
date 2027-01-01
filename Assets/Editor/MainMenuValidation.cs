@@ -291,7 +291,7 @@ namespace ProjectU.Editor
                 var animator = portrait.transform.parent.GetComponentInChildren<Animator>();
                 Check(portrait.GetComponent<Camera>().targetTexture.IsCreated() &&
                     animator.GetCurrentAnimatorStateInfo(0).IsName("Rifle Idle") &&
-                    animator.GetCurrentAnimatorStateInfo(0).normalizedTime > 0f, "Live Soilder preview");
+                    animator.GetCurrentAnimatorStateInfo(0).normalizedTime > 0f, "Live Soldier preview");
             }
             for (int i = 0; i < columns.Length; i++)
             {
@@ -305,9 +305,9 @@ namespace ProjectU.Editor
             Point("Locked 2");
             yield return null;
             Check(GameObject.Find("Classes"), "Locked class ignored");
-            Point("Soilder", true);
+            Point("Soldier", true);
             yield return null;
-            Point("Soilder");
+            Point("Soldier");
             yield return null;
 
             for (int attempt = 0; attempt < 2; attempt++)

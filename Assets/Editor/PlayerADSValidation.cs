@@ -81,7 +81,7 @@ namespace ProjectU.Editor
         private PlayerCombat combat;
         private PlayerMotor motor;
         private PlayerCamera view;
-        private SoilderSecondaryFireAction ads;
+        private SoldierSecondaryFireAction ads;
         private PlayerADS stance;
         private HitscanAttack rifle;
         private PlayerStat stat;
@@ -127,7 +127,7 @@ namespace ProjectU.Editor
             motor = input.GetComponent<PlayerMotor>();
             stat = input.GetComponent<PlayerStat>();
             view = FindFirstObjectByType<PlayerCamera>();
-            ads = combat.GetAction(PlayerActionSlot.SecondaryFire) as SoilderSecondaryFireAction;
+            ads = combat.GetAction(PlayerActionSlot.SecondaryFire) as SoldierSecondaryFireAction;
             stance = input.GetComponent<PlayerADS>();
             rifle = combat.GetBinding(PlayerActionSlot.PrimaryFire).Attack as HitscanAttack;
             PlayerActionBase primary = combat.GetAction(PlayerActionSlot.PrimaryFire);

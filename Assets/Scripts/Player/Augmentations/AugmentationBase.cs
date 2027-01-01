@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    public enum AugmentationCharacter { Any, Soilder }
+    public enum AugmentationCharacter { Any, Soldier }
     public abstract class AugmentationBase : ScriptableObject
     {
         private enum StatCheckTiming { Current, AfterApply }

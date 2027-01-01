@@ -767,7 +767,7 @@ GameObject:
   - component: {fileID: 169241184}
   - component: {fileID: 169241183}
   m_Layer: 5
-  m_Name: Soilder
+  m_Name: Soldier
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -825,7 +825,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Soilder
+  m_Text: Soldier
 --- !u!222 &169241184
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1161,7 +1161,7 @@ GameObject:
   - component: {fileID: 302012085}
   - component: {fileID: 302012084}
   m_Layer: 5
-  m_Name: Soilder Portrait
+  m_Name: Soldier Portrait
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2003,7 +2003,7 @@ GameObject:
   - component: {fileID: 538593154}
   - component: {fileID: 538593153}
   m_Layer: 5
-  m_Name: Soilder
+  m_Name: Soldier
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2067,7 +2067,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 1530135900}
         m_TargetAssemblyTypeName: ProjectU.MainMenu, Assembly-CSharp
-        m_MethodName: SelectSoilder
+        m_MethodName: SelectSoldier
         m_Mode: 0
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

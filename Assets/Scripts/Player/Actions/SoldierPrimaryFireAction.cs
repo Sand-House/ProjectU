@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProjectU
 {
     [Serializable]
-    public sealed class SoilderPrimaryFireAction : PlayerAttackActionBase
+    public sealed class SoldierPrimaryFireAction : PlayerAttackActionBase
     {
         public override PlayerActionSlot Slot => PlayerActionSlot.PrimaryFire;
         private PlayerCamera aimView;

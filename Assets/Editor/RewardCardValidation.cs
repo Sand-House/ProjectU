@@ -187,9 +187,9 @@ namespace ProjectU.Editor
 
             // Keep the original UI regression deterministic while the production pool grows.
             var originalCommonCards = CreateCatalog(movement, attack);
-            var originalSoilderCards = CreateCatalog(primary);
+            var originalSoldierCards = CreateCatalog(primary);
             playerSettings.FindProperty("commonCatalog").objectReferenceValue = originalCommonCards;
-            playerSettings.FindProperty("characterCatalog").objectReferenceValue = originalSoilderCards;
+            playerSettings.FindProperty("characterCatalog").objectReferenceValue = originalSoldierCards;
             playerSettings.ApplyModifiedPropertiesWithoutUndo();
             for (int i = 0; i < 3; i++) yield return null;
             RewardCardValidation.Check(!ui.IsRewardVisible && game.State == StageState.BeforeStage, "preparation hides all reward cards");
@@ -246,7 +246,7 @@ namespace ProjectU.Editor
                     playerSettings.ApplyModifiedPropertiesWithoutUndo();
                     RewardCardValidation.Check(!game.TrySelectReward(id, primary) && game.PendingRewardId == id &&
                         augmentation.GetAcquisitionCount(primary.Id) == 0, "selection revalidates class and leaves a failed request open");
-                    character.intValue = (int)AugmentationCharacter.Soilder;
+                    character.intValue = (int)AugmentationCharacter.Soldier;
                     playerSettings.ApplyModifiedPropertiesWithoutUndo();
                 }
                 else if (step >= 4)
@@ -293,7 +293,7 @@ namespace ProjectU.Editor
             playerSettings.FindProperty("characterCatalog").objectReferenceValue = exclusive;
             playerSettings.ApplyModifiedPropertiesWithoutUndo();
             Destroy(originalCommonCards);
-            Destroy(originalSoilderCards);
+            Destroy(originalSoldierCards);
             IEnumerator addedChecks = VerifyAddedCards(game, player, combat, augmentation, common, exclusive, primary, precision);
             while (addedChecks.MoveNext()) yield return addedChecks.Current;
 
@@ -317,10 +317,10 @@ namespace ProjectU.Editor
         }
 
         private static IEnumerator VerifyAugmentationRefill(GameManager game, PlayerMortal player, PlayerStat stats, PlayerCombat combat,
-            SerializedObject playerSettings, AugmentationCatalog common, AugmentationCatalog soilder)
+            SerializedObject playerSettings, AugmentationCatalog common, AugmentationCatalog soldier)
         {
             var healthCard = common.Cards.Single(card => card.Id == "common_max_health");
-            var magazineCard = soilder.Cards.Single(card => card.Id == "common_magazine_capacity");
+            var magazineCard = soldier.Cards.Single(card => card.Id == "common_magazine_capacity");
             var catalog = CreateCatalog(healthCard, magazineCard);
             game.StopGame();
             playerSettings.Update();
@@ -361,7 +361,7 @@ namespace ProjectU.Editor
                 game.StopGame();
                 playerSettings.Update();
                 commonProperty.objectReferenceValue = common;
-                characterProperty.objectReferenceValue = soilder;
+                characterProperty.objectReferenceValue = soldier;
                 playerSettings.ApplyModifiedPropertiesWithoutUndo();
                 Destroy(catalog);
             }
@@ -381,7 +381,7 @@ namespace ProjectU.Editor
             {
                 commonCatalog.objectReferenceValue = null;
                 characterCatalog.objectReferenceValue = catalog;
-                playerSettings.FindProperty("character").intValue = (int)AugmentationCharacter.Soilder;
+                playerSettings.FindProperty("character").intValue = (int)AugmentationCharacter.Soldier;
                 playerSettings.ApplyModifiedPropertiesWithoutUndo();
 
                 RewardCardValidation.Check(game.TryStartStage(), "critical group validation starts a new run");
@@ -407,7 +407,7 @@ namespace ProjectU.Editor
         }
 
         private IEnumerator VerifyAddedCards(GameManager game, PlayerMortal player, PlayerCombat combat,
-            PlayerAugmentation augmentation, AugmentationCatalog common, AugmentationCatalog soilder,
+            PlayerAugmentation augmentation, AugmentationCatalog common, AugmentationCatalog soldier,
             AugmentationBase impact, AugmentationBase precision)
         {
             var reload = common.Cards.Single(card => card.Id == "common_reload_speed");
@@ -415,10 +415,10 @@ namespace ProjectU.Editor
             var health = common.Cards.Single(card => card.Id == "common_max_health");
             var speed = common.Cards.Single(card => card.Id == "rare_attack_speed");
             RewardCardValidation.Check(speed.Title == "합성 아드레날린", "attack speed card uses the Synthetic Adrenaline display title");
-            var penetration = soilder.Cards.Single(card => card.Id == "rare_primary_fire_penetration");
+            var penetration = soldier.Cards.Single(card => card.Id == "rare_primary_fire_penetration");
             const int cardCount = 21;
-            RewardCardValidation.Check(common.Cards.Count == 10 && soilder.Cards.Count == 11 &&
-                common.Cards.Concat(soilder.Cards).All(card => card.name == card.Id),
+            RewardCardValidation.Check(common.Cards.Count == 10 && soldier.Cards.Count == 11 &&
+                common.Cards.Concat(soldier.Cards).All(card => card.name == card.Id),
                 "saved scene catalogs contain twenty-one cards, with matching asset names and IDs");
 
             var stats = player.GetComponent<PlayerStat>();
@@ -448,7 +448,7 @@ namespace ProjectU.Editor
                 .GetMethod("DrawRewards", BindingFlags.Instance | BindingFlags.NonPublic)
                 .CreateDelegate(typeof(Func<RewardRarityChances, int, AugmentationBase[]>), augmentation);
             var chances = new RewardRarityChances();
-            RewardCardValidation.Check(draw(chances, cardCount).Length == cardCount, "all twenty-one saved cards are initially eligible for Soilder");
+            RewardCardValidation.Check(draw(chances, cardCount).Length == cardCount, "all twenty-one saved cards are initially eligible for Soldier");
             foreach (var (card, purchases) in new[] { (reload, 5), (dash, 4), (health, 8), (speed, 5) })
             {
                 RewardCardValidation.Check(card.MaxAcquisitions == 0 && card.CanApply(player.gameObject), "saved stat card has no acquisition limit: " + card.Id);
@@ -504,18 +504,18 @@ namespace ProjectU.Editor
             shots = VerifyPrimaryDamage(player, combat, attackMultiplier, 0f, data.CriticalMultiplier, basePenetration + 1);
             while (shots.MoveNext()) yield return shots.Current;
 
-            IEnumerator newCards = VerifyNewCards(game, player, combat, common, soilder, tryApply, () => draw(chances, cardCount));
+            IEnumerator newCards = VerifyNewCards(game, player, combat, common, soldier, tryApply, () => draw(chances, cardCount));
             while (newCards.MoveNext()) yield return newCards.Current;
             var debugInvincibility = typeof(PlayerMortal).GetProperty("DebugInvincibility", BindingFlags.Instance | BindingFlags.NonPublic);
             bool previousInvincibility = (bool)debugInvincibility.GetValue(player);
             debugInvincibility.SetValue(player, true);
             try
             {
-                IEnumerator empChecks = VerifyEmpGrenade(game, combat, soilder, tryApply, () => draw(chances, cardCount));
+                IEnumerator empChecks = VerifyEmpGrenade(game, combat, soldier, tryApply, () => draw(chances, cardCount));
                 while (empChecks.MoveNext()) yield return empChecks.Current;
             }
             finally { debugInvincibility.SetValue(player, previousInvincibility); }
-            VerifyAdditionalStatCards(player, combat, common, soilder, tryApply, () => draw(chances, cardCount));
+            VerifyAdditionalStatCards(player, combat, common, soldier, tryApply, () => draw(chances, cardCount));
             game.StopGame();
             RewardCardValidation.Check(game.TryStartStage() && stats.MaxMagazine == 30 && stats.MaxStamina == 100f &&
                 stats.MoveSpeed == 6f && stats.DashDistance == 5f && stats.ReloadSpeedMultiplier == 1f &&
@@ -524,15 +524,15 @@ namespace ProjectU.Editor
         }
 
         private static void VerifyAdditionalStatCards(PlayerMortal player, PlayerCombat combat,
-            AugmentationCatalog common, AugmentationCatalog soilder, Func<AugmentationBase, bool> tryApply,
+            AugmentationCatalog common, AugmentationCatalog soldier, Func<AugmentationBase, bool> tryApply,
             Func<AugmentationBase[]> draw)
         {
             var stats = player.GetComponent<PlayerStat>();
             var stamina = player.GetComponent<PlayerStamina>();
-            var magazine = soilder.Cards.Single(card => card.Id == "common_magazine_capacity");
+            var magazine = soldier.Cards.Single(card => card.Id == "common_magazine_capacity");
             var staminaCard = common.Cards.Single(card => card.Id == "common_max_stamina");
             var hydraulic = common.Cards.Single(card => card.Id == "rare_hydraulic_dash");
-            var feed = soilder.Cards.Single(card => card.Id == "rare_quick_feed");
+            var feed = soldier.Cards.Single(card => card.Id == "rare_quick_feed");
             var heavy = common.Cards.Single(card => card.Id == "rare_heavyweight_tuning");
             foreach (AugmentationBase card in new[] { magazine, staminaCard, hydraulic, feed, heavy })
                 RewardCardValidation.Check(card is StatAugmentation && card.MaxAcquisitions == 0 && draw().Contains(card),
@@ -580,20 +580,20 @@ namespace ProjectU.Editor
         }
 
         private static IEnumerator VerifyNewCards(GameManager game, PlayerMortal player, PlayerCombat combat,
-            AugmentationCatalog common, AugmentationCatalog soilder, Func<AugmentationBase, bool> tryApply,
+            AugmentationCatalog common, AugmentationCatalog soldier, Func<AugmentationBase, bool> tryApply,
             Func<AugmentationBase[]> draw)
         {
             var lightweight = common.Cards.Single(card => card.Id == "rare_lightweight_tuning");
-            var rifling = soilder.Cards.Single(card => card.Id == "rare_primary_fire_spread_offset");
-            var wide = soilder.Cards.Single(card => card.Id == "epic_grenade_explosion_radius");
-            var focused = soilder.Cards.Single(card => card.Id == "epic_grenade_focused_blast");
-            var fuse = soilder.Cards.Single(card => card.Id == "epic_grenade_short_fuse");
+            var rifling = soldier.Cards.Single(card => card.Id == "rare_primary_fire_spread_offset");
+            var wide = soldier.Cards.Single(card => card.Id == "epic_grenade_explosion_radius");
+            var focused = soldier.Cards.Single(card => card.Id == "epic_grenade_focused_blast");
+            var fuse = soldier.Cards.Single(card => card.Id == "epic_grenade_short_fuse");
             var stats = player.GetComponent<PlayerStat>();
             var skill = (PlayerAttackActionBase)combat.GetAction(PlayerActionSlot.Skill1);
             var attack = (ProjectileAttack)skill.Attack;
             RewardCardValidation.Check(lightweight is StatAugmentation && rifling is StatAugmentation,
                 "lightweight tuning and rifling use the saved stat card type");
-            RewardCardValidation.Check(wide is SoilderGrenadeExplosionAugmentation && focused is SoilderGrenadeExplosionAugmentation &&
+            RewardCardValidation.Check(wide is SoldierGrenadeExplosionAugmentation && focused is SoldierGrenadeExplosionAugmentation &&
                 wide.Rarity == RewardRarity.Epic && focused.Rarity == RewardRarity.Epic &&
                 wide.ExclusiveGroup == "skill1_grenade_explosion" && focused.ExclusiveGroup == wide.ExclusiveGroup &&
                 wide.MaxAcquisitions == 1 && focused.MaxAcquisitions == 1,
@@ -619,7 +619,7 @@ namespace ProjectU.Editor
                 !draw().Contains(rifling) && !tryApply(rifling),
                 "rifling reduces the spread offset twice and stops at minus two degrees");
 
-            var primary = (SoilderPrimaryFireAction)combat.GetAction(PlayerActionSlot.PrimaryFire);
+            var primary = (SoldierPrimaryFireAction)combat.GetAction(PlayerActionSlot.PrimaryFire);
             var rifle = (HitscanAttack)primary.Attack;
             var rifleData = (HitscanAttackData)rifle.Data;
             yield return new WaitForSeconds(rifleData.SpreadResetDelay);
@@ -636,7 +636,7 @@ namespace ProjectU.Editor
             RewardCardValidation.Check(new[] { wide, focused, fuse }.All(card => !offered.Contains(card) && !tryApply(card)),
                 "all grenade cards require an enabled target action");
             skill.Enabled = true;
-            RewardCardValidation.Check(fuse is SoilderGrenadeFuseAugmentation && fuse.Rarity == RewardRarity.Epic,
+            RewardCardValidation.Check(fuse is SoldierGrenadeFuseAugmentation && fuse.Rarity == RewardRarity.Epic,
                 "the short fuse card uses its saved Epic type");
 
             var attackData = (ProjectileAttackData)attack.Data;
@@ -677,23 +677,23 @@ namespace ProjectU.Editor
         }
 
         private static IEnumerator VerifyEmpGrenade(GameManager game, PlayerCombat combat,
-            AugmentationCatalog soilder, Func<AugmentationBase, bool> tryApply, Func<AugmentationBase[]> draw)
+            AugmentationCatalog soldier, Func<AugmentationBase, bool> tryApply, Func<AugmentationBase[]> draw)
         {
-            var emp = soilder.Cards.Single(card => card.Id == "epic_grenade_emp");
-            var wide = soilder.Cards.Single(card => card.Id == "epic_grenade_explosion_radius");
-            var focused = soilder.Cards.Single(card => card.Id == "epic_grenade_focused_blast");
-            var fuse = soilder.Cards.Single(card => card.Id == "epic_grenade_short_fuse");
-            var damageCard = soilder.Cards.Single(card => card.Id == "rare_grenade_damage");
-            var skill = (SoilderSkill1Action)combat.GetAction(PlayerActionSlot.Skill1);
+            var emp = soldier.Cards.Single(card => card.Id == "epic_grenade_emp");
+            var wide = soldier.Cards.Single(card => card.Id == "epic_grenade_explosion_radius");
+            var focused = soldier.Cards.Single(card => card.Id == "epic_grenade_focused_blast");
+            var fuse = soldier.Cards.Single(card => card.Id == "epic_grenade_short_fuse");
+            var damageCard = soldier.Cards.Single(card => card.Id == "rare_grenade_damage");
+            var skill = (SoldierSkill1Action)combat.GetAction(PlayerActionSlot.Skill1);
             var attack = (ProjectileAttack)skill.Attack;
             var tacticalData = attack.Data;
             var augmentation = combat.GetComponent<PlayerAugmentation>();
             var stats = combat.GetComponent<PlayerStat>();
-            RewardCardValidation.Check(emp is SoilderEmpGrenadeAugmentation && emp.Rarity == RewardRarity.Epic &&
-                emp.Character == AugmentationCharacter.Soilder && emp.MaxAcquisitions == 1 &&
+            RewardCardValidation.Check(emp is SoldierEmpGrenadeAugmentation && emp.Rarity == RewardRarity.Epic &&
+                emp.Character == AugmentationCharacter.Soldier && emp.MaxAcquisitions == 1 &&
                 emp.ExclusiveGroup == "skill1_grenade_change", "EMP uses the saved card metadata");
             RewardCardValidation.Check(damageCard is ActionDamageAugmentation && damageCard.Rarity == RewardRarity.Rare &&
-                damageCard.Character == AugmentationCharacter.Soilder && damageCard.MaxAcquisitions == 3 &&
+                damageCard.Character == AugmentationCharacter.Soldier && damageCard.MaxAcquisitions == 3 &&
                 string.IsNullOrEmpty(damageCard.ExclusiveGroup), "grenade damage card uses the saved Rare metadata and three-purchase limit");
             skill.Enabled = false;
             RewardCardValidation.Check(!draw().Contains(emp) && !tryApply(emp), "EMP requires an enabled grenade action");
@@ -1099,7 +1099,7 @@ namespace ProjectU.Editor
         private IEnumerator VerifyPrimaryDamage(PlayerMortal player, PlayerCombat combat, float attackMultiplier,
             float flatDamage = 5f, float criticalMultiplier = 1.5f, int hitCount = 1)
         {
-            var primary = (SoilderPrimaryFireAction)combat.GetAction(PlayerActionSlot.PrimaryFire);
+            var primary = (SoldierPrimaryFireAction)combat.GetAction(PlayerActionSlot.PrimaryFire);
             var attack = (HitscanAttack)primary.Attack;
             var data = attack.Data;
             float baseDamage = data.Damage, baseCritical = data.CriticalMultiplier;

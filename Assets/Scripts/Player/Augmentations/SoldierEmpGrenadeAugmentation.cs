@@ -2,14 +2,14 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    [CreateAssetMenu(menuName = "ProjectU/Augmentation/Soilder EMP Grenade Card")]
-    public sealed class SoilderEmpGrenadeAugmentation : ActionAugmentationBase
+    [CreateAssetMenu(menuName = "ProjectU/Augmentation/Soldier EMP Grenade Card")]
+    public sealed class SoldierEmpGrenadeAugmentation : ActionAugmentationBase
     {
         [SerializeField] private ProjectileAttackData empAttack;
 
         public override bool CanApply(GameObject player)
         {
-            var action = FindAction<SoilderSkill1Action>(player);
+            var action = FindAction<SoldierSkill1Action>(player);
             return action != null && action.UsesGrenadeProjectile &&
                 empAttack != null && empAttack.ProjectilePrefab is ProjectileGrenade &&
                 empAttack.CrowdControl.Type == CrowdControlType.Stun && empAttack.CrowdControl.Duration > 0f &&
@@ -17,6 +17,6 @@ namespace ProjectU
         }
 
         public override void Apply(GameObject player) =>
-            FindAction<SoilderSkill1Action>(player).ApplyGrenadeChange(empAttack);
+            FindAction<SoldierSkill1Action>(player).ApplyGrenadeChange(empAttack);
     }
 }

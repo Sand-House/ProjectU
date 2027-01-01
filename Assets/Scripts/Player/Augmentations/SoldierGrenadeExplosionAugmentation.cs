@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    [CreateAssetMenu(menuName = "ProjectU/Augmentation/Soilder Grenade Explosion Card")]
-    public sealed class SoilderGrenadeExplosionAugmentation : ActionAugmentationBase
+    [CreateAssetMenu(menuName = "ProjectU/Augmentation/Soldier Grenade Explosion Card")]
+    public sealed class SoldierGrenadeExplosionAugmentation : ActionAugmentationBase
     {
         [SerializeField, Min(ProjectileAttackData.MinScaleMultiplier), Tooltip("Multiplier applied to the target action's grenade explosion radius.")]
         private float radiusMultiplier = 1.5f;
@@ -14,9 +14,9 @@ namespace ProjectU
             float.IsFinite(radiusMultiplier) && radiusMultiplier >= ProjectileAttackData.MinScaleMultiplier &&
             double.IsFinite(damageMultiplier) && damageMultiplier >= 0d &&
             ((radiusMultiplier > 1f && damageMultiplier < 1d) || (radiusMultiplier < 1f && damageMultiplier > 1d)) &&
-            FindAction<SoilderSkill1Action>(player)?.UsesGrenadeProjectile == true;
+            FindAction<SoldierSkill1Action>(player)?.UsesGrenadeProjectile == true;
 
         public override void Apply(GameObject player) =>
-            FindAction<SoilderSkill1Action>(player).ApplyExplosionAugmentation(radiusMultiplier, damageMultiplier);
+            FindAction<SoldierSkill1Action>(player).ApplyExplosionAugmentation(radiusMultiplier, damageMultiplier);
     }
 }

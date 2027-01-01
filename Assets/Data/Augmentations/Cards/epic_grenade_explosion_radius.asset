@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5a92467a8a9c4d6ebbb2cbeb46662916, type: 3}
   m_Name: epic_grenade_explosion_radius
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoilderGrenadeExplosionAugmentation
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.SoldierGrenadeExplosionAugmentation
   id: epic_grenade_explosion_radius
   title: "\uD655\uC0B0 \uCF54\uC5B4 \uAC1C\uC870"
   description: "\uc218\ub958\ud0c4 \ud3ed\ubc1c \ubc18\uacbd + 50%, \ud53c\ud574 - 25%"

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProjectU
 {
     [Serializable]
-    public sealed class SoilderDashAction : PlayerActionBase
+    public sealed class SoldierDashAction : PlayerActionBase
     {
         [SerializeField, Min(0f)] private float staminaCost = 25f;
         [SerializeField] private AudioClip dashSfx;

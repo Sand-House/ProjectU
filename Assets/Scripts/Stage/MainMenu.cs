@@ -49,7 +49,7 @@ namespace ProjectU
             classes.SetActive(true);
         }
 
-        public void SelectSoilder()
+        public void SelectSoldier()
         {
             if (!classes.activeSelf || isLoading) return;
             isLoading = true;

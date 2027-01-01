@@ -3,7 +3,7 @@ using System;
 namespace ProjectU
 {
     [Serializable]
-    public sealed class SoilderSkill1Action : PlayerAttackActionBase, IProjectileLaunchModifier
+    public sealed class SoldierSkill1Action : PlayerAttackActionBase, IProjectileLaunchModifier
     {
         private float explosionRadiusMultiplier = 1f;
         private double grenadeDamageMultiplier = 1d;

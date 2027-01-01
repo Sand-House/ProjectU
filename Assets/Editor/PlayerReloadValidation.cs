@@ -51,8 +51,8 @@ namespace ProjectU.Editor
         private PlayerStat stat;
         private PlayerMotor motor;
         private Animator animator;
-        private SoilderAnimation soldier;
-        private SoilderRifleMagazine magazine;
+        private SoldierAnimation soldier;
+        private SoldierRifleMagazine magazine;
         private Vector3 seatedPosition;
         private Quaternion seatedRotation;
         private int pressMask;
@@ -330,8 +330,8 @@ namespace ProjectU.Editor
 
         private IEnumerator ValidateRifleMagazine()
         {
-            soldier = input.GetComponent<SoilderAnimation>();
-            magazine = input.GetComponent<SoilderRifleMagazine>();
+            soldier = input.GetComponent<SoldierAnimation>();
+            magazine = input.GetComponent<SoldierRifleMagazine>();
             var aim = input.GetComponent<PlayerAim>();
             Check(magazine != null && magazine.isActiveAndEnabled && magazine.Magazine != null && magazine.MagazineGrip != null &&
                 magazine.Magazine.parent == aim.Muzzle.parent &&

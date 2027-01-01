@@ -162,7 +162,7 @@ namespace ProjectU.Editor
         private PlayerInputReader input;
         private PlayerMotor motor;
         private PlayerCamera cameraController;
-        private SoilderAnimation animationController;
+        private SoldierAnimation animationController;
         private PlayerAim aim;
         private PlayerCombat launcher;
         private HitscanAttackData alignmentAttackData;
@@ -229,7 +229,7 @@ namespace ProjectU.Editor
                 input = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>();
                 motor = input.GetComponent<PlayerMotor>();
                 cameraController = UnityEngine.Object.FindFirstObjectByType<PlayerCamera>();
-                animationController = input.GetComponent<SoilderAnimation>();
+                animationController = input.GetComponent<SoldierAnimation>();
                 aim = input.GetComponent<PlayerAim>();
                 launcher = input.GetComponent<PlayerCombat>();
                 pool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
@@ -238,7 +238,7 @@ namespace ProjectU.Editor
                 var animationSettings = new SerializedObject(animationController);
                 syringe = (GameObject)animationSettings.FindProperty("firstAidSyringe").objectReferenceValue;
                 Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-                Check(firstAid is SoilderSkill2Action && syringe != null && !syringe.activeSelf &&
+                Check(firstAid is SoldierSkill2Action && syringe != null && !syringe.activeSelf &&
                     syringe.transform.parent == leftHand && syringe.GetComponentsInChildren<Collider>(true).Length == 0,
                     "The saved F action has a hidden, visual-only syringe on the left hand.");
                 needleTip = syringe.transform.Find("Needle Tip");
@@ -248,7 +248,7 @@ namespace ProjectU.Editor
                 stat = input.GetComponent<PlayerStat>();
                 head = animator.GetBoneTransform(HumanBodyBones.Head);
                 earContact = head != null ? head.Find("Overclock Ear Contact") : null;
-                Check(overclock is SoilderUltimateAction && gauge != null && stat != null && head != null &&
+                Check(overclock is SoldierUltimateAction && gauge != null && stat != null && head != null &&
                     earContact != null, "The saved Q cast has a contact marker on the character's head rig.");
                 indexTip = animator.GetBoneTransform(HumanBodyBones.LeftIndexDistal).GetChild(0);
                 leftGrip = aim.LeftGrip;
@@ -554,7 +554,7 @@ namespace ProjectU.Editor
             if (lastShotFrame == Time.frameCount)
             {
                 var rifle = (HitscanAttack)launcher.GetBinding(PlayerActionSlot.PrimaryFire).Attack;
-                var pulse = input.GetComponentInChildren<SoilderPulseRifleEffect>();
+                var pulse = input.GetComponentInChildren<SoldierPulseRifleEffect>();
                 Check(pulse != null && Vector3.Distance(pulse.transform.position, rifle.LastAttackPosition) < 0.001f &&
                     Vector3.Angle(pulse.transform.forward, rifle.LastShotDirection) < 0.1f,
                     "Pulse matches the resolved origin and direction on the firing frame at phase " + phase);

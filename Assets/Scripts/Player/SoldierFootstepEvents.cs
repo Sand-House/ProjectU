@@ -4,16 +4,16 @@ using UnityEngine;
 namespace ProjectU
 {
     [DisallowMultipleComponent, RequireComponent(typeof(Animator))]
-    public sealed class SoilderFootstepEvents : MonoBehaviour
+    public sealed class SoldierFootstepEvents : MonoBehaviour
     {
         private readonly List<AnimatorClipInfo> clips = new List<AnimatorClipInfo>();
         private Animator animator;
-        private SoilderSfx sounds;
+        private SoldierSfx sounds;
 
         private void Awake()
         {
             animator = GetComponent<Animator>();
-            sounds = GetComponentInParent<SoilderSfx>();
+            sounds = GetComponentInParent<SoldierSfx>();
         }
 
         // Animation Events are delivered to the Animator's GameObject.

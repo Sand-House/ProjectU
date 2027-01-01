@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProjectU
 {
     [Serializable]
-    public sealed class SoilderReloadAction : PlayerActionBase, IPlayerReloadAction
+    public sealed class SoldierReloadAction : PlayerActionBase, IPlayerReloadAction
     {
         internal const float MagazineRemovedProgress = 0.38f;
         internal const float MagazineInsertedProgress = 0.81f;

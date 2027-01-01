@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ProjectU
 {
     [DefaultExecutionOrder(50)]
-    public sealed class SoilderAnimation : PlayerAnimationBase
+    public sealed class SoldierAnimation : PlayerAnimationBase
     {
         private const float DashBlendInTime = 0.035f;
         private const float UpperBodySkillBlendTime = 0.045f;
@@ -78,7 +78,7 @@ namespace ProjectU
                 upperBodyWeight = AnimatorComponent.GetLayerWeight(UpperBodyLayer);
                 return true;
             }
-            Debug.LogError("SoilderAnimation requires PlayerStat and a Humanoid Animator with an upper-body layer.", this);
+            Debug.LogError("SoldierAnimation requires PlayerStat and a Humanoid Animator with an upper-body layer.", this);
             return false;
         }
 
@@ -125,7 +125,7 @@ namespace ProjectU
             }
             if (stunVisualActive) ResetStunVisual();
             AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier));
-            if (Combat.GetAction(PlayerActionSlot.Reload) is SoilderReloadAction reload && reload.IsReloading)
+            if (Combat.GetAction(PlayerActionSlot.Reload) is SoldierReloadAction reload && reload.IsReloading)
             {
                 ApplyReloadProgress(reload.Progress);
             }
@@ -190,7 +190,7 @@ namespace ProjectU
 
         private void UpdateCastVisual()
         {
-            if (hasFirstAidState && TryUpdateCast<SoilderSkill2Action>(PlayerActionSlot.Skill2,
+            if (hasFirstAidState && TryUpdateCast<SoldierSkill2Action>(PlayerActionSlot.Skill2,
                 firstAidState, firstAidProgress, InjectionProgress, out float progress))
             {
                 SetSyringeVisible(progress >= SyringeDrawProgress && progress < SyringeStowProgress);
@@ -198,7 +198,7 @@ namespace ProjectU
             }
 
             SetSyringeVisible(false);
-            if (hasOverclockState && TryUpdateCast<SoilderUltimateAction>(PlayerActionSlot.Ultimate,
+            if (hasOverclockState && TryUpdateCast<SoldierUltimateAction>(PlayerActionSlot.Ultimate,
                 overclockState, overclockProgress, EarPressProgress, out _)) return;
             if (activeCastState != 0) ReturnToRifleAim();
         }
@@ -260,7 +260,7 @@ namespace ProjectU
         {
             ClearCastVisual();
             reloadVisualActive = true;
-            ApplyReloadProgress(Combat.GetAction(PlayerActionSlot.Reload) is SoilderReloadAction reload ? reload.Progress : 0f);
+            ApplyReloadProgress(Combat.GetAction(PlayerActionSlot.Reload) is SoldierReloadAction reload ? reload.Progress : 0f);
             AnimatorComponent.SetFloat(ReloadSpeedMultiplier, stat.GetEffectiveValue(PlayerStatType.ReloadSpeedMultiplier));
             AnimatorComponent.ResetTrigger(Fire);
             AnimatorComponent.ResetTrigger(Skill1);

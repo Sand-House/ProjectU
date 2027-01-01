@@ -56,7 +56,7 @@ namespace ProjectU.Editor
         private PlayerInputReader input;
         private PlayerMotor motor;
         private PlayerStamina stamina;
-        private SoilderAnimation animationController;
+        private SoldierAnimation animationController;
         private PlayerCombat attacks;
         private PlayerCamera cameraController;
         private Vector2 movement;
@@ -107,14 +107,14 @@ namespace ProjectU.Editor
             input = UnityEngine.Object.FindFirstObjectByType<PlayerInputReader>();
             motor = input.GetComponent<PlayerMotor>();
             stamina = input.GetComponent<PlayerStamina>();
-            animationController = input.GetComponent<SoilderAnimation>();
+            animationController = input.GetComponent<SoldierAnimation>();
             attacks = input.GetComponent<PlayerCombat>();
             PlayerActionValidationUtility.UseSecondaryAttackFixture(attacks);
             cameraController = UnityEngine.Object.FindFirstObjectByType<PlayerCamera>();
             Animator animator = input.GetComponentInChildren<Animator>();
             Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             var settings = new SerializedObject(motor);
-            var dashAction = input.GetComponent<Combatant>().ActionContainer.GetAction<SoilderDashAction>();
+            var dashAction = input.GetComponent<Combatant>().ActionContainer.GetAction<SoldierDashAction>();
             float dashDuration = settings.FindProperty("dashDuration").floatValue;
             Check(Mathf.Approximately(input.GetComponent<PlayerStat>().DashDistance, ExpectedDashDistance) &&
                 Mathf.Approximately(dashDuration, ExpectedDashDuration) &&
@@ -416,10 +416,10 @@ namespace ProjectU.Editor
             Time.timeScale = 1f;
             while (motor.IsDashing) yield return null;
             Check(Mathf.Abs(input.transform.position.z - customDashStart.z - 3f) < 0.03f, "custom distance and longer duration");
-            remaining = motor.GetComponent<Combatant>().ActionContainer.GetAction<SoilderDashAction>().RecoveryRemaining;
+            remaining = motor.GetComponent<Combatant>().ActionContainer.GetAction<SoldierDashAction>().RecoveryRemaining;
             Time.timeScale = 0f;
             for (int i = 0; i < 4; i++) yield return null;
-            Check(motor.GetComponent<Combatant>().ActionContainer.GetAction<SoilderDashAction>().RecoveryRemaining == remaining && !motor.CanPerformActions && !motor.CanJump,
+            Check(motor.GetComponent<Combatant>().ActionContainer.GetAction<SoldierDashAction>().RecoveryRemaining == remaining && !motor.CanPerformActions && !motor.CanJump,
                 "pause freezes post-delay");
             Time.timeScale = 1f;
             while (!motor.CanPerformActions) yield return null;

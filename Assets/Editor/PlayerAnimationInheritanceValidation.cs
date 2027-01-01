@@ -88,7 +88,7 @@ namespace ProjectU.Editor
 
         private IEnumerator Validate()
         {
-            SoilderAnimation soldier = FindFirstObjectByType<SoilderAnimation>();
+            SoldierAnimation soldier = FindFirstObjectByType<SoldierAnimation>();
             PlayerAnimationBase common = soldier.GetComponent<PlayerAnimationBase>();
             var saved = new SerializedObject(soldier);
             Animator savedAnimator = (Animator)saved.FindProperty("animator").objectReferenceValue;
@@ -100,7 +100,7 @@ namespace ProjectU.Editor
             Check(soldier.CanApplyAimPose, "idle Soldier allows procedural aim");
             int executionOrder = MonoImporter.GetExecutionOrder(MonoScript.FromMonoBehaviour(soldier));
             if (executionOrder == 0)
-                executionOrder = typeof(SoilderAnimation).GetCustomAttribute<DefaultExecutionOrder>().order;
+                executionOrder = typeof(SoldierAnimation).GetCustomAttribute<DefaultExecutionOrder>().order;
             Check(executionOrder == 50,
                 "Soldier preserves its execution order before procedural aim");
 
@@ -175,8 +175,8 @@ namespace ProjectU.Editor
             alternate.GetComponent<PlayerController>().enabled = false;
             alternate.GetComponent<PlayerHUD>().enabled = false;
             foreach (ActionBase action in alternate.GetComponent<Combatant>().ActionContainer.OwnedActions) action.Enabled = false;
-            DestroyImmediate(alternate.GetComponent<SoilderRifleMagazine>());
-            DestroyImmediate(alternate.GetComponent<SoilderAnimation>());
+            DestroyImmediate(alternate.GetComponent<SoldierRifleMagazine>());
+            DestroyImmediate(alternate.GetComponent<SoldierAnimation>());
             PlayerAnimationInheritanceProbe alternateAnimation = alternate.AddComponent<PlayerAnimationInheritanceProbe>();
             Animator alternateAnimator = alternate.GetComponentInChildren<Animator>(true);
             serialized = new SerializedObject(alternateAnimation);
@@ -186,7 +186,7 @@ namespace ProjectU.Editor
             staging.SetActive(true);
             yield return null;
             PlayerAim aim = alternate.GetComponent<PlayerAim>();
-            Check(aim.enabled && alternate.GetComponent<SoilderAnimation>() == null &&
+            Check(aim.enabled && alternate.GetComponent<SoldierAnimation>() == null &&
                 ReferenceEquals(typeof(PlayerAim).GetField("animationController", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(aim), alternateAnimation),
                 "procedural aim binds an alternate subclass without adding a Soldier component");
             aim.enabled = false;

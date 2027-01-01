@@ -25,10 +25,10 @@ namespace ProjectU.Editor
         // Replace only their unsaved Play-mode binding; the saved scene keeps ADS.
         public static void UseSecondaryAttackFixture(PlayerCombat combat)
         {
-            if (!(combat.GetAction(PlayerActionSlot.SecondaryFire) is SoilderSecondaryFireAction)) return;
+            if (!(combat.GetAction(PlayerActionSlot.SecondaryFire) is SoldierSecondaryFireAction)) return;
             bool wasEnabled = combat.enabled;
             combat.enabled = false;
-            var grenade = (ProjectileAttack)combat.GetComponent<PlayerActionContainer>().GetAction<SoilderSkill1Action>().Attack;
+            var grenade = (ProjectileAttack)combat.GetComponent<PlayerActionContainer>().GetAction<SoldierSkill1Action>().Attack;
             var attack = new ProjectileAttack { Pool = grenade.Pool };
             SetDirect(attack, "data", AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/TempSecondaryFire.asset"));
             SetDirect(attack, "origin", grenade.Origin);
@@ -161,7 +161,7 @@ namespace ProjectU.Editor
             }
             if (target is PlayerMotor motor && name == "dashPostDelay")
             {
-                SetDirect(motor.GetComponent<PlayerActionContainer>().GetAction<SoilderDashAction>(), "recoveryTime", value);
+                SetDirect(motor.GetComponent<PlayerActionContainer>().GetAction<SoldierDashAction>(), "recoveryTime", value);
                 return;
             }
             if (target is AttackBase attack && name == "data")

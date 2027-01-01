@@ -4,7 +4,7 @@ namespace ProjectU
 {
     [DefaultExecutionOrder(125), DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerMotor), typeof(Combatant))]
-    public sealed class SoilderSfx : MonoBehaviour
+    public sealed class SoldierSfx : MonoBehaviour
     {
         private const float MinFootstepSpeedSqr = 0.01f;
         private const float MinFootstepInterval = 0.08f;

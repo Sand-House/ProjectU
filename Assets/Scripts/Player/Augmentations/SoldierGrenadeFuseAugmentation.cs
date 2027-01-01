@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    [CreateAssetMenu(menuName = "ProjectU/Augmentation/Soilder Grenade Fuse Card")]
-    public sealed class SoilderGrenadeFuseAugmentation : ActionAugmentationBase
+    [CreateAssetMenu(menuName = "ProjectU/Augmentation/Soldier Grenade Fuse Card")]
+    public sealed class SoldierGrenadeFuseAugmentation : ActionAugmentationBase
     {
         private const float MinFuseLifetimeMultiplier = 0.01f;
 
@@ -11,9 +11,9 @@ namespace ProjectU
 
         public override bool CanApply(GameObject player) =>
             lifetimeMultiplier >= MinFuseLifetimeMultiplier && lifetimeMultiplier < 1f &&
-            FindAction<SoilderSkill1Action>(player)?.UsesGrenadeProjectile == true;
+            FindAction<SoldierSkill1Action>(player)?.UsesGrenadeProjectile == true;
 
         public override void Apply(GameObject player) =>
-            FindAction<SoilderSkill1Action>(player).ApplyLifetimeAugmentation(lifetimeMultiplier);
+            FindAction<SoldierSkill1Action>(player).ApplyLifetimeAugmentation(lifetimeMultiplier);
     }
 }
