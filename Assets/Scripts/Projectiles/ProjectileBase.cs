@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ProjectU
 {
-    [RequireComponent(typeof(Rigidbody), typeof(SphereCollider))]
+    [RequireComponent(typeof(Rigidbody))]
     public abstract class ProjectileBase : MonoBehaviour
     {
         private const float MinDirectionSqrMagnitude = 0.0001f;
@@ -12,6 +12,7 @@ namespace ProjectU
 
         [SerializeField] private bool useGravity;
         [SerializeField] private ParticleSystem impactEffect;
+        [SerializeField] private CapsuleCollider capsuleHitCollider;
 
         // The projectile, contact point and outward normal are valid before the pool reclaims the shot.
         public event Action<ProjectileBase, Vector3, Vector3> OnImpacted;
@@ -26,7 +27,8 @@ namespace ProjectU
         public ProjectileLaunchData AttackInfo { get; private set; }
         public bool HasAttackData => AttackInfo.IsValid;
         protected Rigidbody Body { get; private set; }
-        protected SphereCollider HitCollider { get; private set; }
+        protected Collider HitCollider { get; private set; }
+        private SphereCollider sphereHitCollider;
         private ProjectilePool pool;
         private float elapsed;
         private bool expired;
@@ -40,7 +42,15 @@ namespace ProjectU
         private void CacheComponents()
         {
             if (Body == null) Body = GetComponent<Rigidbody>();
-            if (HitCollider == null) HitCollider = GetComponent<SphereCollider>();
+            if (HitCollider == null)
+            {
+                if (capsuleHitCollider != null) HitCollider = capsuleHitCollider;
+                else
+                {
+                    if (!TryGetComponent(out sphereHitCollider)) sphereHitCollider = gameObject.AddComponent<SphereCollider>();
+                    HitCollider = sphereHitCollider;
+                }
+            }
             if (!cachedScale)
             {
                 baseScale = transform.localScale;
@@ -95,17 +105,45 @@ namespace ProjectU
             if (!HasAttackData || !IsActive || expired || Time.timeScale <= 0f) return;
             Vector3 velocity = Body.linearVelocity;
             float distance = velocity.magnitude * Time.fixedDeltaTime;
-            Vector3 scale = transform.lossyScale;
-            float radius = HitCollider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
-            Vector3 center = transform.TransformPoint(HitCollider.center);
-            foreach (Collider overlap in Physics.OverlapSphere(center, radius, AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide))
+            GetSweepShape(out Vector3 center, out float radius, out Vector3 halfSegment);
+            int hitMask = AttackInfo.Damage.HitMask;
+            bool useCapsule = capsuleHitCollider != null;
+            Collider[] overlaps = useCapsule
+                ? Physics.OverlapCapsule(center - halfSegment, center + halfSegment, radius, hitMask, QueryTriggerInteraction.Collide)
+                : Physics.OverlapSphere(center, radius, hitMask, QueryTriggerInteraction.Collide);
+            foreach (Collider overlap in overlaps)
                 if (ProcessSweptContact(overlap)) return;
             if (distance <= MinSweepDistance) return;
-            RaycastHit[] hits = Physics.SphereCastAll(center, radius, velocity.normalized, distance,
-                AttackInfo.Damage.HitMask, QueryTriggerInteraction.Collide);
+            Vector3 direction = velocity.normalized;
+            RaycastHit[] hits = useCapsule
+                ? Physics.CapsuleCastAll(center - halfSegment, center + halfSegment, radius, direction, distance,
+                    hitMask, QueryTriggerInteraction.Collide)
+                : Physics.SphereCastAll(center, radius, direction, distance, hitMask, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             foreach (RaycastHit hit in hits)
                 if (ProcessSweptContact(hit.collider, hit)) break;
+        }
+
+        private void GetSweepShape(out Vector3 center, out float radius, out Vector3 halfSegment)
+        {
+            Vector3 scale = transform.lossyScale;
+            Vector3 absoluteScale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+            if (capsuleHitCollider == null)
+            {
+                center = transform.TransformPoint(sphereHitCollider.center);
+                radius = sphereHitCollider.radius * Mathf.Max(absoluteScale.x, absoluteScale.y, absoluteScale.z);
+                halfSegment = Vector3.zero;
+                return;
+            }
+
+            // Read the current physics pose even when the rendered Rigidbody is interpolating.
+            center = Body.position + Body.rotation * Vector3.Scale(capsuleHitCollider.center, scale);
+            int axis = capsuleHitCollider.direction;
+            radius = capsuleHitCollider.radius * Mathf.Max(absoluteScale[(axis + 1) % 3], absoluteScale[(axis + 2) % 3]);
+            float halfLength = Mathf.Max(0f, capsuleHitCollider.height * absoluteScale[axis] * 0.5f - radius);
+            Vector3 localSegment = Vector3.zero;
+            localSegment[axis] = halfLength;
+            halfSegment = Body.rotation * localSegment;
         }
 
         // True stops this sweep at the first blocking object.

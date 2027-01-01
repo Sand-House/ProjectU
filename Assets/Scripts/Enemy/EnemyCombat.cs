@@ -45,6 +45,18 @@ namespace ProjectU
                 return false;
             }
         }
+
+        internal bool HasUnfinishedAction
+        {
+            get
+            {
+                // A timed recovery can reach Ready before LateUpdate dispatches OnCompleted.
+                foreach (ActionBase action in owner.OwnedActions)
+                    if (action.HasPendingCompletion || action.IsDelayLocked) return true;
+                return false;
+            }
+        }
+
         public bool IsInPosition(Combatant target) => FindActionInPosition(target) >= 0;
 
         internal int FindActionInPosition(Combatant target)

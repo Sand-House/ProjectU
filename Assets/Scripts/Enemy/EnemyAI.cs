@@ -11,7 +11,9 @@ namespace ProjectU
         private Combatant owner;
         private EnemyStateBase[] states;
         private EnemyStateBase current;
+        private VanguardEvasion evasion;
         private bool stateEntered;
+        private bool evasionRequested;
         public bool IsInitialized { get; private set; }
         public EnemySensor Sensor { get; private set; }
         public EnemyMotor Motor { get; private set; }
@@ -32,8 +34,10 @@ namespace ProjectU
             Combat = GetComponent<EnemyCombat>();
             Effects = GetComponent<EffectActivator>();
             EnemyUnitData unitData = TryGetComponent(out UnitDataContainer container) ? container.UnitData : null;
+            evasion = GetComponent<VanguardEvasion>();
             states = new EnemyStateBase[] { new EnemyIdleState(this), new EnemyChaseState(this), new EnemyCombatState(this),
-                new EnemyDeadState(this), new EnemyLandState(this, unitData), new EnemyStunState(this) };
+                new EnemyDeadState(this), new EnemyLandState(this, unitData), new EnemyStunState(this),
+                evasion != null ? new VanguardEvasionState(this, evasion) : null };
             // Death must also stop an enemy whose AI component was temporarily disabled.
             owner.Mortal.OnDead += HandleDeath;
             if (unitData == null)
@@ -78,6 +82,16 @@ namespace ProjectU
                 Combat.CancelAll(ActionCancelReason.TargetLost);
                 ChangeState(EnemyState.Idle);
             }
+            if (evasionRequested)
+            {
+                if (CanRequestEvasion())
+                {
+                    // Give the reserved evasion priority over the next attack while the current one finishes.
+                    ChangeState(EnemyState.Evasion);
+                    return;
+                }
+                evasionRequested = false;
+            }
             current?.Tick();
         }
 
@@ -102,6 +116,8 @@ namespace ProjectU
         internal void ChangeState(EnemyState next)
         {
             if (current != null && (current.Kind == EnemyState.Dead || (stateEntered && current.Kind == next))) return;
+            if (next == EnemyState.Evasion && (!CanRequestEvasion() || Combat.HasUnfinishedAction)) return;
+            if (next != EnemyState.Chase && next != EnemyState.Combat) evasionRequested = false;
             ExitCurrentState();
             current = states[(int)next];
             stateEntered = true;
@@ -117,9 +133,15 @@ namespace ProjectU
         }
         private void HandleDamaged(int amount, GameObject attacker)
         {
-            if (owner.Mortal.HP <= 0 || attacker == null) return;
-            AcquireTarget(attacker.GetComponentInParent<Combatant>());
+            if (owner.Mortal.HP <= 0) return;
+            bool wasFighting = State == EnemyState.Chase || State == EnemyState.Combat;
+            if (attacker != null) AcquireTarget(attacker.GetComponentInParent<Combatant>());
+            if (amount > 0 && wasFighting && CanRequestEvasion()) evasionRequested = true;
         }
+
+        private bool CanRequestEvasion() => evasion != null && evasion.IsReady && CanAct && !owner.IsGameplayBlocked &&
+            HasTarget && (State == EnemyState.Chase || State == EnemyState.Combat);
+
         private void HandleDeath(GameObject attacker)
         {
             Target = null;
@@ -132,6 +154,7 @@ namespace ProjectU
         }
         private void OnDisable()
         {
+            evasionRequested = false;
             if (owner != null)
             {
                 owner.Mortal.OnDamaged -= HandleDamaged;

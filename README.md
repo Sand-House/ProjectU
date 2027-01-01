@@ -73,7 +73,7 @@ Unity 메뉴의 `ProjectU/Validation/Validate Saved Stage Sequence`에서 저장
 
 Slayer는 일반 베기, 전진하는 3연속 베기, 전방 12m에 충격파를 일으키는 모아 베기를 사용한다. Unity 메뉴의 `ProjectU/Validation/Validate Slayer`에서 스폰과 공격 동작을 검증할 수 있다.
 
-중간 보스 Vanguard는 8방향 사격, 연속 돌진, 회전 공격, 전방 일제 사격, 전방 모아 쏘기, 도약 후 착지 공격을 사용한다. 에디터 Play 모드에서 F8 디버그 패널로 앞선 스테이지를 시작하고 클리어한 뒤 보상을 선택하면 스테이지 9까지 빠르게 진행할 수 있다. Unity 메뉴의 `ProjectU/Validation/Validate Vanguard`에서 여섯 패턴을 자동으로 검증할 수 있다.
+중간 보스 Vanguard는 8방향 사격, 연속 돌진, 회전 공격, 전방 일제 사격, 전방 모아 쏘기, 도약 후 착지 공격을 사용한다. 피격 시 거리와 후방 공간에 따라 백스텝, 구석 탈출 도약, 머리를 가리는 가속 추격 돌진으로 대응한다. 에디터 Play 모드에서 F8 디버그 패널로 앞선 스테이지를 시작하고 클리어한 뒤 보상을 선택하면 스테이지 9까지 빠르게 진행할 수 있다. Unity 메뉴의 `ProjectU/Validation/Validate Vanguard`에서 공격과 회피를 자동으로 검증할 수 있다.
 
 ## 기능별 PDF
 

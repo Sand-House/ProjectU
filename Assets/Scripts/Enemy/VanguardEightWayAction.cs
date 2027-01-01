@@ -39,7 +39,7 @@ namespace ProjectU
             currentAttack = Attack;
             Vector3 direction = DirectionToTarget();
             FaceDirection(Quaternion.AngleAxis(-90f, Vector3.up) * direction);
-            Vector3 origin = ProjectileOrigin(Attack);
+            Vector3 origin = Attack.Origin.position;
             if (!ExecuteOpening(origin, PlanarAim(origin, Target.transform.position, direction))) return ActionResult.Failed;
             lastVolleyRotation = OwnerTransform.rotation;
             elapsed = 0f;
@@ -90,7 +90,7 @@ namespace ProjectU
         private bool FireProjectile(ProjectileAttack executor, Vector3 direction)
         {
             currentAttack = executor;
-            return ExecuteFollowUp(ProjectileOrigin(executor), direction);
+            return ExecuteFollowUp(executor.Origin.position, direction);
         }
     }
 }

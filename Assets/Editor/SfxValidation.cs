@@ -127,7 +127,9 @@ namespace ProjectU.Editor
             var ultimateAction = combat.GetAction(PlayerActionSlot.Ultimate);
             var ultimate = Assign(ultimateAction, "overclockActivate");
             var ultimateEnd = Assign(ultimateAction, "overclockEnd");
-            var hit = CheckField(sounds, "hitConfirmed", "HitConfirmed");
+            var hit = CheckField(sounds, "hitConfirmed", "PlayerHitConfirm");
+            CheckField(FindFirstObjectByType<SettingsPanel>(FindObjectsInactive.Include), "clickSound", "PlayerHitConfirm");
+            Check(Asset<AudioClip>("Sound/HitConfirmed.wav") == null, "the old hit confirmation asset was removed");
             var critical = CheckField(sounds, "criticalHitConfirmed", "CriticalHitConfirmed");
             var kill = Assign(sounds, "killConfirmed");
             var damaged = CheckField(sounds, "damaged", "Damaged");
@@ -511,6 +513,8 @@ namespace ProjectU.Editor
             var gunnerAttack = gunner.GetComponent<UnitDataContainer>().UnitData.Attacks
                 .First(settings => settings.Data is ProjectileAttackData).Data;
             CheckImportedClip(gunnerAttack.ExecutionSfx, "GunnerAttackExecute");
+            CheckImportedClip(Asset<MeleeAttackData>("Data/Attacks/VanguardSpinArea.asset").ExecutionSfx, "VanguardSpinSlash");
+            CheckImportedClip(Asset<MeleeAttackData>("Data/Attacks/VanguardDashContact.asset").ExecutionSfx, "VanguardDashSlash");
             return footsteps;
         }
 

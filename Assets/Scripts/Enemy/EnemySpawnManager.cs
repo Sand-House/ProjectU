@@ -20,6 +20,7 @@ namespace ProjectU
         [SerializeField] private EnemySpawner[] spawners = Array.Empty<EnemySpawner>();
         [SerializeField] private Combatant player;
         [SerializeField] private ProjectilePool projectilePool;
+        [SerializeField] private Transform arenaCenter;
         // Covers callbacks during Instantiate, including calls into another manager.
         private static bool transactionInProgress;
         private IReadOnlyList<EnemySpawner> lastUsedSpawners = Array.Empty<EnemySpawner>();
@@ -75,6 +76,7 @@ namespace ProjectU
                     EnemyAI enemy = EnemySpawner.Create(placement);
                     created.Add(enemy);
                     enemy.Sensor.SetPlayer(player);
+                    if (enemy.TryGetComponent(out VanguardEvasion evasion)) evasion.SetArenaCenter(arenaCenter);
                     foreach (EnemyActionBase action in enemy.Combat.Actions)
                         if (action is EnemyAttackAction attack) attack.BindProjectilePool(projectilePool);
                 }

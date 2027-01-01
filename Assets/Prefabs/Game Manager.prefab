@@ -194,6 +194,10 @@ MonoBehaviour:
     volume: 0.5
   - clip: {fileID: 8300000, guid: 81c7da697720a7d489fcd69e1caa6779, type: 3}
     volume: 0.5
+  - clip: {fileID: 8300000, guid: 435aec294e3844a6af57028122825218, type: 3}
+    volume: 0.5
+  - clip: {fileID: 8300000, guid: 506b3bc65ec944db9dcbc5c67f7ba95b, type: 3}
+    volume: 0.5
   - clip: {fileID: 8300000, guid: 469cff0aeae4ebf43a7b6f71e48132f0, type: 3}
     volume: 0.5
   - clip: {fileID: 8300000, guid: 746e07a9c141463a8c5bcb8600406577, type: 3}

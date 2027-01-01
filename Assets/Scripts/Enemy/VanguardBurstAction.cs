@@ -26,8 +26,7 @@ namespace ProjectU
 
         protected override ActionResult ExecuteCore(in ActionContext request)
         {
-            Vector3 origin = ProjectileOrigin(Attack);
-            if (!ExecuteOpening(origin, OwnerTransform.forward)) return ActionResult.Failed;
+            if (!ExecuteOpening(Attack.Origin.position, OwnerTransform.forward)) return ActionResult.Failed;
             HideAttackAlert();
             elapsed = 0f;
             fired = 1;
@@ -39,8 +38,7 @@ namespace ProjectU
             elapsed += deltaTime * TimingSpeedMultiplier;
             while (fired < ShotCount && elapsed >= fired * shotInterval)
             {
-                Vector3 origin = ProjectileOrigin(CurrentAttack);
-                if (!ExecuteFollowUp(origin, OwnerTransform.forward))
+                if (!ExecuteFollowUp(CurrentAttack.Origin.position, OwnerTransform.forward))
                 {
                     Cancel(ActionCancelReason.Disabled);
                     return;

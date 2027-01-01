@@ -1,6 +1,6 @@
 namespace ProjectU
 {
-    public enum EnemyState { Idle, Chase, Combat, Dead, Land, Stun }
+    public enum EnemyState { Idle, Chase, Combat, Dead, Land, Stun, Evasion }
 
     public abstract class EnemyStateBase
     {

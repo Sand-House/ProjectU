@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -39,6 +40,7 @@ namespace ProjectU.Editor
         private const float Frame = 1f / 60f;
         private EnemyAI boss;
         private Combatant player;
+        private SfxPlayer playback;
         private GameObject[] sabers;
         private Vector3 start;
         private int checks;
@@ -84,8 +86,12 @@ namespace ProjectU.Editor
         private IEnumerator Validate()
         {
             var manager = FindFirstObjectByType<EnemySpawnManager>();
+            playback = FindFirstObjectByType<SfxPlayer>();
             Check(manager.TrySpawn(EnemyType.Vanguard, 1, out EnemyAI[] units), manager.LastError);
             boss = units.Single();
+            var evasion = boss.GetComponent<VanguardEvasion>();
+            Check(evasion != null, "The saved Vanguard has an evasion component.");
+            evasion.enabled = false;
             boss.Sensor.SetPlayer(boss.GetComponent<Combatant>());
             Check(NavMesh.SamplePosition(new Vector3(9, 0, -7), out NavMeshHit hit, 1f, NavMesh.AllAreas), "Arena NavMesh position.");
             start = hit.position;
@@ -103,6 +109,7 @@ namespace ProjectU.Editor
             Check(actions.OfType<EnemyAttackAction>().Count(action => action.UseAttackAlert) == 5, "Five patterns have alerts.");
             yield return new WaitForSeconds(0.7f);
 
+            yield return ValidateProjectileReach(Action<VanguardBurstAction>(), Action<VanguardEightWayAction>());
             yield return ValidateEightWay(Action<VanguardEightWayAction>());
             yield return ValidateArenaReach(Action<VanguardEightWayAction>());
             yield return ValidateBurst(Action<VanguardBurstAction>());
@@ -113,6 +120,10 @@ namespace ProjectU.Editor
             yield return ValidateSpin(Action<VanguardSpinAction>());
             yield return ValidateGroundSlam(Action<VanguardGroundSlamAction>());
             yield return ValidateWeakPoint();
+            evasion.enabled = true;
+            float closeRange = new SerializedObject(evasion).FindProperty("closeRange").floatValue;
+            Vector3 dashTarget = start + Vector3.forward * Mathf.Max(15f, closeRange + 1f);
+            yield return ValidateEvasion(evasion, dashTarget);
 
             foreach (EnemyActionBase action in actions) action.ResetForStage();
             boss.Sensor.SetPlayer(player);
@@ -123,12 +134,403 @@ namespace ProjectU.Editor
             Check(Action<VanguardGroundSlamAction>().Phase == ActionPhase.Windup, "AI selects the new leap at medium range.");
             boss.gameObject.SetActive(false);
             Check(ActiveAlert() == null && sabers.All(saber => !saber.activeSelf), "Disable cleans warnings and saber models.");
+
+            boss.gameObject.SetActive(true);
+            PrepareEvasion(evasion, start, dashTarget, EnemyState.Chase);
+            boss.GetComponent<Mortal>().TakeDamage(1, player.gameObject);
+            yield return new WaitForSeconds(0.34f);
+            var forearm = FindForearm();
+            Check(boss.State == EnemyState.Evasion && forearm.enabled, "A fresh evasion runs after re-enabling the boss.");
+            boss.GetComponent<Mortal>().TakeDamage(int.MaxValue, player.gameObject);
+            Check(boss.State == EnemyState.Dead && !forearm.enabled && !boss.Motor.Agent.enabled,
+                "A lethal hit in Evasion goes directly to Dead and disables the forearm hitbox.");
+        }
+
+        private IEnumerator ValidateEvasion(VanguardEvasion evasion, Vector3 dashTarget)
+        {
+            var animator = boss.GetComponentInChildren<Animator>();
+            var mortal = boss.GetComponent<Mortal>();
+            Collider forearm = FindForearm();
+            Collider head = boss.GetComponentsInChildren<Hitbox>().Single(hitbox => hitbox.IsCritical).GetComponent<Collider>();
+            Check(forearm.enabled && forearm.isTrigger && forearm.transform.parent == animator.GetBoneTransform(HumanBodyBones.RightLowerArm),
+                "The enabled damage trigger follows the right forearm even outside GuardDash.");
+            ValidateCooldownOptions(evasion);
+            yield return ValidateEvasionAfterAction(evasion);
+
+            PrepareEvasion(evasion, start, start + Vector3.forward * 3f, EnemyState.Idle);
+            mortal.TakeDamage(1, player.gameObject);
+            yield return null;
+            yield return null;
+            Check(boss.State != EnemyState.Evasion && evasion.CooldownRemaining == 0f,
+                "An Idle hit may acquire the player but cannot also trigger evasion.");
+
+            var observed = new HashSet<int>();
+            UnityEngine.Random.State random = UnityEngine.Random.state;
+            for (int seed = 0; seed < 32 && observed.Count < 3; seed++)
+            {
+                UnityEngine.Random.InitState(seed);
+                bool diagonal = UnityEngine.Random.value >= 0.5f;
+                int firstSide = diagonal ? (UnityEngine.Random.value < 0.5f ? -1 : 1) : 0;
+                if (!observed.Add(firstSide)) continue;
+                UnityEngine.Random.InitState(seed);
+                PrepareEvasion(evasion, start, start + Vector3.forward * 3f, diagonal ? EnemyState.Combat : EnemyState.Chase);
+                mortal.TakeDamage(1, player.gameObject);
+                yield return null;
+                yield return null;
+                Check(boss.State == EnemyState.Evasion && animator.GetCurrentAnimatorStateInfo(0).IsName("Backstep") &&
+                    !boss.Combat.IsBusy && ActiveAlert() == null, "A live hit enters Backstep when no attack is in progress.");
+                float initialCooldown = evasion.CooldownRemaining;
+                Check(new[] { 3f, 8f, 15f, 24f }.Any(value => initialCooldown <= value && initialCooldown >= value - 3f * Frame),
+                    "A new cooldown starts on the first step.");
+                mortal.TakeDamage(1, player.gameObject);
+                yield return new WaitForSeconds(0.75f);
+                Vector3 firstEnd = boss.transform.position;
+                Vector3 delta = firstEnd - start;
+                Check(diagonal ? delta.x * firstSide > 0.8f : Mathf.Abs(delta.x) < 0.15f,
+                    "The first step moves along the planned straight or diagonal path.");
+                Check(Vector3.Angle(boss.transform.forward, -delta) < 1f, "The boss faces away from its first backstep.");
+                if (diagonal)
+                {
+                    yield return new WaitForSeconds(0.75f);
+                    Vector3 secondDelta = boss.transform.position - firstEnd;
+                    Check(secondDelta.x * firstSide < -0.1f && Vector3.Angle(boss.transform.forward, -secondDelta) < 1f,
+                        "The boss turns to face away from the opposite diagonal before the second backstep moves.");
+                }
+                yield return WaitForEvasionEnd();
+                Check(Mathf.Abs(boss.transform.position.x - start.x) < 0.16f && boss.transform.position.z < start.z - 3.6f &&
+                    evasion.CooldownRemaining < initialCooldown - 0.7f, "Both variants finish behind the start and incoming damage preserves the cooldown.");
+                mortal.TakeDamage(1, player.gameObject);
+                yield return null;
+                yield return null;
+                Check(boss.State != EnemyState.Evasion, "A hit during cooldown cannot start another evasion.");
+            }
+            UnityEngine.Random.state = random;
+            Check(observed.Count == 3, "Straight, left-first and right-first Backsteps ran.");
+
+            Vector3 wall = new Vector3(23.5f, start.y, -7f);
+            Vector3 near = new Vector3(18f, start.y, -7f);
+            PrepareEvasion(evasion, wall, near, EnemyState.Chase);
+            int playerHp = player.Mortal.HP;
+            mortal.TakeDamage(1, player.gameObject);
+            yield return new WaitForSeconds(0.38f);
+            Check(boss.State == EnemyState.Evasion && !boss.Motor.IsGrounded && boss.transform.position.y > start.y + 1f &&
+                animator.GetCurrentAnimatorStateInfo(0).IsName("CornerEscape"), "A blocked rear route switches to the visible escape leap.");
+            yield return WaitForEvasionEnd();
+            Vector3 landing = boss.transform.position;
+            Check(boss.Motor.IsGrounded && boss.Motor.Agent.updatePosition && player.Mortal.HP == playerHp &&
+                Vector3.Distance(landing, near - near.normalized * 2.2f) < 0.25f, "Escape lands between the player and arena center without damage.");
+
+            PrepareEvasion(evasion, wall, near, EnemyState.Combat);
+            mortal.TakeDamage(1, player.gameObject);
+            yield return new WaitForSeconds(0.35f);
+            PlaceTarget(near - near.normalized * 2.2f);
+            yield return WaitForEvasionEnd();
+            Check(boss.Motor.IsGrounded && Vector3.Distance(boss.transform.position, wall) < 0.15f,
+                "The boss can return to takeoff if the player occupies the landing point mid-leap.");
+
+            PrepareEvasion(evasion, wall, near, EnemyState.Combat);
+            mortal.TakeDamage(1, player.gameObject);
+            yield return new WaitForSeconds(0.3f);
+            boss.enabled = false;
+            Check(boss.Motor.IsGrounded && boss.Motor.Agent.updatePosition && forearm.enabled &&
+                Mathf.Abs(boss.transform.position.y - start.y) < 0.08f, "Disabling the AI during the leap restores navigation and position.");
+            boss.enabled = true;
+
+            PrepareEvasion(evasion, start, dashTarget, EnemyState.Combat);
+            mortal.TakeDamage(1, player.gameObject);
+            yield return new WaitForSeconds(0.31f);
+            Vector3 early = boss.transform.position;
+            yield return new WaitForSeconds(0.16f);
+            float earlyTravel = Vector3.Distance(early, boss.transform.position);
+            float pausedCooldown = evasion.CooldownRemaining;
+            Vector3 beforePause = boss.transform.position;
+            Time.timeScale = 0f;
+            yield return null;
+            yield return null;
+            bool unchanged = Mathf.Abs(evasion.CooldownRemaining - pausedCooldown) < 0.001f && boss.transform.position == beforePause;
+            Time.timeScale = 1f;
+            Check(unchanged, "Pausing freezes both the evasion cooldown and dash movement.");
+            PlaceTarget(dashTarget + Vector3.right * 5f);
+            yield return new WaitForSeconds(0.34f);
+            Vector3 faster = boss.transform.position;
+            yield return new WaitForSeconds(0.16f);
+            float fastTravel = Vector3.Distance(faster, boss.transform.position);
+            Check(forearm.enabled && animator.GetCurrentAnimatorStateInfo(0).IsName("GuardDash") &&
+                fastTravel > earlyTravel * 1.7f && boss.transform.position.x > start.x + 0.5f,
+                "Guard dash accelerates and steers towards the new player position.");
+            ValidateGuardDashStance(animator);
+            yield return ValidateGuardShots(forearm, head, mortal);
+            yield return WaitForEvasionEnd();
+            Vector3 separation = boss.transform.position - player.transform.position;
+            float stopDistance = new Vector2(separation.x, separation.z).magnitude;
+            Check(forearm.enabled && stopDistance < 1.75f && stopDistance >= 1.45f && player.Mortal.HP == playerHp,
+                $"The dash stops near the moving target and lowers the guard without contact damage. " +
+                $"Separation {stopDistance:F3}, forearm enabled {forearm.enabled}, player HP {player.Mortal.HP}/{playerHp}.");
+
+            PrepareEvasion(evasion, start, dashTarget, EnemyState.Combat);
+            mortal.TakeDamage(1, player.gameObject);
+            yield return new WaitForSeconds(0.33f);
+            Check(animator.GetCurrentAnimatorStateInfo(0).IsName("GuardDash"), "The guard pose is active before a state interruption.");
+            SetBossState(EnemyState.Stun);
+            Check(boss.State == EnemyState.Stun && forearm.enabled && boss.Motor.IsGrounded,
+                "An explicit Stun transition cleans up dash movement and leaves the forearm hittable.");
+            SetBossState(EnemyState.Chase);
+        }
+
+        private IEnumerator ValidateEvasionAfterAction(VanguardEvasion evasion)
+        {
+            var action = Action<VanguardDashAction>();
+            var mortal = boss.GetComponent<Mortal>();
+            Vector3 targetPosition = start + Vector3.forward * 6f;
+            foreach (ActionPhase hitPhase in new[] { ActionPhase.Windup, ActionPhase.Active, ActionPhase.Recovery })
+            {
+                player.Mortal.TryRestoreHealth(500);
+                PrepareEvasion(evasion, start, targetPosition, EnemyState.Combat);
+                int completionFrame = -1;
+                int evasionFrame = -1;
+                int cancellations = 0;
+                void Completed() => completionFrame = Time.frameCount;
+                void Cancelled(ActionCancelReason reason) => cancellations++;
+                void StateChanged(EnemyState state)
+                {
+                    if (state == EnemyState.Evasion) evasionFrame = Time.frameCount;
+                }
+                action.OnCompleted += Completed;
+                action.OnCancelled += Cancelled;
+                boss.OnStateChanged += StateChanged;
+                try
+                {
+                    Begin(action);
+                    for (int i = 0; i < 360 && action.Phase != hitPhase; i++) yield return null;
+                    Check(boss.State == EnemyState.Combat && action.Phase == hitPhase,
+                        $"The existing attack reaches {hitPhase} before the hit.");
+                    mortal.TakeDamage(1, player.gameObject);
+
+                    yield return null;
+                    Check(boss.State == EnemyState.Combat && evasion.CooldownRemaining == 0f,
+                        $"A hit during {hitPhase} reserves Evasion while the attack continues.");
+
+                    for (int i = 0; i < 360 && evasionFrame < 0; i++) yield return null;
+                    Check(completionFrame >= 0 && evasionFrame == completionFrame + 1 && cancellations == 0 &&
+                        !boss.Combat.IsBusy && evasion.CooldownRemaining > 0f,
+                        $"After a hit during {hitPhase}, Evasion starts on the first AI tick after the attack completes.");
+                }
+                finally
+                {
+                    action.OnCompleted -= Completed;
+                    action.OnCancelled -= Cancelled;
+                    boss.OnStateChanged -= StateChanged;
+                }
+                yield return WaitForEvasionEnd();
+            }
+
+            player.Mortal.TryRestoreHealth(500);
+            PrepareEvasion(evasion, start, targetPosition, EnemyState.Combat);
+            Begin(action);
+            mortal.TakeDamage(1, player.gameObject);
+            yield return null;
+            player.gameObject.SetActive(false);
+            yield return null;
+            Check(boss.State == EnemyState.Idle && !boss.Combat.IsBusy && evasion.CooldownRemaining == 0f,
+                "Losing the target cancels the attack and drops the reserved evasion.");
+            player.gameObject.SetActive(true);
+            boss.AcquireTarget(player);
+            yield return null;
+            Check(boss.State != EnemyState.Evasion, "Reacquiring the target does not use the old evasion request.");
+        }
+
+        private void ValidateCooldownOptions(VanguardEvasion evasion)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo getCooldown = typeof(VanguardEvasion).GetMethod("GetCooldown", flags);
+            FieldInfo optionsField = typeof(VanguardEvasion).GetField("cooldownOptions", flags);
+            float Sample(float roll) => (float)getCooldown.Invoke(evasion, new object[] { roll });
+
+            Check(Enumerable.Range(0, 10).Select(roll => Sample((roll + 0.5f) / 10f))
+                .SequenceEqual(new[] { 3f, 3f, 8f, 8f, 15f, 15f, 15f, 24f, 24f, 24f }),
+                "The saved cooldown options match the default weights.");
+
+            var saved = ((Array)optionsField.GetValue(evasion)).Clone();
+            try
+            {
+                var serialized = new SerializedObject(evasion);
+                SerializedProperty options = serialized.FindProperty("cooldownOptions");
+                var custom = new[] { (Seconds: 4.5f, Weight: 2f), (Seconds: 99f, Weight: 0f), (Seconds: 12f, Weight: 6f) };
+                options.arraySize = custom.Length;
+                for (int index = 0; index < custom.Length; index++)
+                {
+                    SerializedProperty option = options.GetArrayElementAtIndex(index);
+                    option.FindPropertyRelative("seconds").floatValue = custom[index].Seconds;
+                    option.FindPropertyRelative("weight").floatValue = custom[index].Weight;
+                }
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                Check(Sample(0f) == 4.5f && Sample(0.249f) == 4.5f && Sample(0.25f) == 12f && Sample(1f) == 12f,
+                    "Custom weights normalize and skip zero-weight entries.");
+
+                options.ClearArray();
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                Check(Sample(0.5f) == 15f, "An empty table uses the default cooldowns.");
+            }
+            finally
+            {
+                optionsField.SetValue(evasion, saved);
+            }
+        }
+
+        private Collider FindForearm() => boss.GetComponentsInChildren<Collider>().Single(collider => collider.name == "Right Forearm Hitbox");
+
+        private void ValidateGuardDashStance(Animator animator)
+        {
+            Vector3 Bone(HumanBodyBones bone) => animator.GetBoneTransform(bone).position;
+            Vector3 torso = Bone(HumanBodyBones.UpperChest) - Bone(HumanBodyBones.Hips);
+            float pitch = Vector3.SignedAngle(Vector3.up, Vector3.ProjectOnPlane(torso, boss.transform.right), boss.transform.right);
+            Check(pitch >= 44f && pitch <= 55f, $"The in-game dash torso pitches forward by {pitch:F1} degrees.");
+
+            (float Knee, float Ankle) LegAngles(HumanBodyBones hip, HumanBodyBones knee, HumanBodyBones ankle, HumanBodyBones toes)
+            {
+                Vector3 shin = Bone(ankle) - Bone(knee);
+                return (Vector3.Angle(Bone(knee) - Bone(hip), shin), Vector3.Angle(-shin, Bone(toes) - Bone(ankle)));
+            }
+
+            var left = LegAngles(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes);
+            var right = LegAngles(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
+            Check(left.Knee >= 20f && left.Knee <= 30f && right.Knee >= 20f && right.Knee <= 30f,
+                $"The in-game dash keeps both knees flexed ({left.Knee:F1} and {right.Knee:F1} degrees).");
+            Check(left.Ankle >= 101f && left.Ankle <= 109f && right.Ankle >= 101f && right.Ankle <= 109f,
+                $"The in-game dash keeps the feet relaxed along the shins ({left.Ankle:F1} and {right.Ankle:F1} degrees).");
+        }
+
+        private IEnumerator ValidateGuardShots(Collider forearm, Collider head, Mortal mortal)
+        {
+            var shooter = new GameObject("Guard Rifle Probe");
+            HitscanAttack rifle = PlayerActionValidationUtility.CreateAttack<HitscanAttack>(player.gameObject);
+            var data = Instantiate(AssetDatabase.LoadAssetAtPath<HitscanAttackData>("Assets/Data/Attacks/SoldierRifleAttack.asset"));
+            PlayerActionValidationUtility.Set(rifle, "data", data);
+            PlayerActionValidationUtility.Set(rifle, "origin", shooter.transform);
+            PlayerAttackActionBase shot = PlayerActionValidationUtility.For(rifle);
+            int hp = mortal.HP;
+            Physics.SyncTransforms();
+            shooter.transform.position = head.bounds.center + boss.transform.forward * 2.5f;
+            Check(forearm.Raycast(new Ray(shooter.transform.position, -boss.transform.forward), out _, 2.5f) &&
+                shot.TryStart(shooter.transform, head.bounds.center), "The animated forearm physically covers the front of the head.");
+            yield return null; yield return null;
+            Check(mortal.HP == hp - 13, "The front guard takes normal rifle damage.");
+            Physics.SyncTransforms();
+            shooter.transform.position = head.bounds.center - boss.transform.forward * 2.5f;
+            Check(shot.TryStart(shooter.transform, head.bounds.center), "A rifle can still target the exposed rear of the head.");
+            yield return null; yield return null;
+            Check(mortal.HP == hp - 39, "The exposed rear of the head still takes critical rifle damage.");
+            PlayerActionValidationUtility.RemoveAction(shot);
+            Destroy(shooter);
+            Destroy(data);
+        }
+
+        private void PrepareEvasion(VanguardEvasion evasion, Vector3 position, Vector3 playerPosition, EnemyState state)
+        {
+            boss.Combat.CancelAll(ActionCancelReason.Explicit);
+            foreach (EnemyActionBase action in boss.Combat.Actions) action.ResetForStage();
+            PlayerActionValidationUtility.Set(evasion, "nextEvasionTime", 0d);
+            Check(boss.Motor.Agent.Warp(position), "The evasion fixture starts on the arena NavMesh.");
+            PlaceTarget(playerPosition);
+            boss.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(playerPosition - position, Vector3.up));
+            Physics.SyncTransforms();
+            boss.AcquireTarget(player);
+            SetBossState(state);
+        }
+
+        private void SetBossState(EnemyState state) => typeof(EnemyAI).GetMethod("ChangeState",
+            BindingFlags.Instance | BindingFlags.NonPublic).Invoke(boss, new object[] { state });
+
+        private IEnumerator WaitForEvasionEnd()
+        {
+            for (int i = 0; i < 250 && boss.State == EnemyState.Evasion; i++) yield return null;
+            Check(boss.State == EnemyState.Chase || boss.State == EnemyState.Combat, "Evasion returns control to Chase or Combat.");
+        }
+
+        private IEnumerator ValidateProjectileReach(VanguardBurstAction burst, VanguardEightWayAction eightWay)
+        {
+            var executor = (ProjectileAttack)burst.Attack;
+            var data = (ProjectileAttackData)executor.Data;
+            ProjectileBase prefab = data.ProjectilePrefab;
+            var gunner = AssetDatabase.LoadAssetAtPath<ProjectileAttackData>("Assets/Data/Attacks/GunnerProjectileAttack.asset");
+            var capsule = prefab.GetComponent<CapsuleCollider>();
+            Check(prefab == ((ProjectileAttackData)eightWay.Attack.Data).ProjectilePrefab && prefab != gunner.ProjectilePrefab &&
+                capsule != null && capsule.direction == 1 && capsule.height > capsule.radius * 6f && capsule.center.y < 0f,
+                "Both Vanguard volleys use a dedicated vertical projectile extending below the muzzle.");
+            MeshFilter plasmaCore = prefab.GetComponentInChildren<MeshFilter>();
+            Bounds renderBounds = plasmaCore != null && plasmaCore.sharedMesh != null ? plasmaCore.sharedMesh.bounds : default;
+            Check(renderBounds.size.y > 0f && renderBounds.size.y < capsule.height * 0.2f &&
+                renderBounds.size.z > renderBounds.size.y * 2f && Mathf.Abs(plasmaCore.transform.localPosition.y) < 0.01f,
+                "The compact plasma core stays at the muzzle and follows the flight axis, independent of the tall hitbox.");
+
+            var scenePlayer = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
+            var controller = scenePlayer.GetComponent<CharacterController>();
+            var motor = scenePlayer.GetComponent<PlayerMotor>();
+            var input = scenePlayer.GetComponent<PlayerController>();
+            Vector3 previousPosition = scenePlayer.transform.position;
+            bool motorEnabled = motor.enabled;
+            bool inputEnabled = input.enabled;
+            bool invincible = scenePlayer.Mortal.IsInvincible;
+            int hp = scenePlayer.Mortal.HP;
+            float rootHeight = previousPosition.y - controller.bounds.min.y;
+            motor.enabled = false;
+            input.enabled = false;
+            scenePlayer.Mortal.IsInvincible = false;
+            controller.enabled = false;
+            Vector3 ground = start + new Vector3(-5f, 0f, -8f);
+            scenePlayer.transform.position = ground + Vector3.up * rootHeight;
+            controller.enabled = true;
+            Physics.SyncTransforms();
+
+            ProjectilePool pool = executor.Pool;
+            try
+            {
+                Vector3 muzzleHeight = ground + Vector3.up * 2.9f;
+                Check(controller.bounds.max.y < muzzleHeight.y, "The grounded scene player is below the projectile centerline.");
+                var launch = new ProjectileLaunchData(new DamageContext(boss.GetComponent<Combatant>(), data),
+                    data.PiercesEnemies, data.Speed, data.Lifetime, data.SizeMultiplier);
+                ProjectileBase shot = pool.Spawn(prefab, boss.gameObject, muzzleHeight - Vector3.forward * 6f, Vector3.forward, launch);
+                Check(shot != null && shot.IsActive, "The saved scene rents the tall projectile through Vanguard's pool binding.");
+                int impacts = 0;
+                Vector3 hitPoint = default;
+                void RecordImpact(ProjectileBase projectile, Vector3 point, Vector3 normal)
+                {
+                    impacts++;
+                    hitPoint = point;
+                }
+                shot.OnImpacted += RecordImpact;
+                for (int frame = 0; frame < 30 && shot.IsActive; frame++) yield return null;
+                shot.OnImpacted -= RecordImpact;
+                Check(!shot.IsActive && impacts == 1 && scenePlayer.Mortal.HP == hp - (int)data.Damage,
+                    $"A projectile at muzzle height hits the real grounded player once and returns to the pool. " +
+                    $"Active {shot.IsActive}, impacts {impacts}, player HP {scenePlayer.Mortal.HP}/{hp}.");
+                ParticleSystem plasma = pool.GetComponentsInChildren<ParticleSystem>()
+                    .SingleOrDefault(effect => effect.name == "Vanguard Plasma Impact(Clone)");
+                Check(plasma != null && plasma.isPlaying && Vector3.Distance(plasma.transform.position, hitPoint) < 0.01f,
+                    "Vanguard's plasma impact starts at the contact and outlives the shot.");
+                Check(shot.GetComponentsInChildren<ParticleSystem>(true).All(effect => effect.particleCount == 0),
+                    "Returning the projectile clears the plasma wake and sparks.");
+                pool.ReturnAll();
+                Check(!plasma.gameObject.activeSelf && !plasma.IsAlive(true), "Stage cleanup removes the active plasma impact.");
+            }
+            finally
+            {
+                controller.enabled = false;
+                scenePlayer.transform.position = previousPosition;
+                controller.enabled = true;
+                motor.enabled = motorEnabled;
+                input.enabled = inputEnabled;
+                scenePlayer.Mortal.IsInvincible = invincible;
+                scenePlayer.Mortal.TryRestoreHealth(hp);
+                Physics.SyncTransforms();
+            }
         }
 
         private IEnumerator ValidateEightWay(VanguardEightWayAction action)
         {
             var shots = new List<Vector3>();
-            var launchHeights = new List<float>();
+            var origins = new List<Vector3>();
+            var muzzleErrors = new List<float>();
             var roots = new List<float>();
             ProjectileBase openingShot = null;
             for (int i = 0; i < 2; i++)
@@ -139,7 +541,8 @@ namespace ProjectU.Editor
                     ProjectileBase projectile = attack.LastProjectile;
                     if (shots.Count == 0) openingShot = projectile;
                     shots.Add(projectile.GetComponent<Rigidbody>().linearVelocity.normalized);
-                    launchHeights.Add(projectile.transform.position.y);
+                    origins.Add(projectile.transform.position);
+                    muzzleErrors.Add((projectile.transform.position - attack.Origin.position).sqrMagnitude);
                     roots.Add(boss.transform.eulerAngles.y);
                 };
             }
@@ -152,14 +555,15 @@ namespace ProjectU.Editor
             while (shots.Count == 0 && action.IsActive) yield return null;
             Check(openingShot != null && openingShot.IsActive, "Aiming at an elevated target still launches a live projectile.");
             yield return new WaitForSeconds(0.1f);
-            Check(Mathf.Abs(openingShot.transform.position.y - launchHeights[0]) < 0.001f,
+            Check(Mathf.Abs(openingShot.transform.position.y - origins[0].y) < 0.001f,
                 "The opening projectile keeps its launch height in flight.");
-            PlaceTarget(start + Vector3.forward * 8f);
+            Vector3 firingLane = origins[0] + shots[0] * 8f;
+            firingLane.y = start.y;
+            PlaceTarget(firingLane);
             while (shots.Count < 8 && action.IsActive) yield return null;
             Check(shots.Count == 8, "Four pairs spawn eight pooled projectiles.");
-            Check(shots.All(shot => Mathf.Abs(shot.y) < 0.001f) &&
-                launchHeights.All(height => Mathf.Abs(height - (start.y + 1.2f)) < 0.001f),
-                "All eight projectiles launch horizontally at the same grounded height.");
+            Check(shots.All(shot => Mathf.Abs(shot.y) < 0.001f) && muzzleErrors.All(error => error < 0.000001f),
+                "All eight projectiles launch level from their animated muzzle positions, including height.");
             float[] yaw = { 0f, 180f, 90f, -90f, -45f, 135f, -135f, 45f };
             for (int i = 0; i < yaw.Length; i++)
                 Check(Vector3.Angle(Vector3.ProjectOnPlane(shots[i], Vector3.up), Quaternion.Euler(0f, yaw[i], 0f) * Vector3.forward) < 1f,
@@ -168,7 +572,7 @@ namespace ProjectU.Editor
             for (int i = 0; i < turns.Length; i++)
                 Check(Mathf.Abs(Mathf.DeltaAngle(roots[i * 2], roots[i * 2 + 2]) - turns[i]) < 1f,
                     $"Eight-way scripted turn {i + 1}.");
-            Check(player.Mortal.HP < damageBefore, "Opening projectile damages the target.");
+            Check(player.Mortal.HP < damageBefore, "Opening projectile at muzzle height damages the grounded target.");
             PlaceTarget(start + new Vector3(5.6f, 0f, 2.3f));
             damageBefore = player.Mortal.HP;
             yield return WaitForRecovery(action);
@@ -196,7 +600,7 @@ namespace ProjectU.Editor
                     velocities.Add(executor.LastProjectile.GetComponent<Rigidbody>().linearVelocity);
                     Vector3 origin = executor.LastProjectile.transform.position;
                     origins.Add(origin);
-                    muzzleErrors.Add(Vector3.ProjectOnPlane(origin - executor.Origin.position, Vector3.up).sqrMagnitude);
+                    muzzleErrors.Add((origin - executor.Origin.position).sqrMagnitude);
                 };
             }
             int hp = player.Mortal.HP;
@@ -214,17 +618,16 @@ namespace ProjectU.Editor
             yield return new WaitForSeconds(0.55f);
             Check(shots.Count == 6 && shots.SequenceEqual(Enumerable.Range(0, 6).Select(i => action.GetAttack(i % 2))),
                 "Six forward projectiles alternate muzzles.");
-            Check(velocities.All(velocity => Vector3.Angle(velocity, forward) < 0.1f) &&
-                origins.All(origin => Mathf.Abs(origin.y - (start.y + 1.2f)) < 0.001f),
-                "All six projectiles fly parallel to the boss's facing at a fixed height.");
+            Check(velocities.All(velocity => Vector3.Angle(velocity, forward) < 0.1f),
+                "All six projectiles fly horizontally along the boss's facing.");
             float[] offsets = origins.Select(origin => Vector3.Dot(origin - start, right)).ToArray();
-            Check(muzzleErrors.All(error => error < 0.0001f) &&
+            Check(muzzleErrors.All(error => error < 0.000001f) &&
                 offsets.Where((offset, index) => index % 2 == 0).All(offset => offset < 0f) &&
                 offsets.Where((offset, index) => index % 2 == 1).All(offset => offset > 0f) &&
                 offsets.All(offset => Mathf.Abs(offset) < 1.9f),
-                "The shots start at their animated muzzles on separate sides of the warning.");
+                "The shots start at their animated muzzles, including height, on separate sides of the warning.");
             Check(ActiveAlert() == null, "Volley warning clears when firing starts.");
-            Check(player.Mortal.HP < hp, "Forward projectiles damage a target on the left shot path.");
+            Check(player.Mortal.HP < hp, "Forward projectiles damage a grounded target on the left shot path.");
             action.ResetForStage();
         }
 
@@ -308,7 +711,13 @@ namespace ProjectU.Editor
         private IEnumerator ValidateDash(VanguardDashAction action)
         {
             var executed = 0;
-            action.Attack.OnExecuted += () => executed++;
+            var audibleReleases = 0;
+            void RecordDash()
+            {
+                executed++;
+                if (HasSpatialExecutionSound(action.Attack)) audibleReleases++;
+            }
+            action.Attack.OnExecuted += RecordDash;
             var observed = new HashSet<int>();
             UnityEngine.Random.State saved = UnityEngine.Random.state;
             for (int seed = 0; seed < 32 && observed.Count < 2; seed++)
@@ -321,6 +730,7 @@ namespace ProjectU.Editor
                 PlaceTarget(start + Vector3.forward * 3f);
                 int hp = player.Mortal.HP;
                 int before = executed;
+                int beforeAudio = audibleReleases;
                 Begin(action);
                 Check(ActiveAlert() != null && sabers.All(saber => !saber.activeSelf), "Dash warns with sabers off.");
                 yield return new WaitForSeconds(0.76f);
@@ -328,11 +738,13 @@ namespace ProjectU.Editor
                     "Dash deploys both sabers and moves on the arena NavMesh.");
                 yield return WaitForRecovery(action);
                 Check(executed - before == expected, $"Dash chain executes {expected} contacts.");
+                Check(audibleReleases - beforeAudio == expected, $"All {expected} dash releases play the spatial slash sound.");
                 Check(player.Mortal.HP == hp - 21 * expected, "A collider in the path takes one hit per dash.");
                 Check(sabers.All(saber => !saber.activeSelf) && ActiveAlert() == null, "Dash clears sabers and warning.");
                 observed.Add(expected);
                 action.ResetForStage();
             }
+            action.Attack.OnExecuted -= RecordDash;
             UnityEngine.Random.state = saved;
             Check(observed.SetEquals(new[] { 2, 3 }), "Both chain lengths are reachable.");
 
@@ -414,9 +826,14 @@ namespace ProjectU.Editor
             ResetPosition();
             PlaceTarget(start - Vector3.forward * 2.5f);
             int hp = player.Mortal.HP;
+            bool played = false;
+            void RecordSpin() => played = HasSpatialExecutionSound(action.Attack);
+            action.Attack.OnExecuted += RecordSpin;
             Begin(action);
             Check(ActiveAlert() != null, "Spin warns even with the target behind the boss.");
             yield return new WaitForSeconds(0.7f);
+            action.Attack.OnExecuted -= RecordSpin;
+            Check(played, "Spin release plays its spatial slash sound at the attack origin.");
             Check(player.Mortal.HP == hp - 26 && sabers.All(saber => saber.activeSelf), "Spin damages the rear and deploys sabers.");
             CrowdControl status = boss.GetComponent<Combatant>().CrowdControl;
             Check(status.IsImmune && status.ApplyStun(1f) == null && status.ApplySlow(0.3f, 0.5f) == null,
@@ -427,6 +844,14 @@ namespace ProjectU.Editor
             yield return WaitForRecovery(action);
             Check(sabers.All(saber => !saber.activeSelf) && ActiveAlert() == null, "Spin clears its visuals on recovery.");
             action.ResetForStage();
+        }
+
+        private bool HasSpatialExecutionSound(AttackBase attack)
+        {
+            AudioClip clip = attack.Data.ExecutionSfx;
+            return playback != null && clip != null && playback.GetComponentsInChildren<AudioSource>().Any(source =>
+                source.clip == clip && Mathf.Approximately(source.spatialBlend, 1f) &&
+                (source.transform.position - attack.LastAttackPosition).sqrMagnitude < 0.0001f);
         }
 
         private IEnumerator ValidateGroundSlam(VanguardGroundSlamAction action)
@@ -595,6 +1020,16 @@ namespace ProjectU.Editor
             Check(shot.TryStart(shooter.transform, headCollider.bounds.center), "Fire one rifle round at the moving head.");
             yield return null; yield return null;
             Check(bossActor.Mortal.HP == hp - 65, "The head takes critical damage during the attack pose.");
+
+            yield return new WaitForSeconds(data.SpreadResetDelay + Frame);
+            animator.Play("Base Layer.Idle", 0, 0f);
+            animator.Update(0f);
+            Physics.SyncTransforms();
+            Collider forearm = FindForearm();
+            shooter.transform.position = forearm.bounds.center + boss.transform.right * 2.5f;
+            Check(shot.TryStart(shooter.transform, forearm.bounds.center), "Fire a rifle round at the idle right forearm.");
+            yield return null; yield return null;
+            Check(bossActor.Mortal.HP == hp - 78, "The idle forearm takes normal damage with the arm lowered.");
 
             Destroy(shooter);
             Destroy(data);

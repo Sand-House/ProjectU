@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace ProjectU
 {
+    [RequireComponent(typeof(SphereCollider))]
     public sealed class ProjectileGrenade : ProjectileBase
     {
         [SerializeField, Min(0.1f)] private float explosionRadius = 4f;

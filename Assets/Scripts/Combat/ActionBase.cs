@@ -84,6 +84,7 @@ namespace ProjectU
         public float RecoveryRemaining => (float)Math.Max(0d, recoveryEndsAt - Time.timeAsDouble);
         public bool CanStart => CanStartWithContext(default);
         internal bool IsExecuting => executing;
+        internal bool HasPendingCompletion => completionPending;
         internal bool IsDelayLocked => UsesDelayLock && HasActionLock;
         protected bool HasActionLock => IsAvailable && Owner.IsAlive &&
             (IsActive || lastBlockingFrame == Time.frameCount);

@@ -70,6 +70,76 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.Hitbox
   combatant: {fileID: 0}
   isCritical: 1
+--- !u!1 &8847734758860328140
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4416250090098169810}
+  - component: {fileID: 3661855465538074079}
+  - component: {fileID: 8242088986474899930}
+  m_Layer: 0
+  m_Name: Right Forearm Hitbox
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4416250090098169810
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8847734758860328140}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.0000001564098, y: 0.21060728, z: -0.0000002591405}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2548274487582975776}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &3661855465538074079
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8847734758860328140}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.14499995
+  m_Height: 0.47712222
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &8242088986474899930
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8847734758860328140}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3246b29dd49244be808f46aa126d4fc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.Hitbox
+  combatant: {fileID: 0}
+  isCritical: 0
 --- !u!1001 &910944181912923415
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -665,14 +735,6 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371905826816].attackAlertLeadTime
-      value: 0.4
-      objectReference: {fileID: 0}
-    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371905826816].overrideAttackAlertLeadTime
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371905826816].leapHeight
       value: 2.5
       objectReference: {fileID: 0}
@@ -933,16 +995,8 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078214].projectileHeight
-      value: 1.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078214].requiresGrounded
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078218].projectileHeight
-      value: 1.2
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078218].requiresGrounded
@@ -951,6 +1005,30 @@ PrefabInstance:
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371905826816].requiresGrounded
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078208].attackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078210].attackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078212].attackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].attackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078218].attackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371905826816].attackAlertLeadTime
+      value: 0.4
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078208].obstructionMask.m_Bits
@@ -1000,6 +1078,30 @@ PrefabInstance:
       propertyPath: 'managedReferences[8415239371242078210].plasmaSabers.Array.data[1]'
       value: 
       objectReference: {fileID: 4901188732833874407}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078208].overrideAttackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078210].overrideAttackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078212].overrideAttackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].overrideAttackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078218].overrideAttackAlertLeadTime
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371905826816].overrideAttackAlertLeadTime
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6779140257815239463, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: unitData
       value: 
@@ -1026,7 +1128,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 6195943919129107501, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       insertIndex: -1
       addedObject: {fileID: 266854334419825758}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 2314816022844680712, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8309363887808746921}
   m_SourcePrefab: {fileID: 100100000, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
 --- !u!4 &697921903813487072 stripped
 Transform:
@@ -1038,6 +1143,44 @@ CapsuleCollider:
   m_CorrespondingSourceObject: {fileID: 7217356059225624575, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
   m_PrefabInstance: {fileID: 6652923225102284237}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &8956549719637680069 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2314816022844680712, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+  m_PrefabInstance: {fileID: 6652923225102284237}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8309363887808746921
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8956549719637680069}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4b06b3edec4f2c4fb9ba5d9735a0966, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.VanguardEvasion
+  animator: {fileID: 6148577113774501412}
+  cooldownOptions:
+  - seconds: 3
+    weight: 20
+  - seconds: 8
+    weight: 20
+  - seconds: 15
+    weight: 30
+  - seconds: 24
+    weight: 30
+  closeRange: 16
+  backstepDistance: 6
+  diagonalStepDistance: 6
+  diagonalAngle: 35
+  escapeLandingOffset: 2.2
+  escapeHeight: 1.8
+  dashStartSpeed: 3
+  dashTopSpeed: 15
+  dashAccelerationTime: 1.2
+  dashMaxDuration: 3.4
+  dashStopDistance: 1.6
 --- !u!1001 &7596052428024595304
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1111,6 +1254,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 674639763853661462, guid: 7a2e49af9a5701c4d89ee6afb8cd69b7, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7145823326177080879}
+    - targetCorrespondingSourceObject: {fileID: 5347975445309858888, guid: 7a2e49af9a5701c4d89ee6afb8cd69b7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4416250090098169810}
     - targetCorrespondingSourceObject: {fileID: 293191424488798432, guid: 7a2e49af9a5701c4d89ee6afb8cd69b7, type: 3}
       insertIndex: -1
       addedObject: {fileID: 805840409797167868}
@@ -1124,6 +1270,11 @@ Transform:
 --- !u!1 &648481198824074980 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 7031604762953641356, guid: 7a2e49af9a5701c4d89ee6afb8cd69b7, type: 3}
+  m_PrefabInstance: {fileID: 7596052428024595304}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2548274487582975776 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5347975445309858888, guid: 7a2e49af9a5701c4d89ee6afb8cd69b7, type: 3}
   m_PrefabInstance: {fileID: 7596052428024595304}
   m_PrefabAsset: {fileID: 0}
 --- !u!95 &6148577113774501412 stripped

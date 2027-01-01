@@ -9571,6 +9571,7 @@ MonoBehaviour:
   - {fileID: 1588018635}
   player: {fileID: 1295477705}
   projectilePool: {fileID: 264866010}
+  arenaCenter: {fileID: 1954689984}
 --- !u!1 &2000010001
 GameObject:
   m_ObjectHideFlags: 0
