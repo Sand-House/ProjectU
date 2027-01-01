@@ -3543,6 +3543,7 @@ Transform:
   - {fileID: 1225377714}
   - {fileID: 924368632}
   - {fileID: 1588018634}
+  - {fileID: 2000000111}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &791898620
@@ -9569,9 +9570,59 @@ MonoBehaviour:
   - {fileID: 924368633}
   - {fileID: 1225377715}
   - {fileID: 1588018635}
+  arenaCenterSpawner: {fileID: 2000000112}
   player: {fileID: 1295477705}
   projectilePool: {fileID: 264866010}
   arenaCenter: {fileID: 1954689984}
+--- !u!1 &2000000110
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2000000111}
+  - component: {fileID: 2000000112}
+  m_Layer: 0
+  m_Name: EnemySpawner Arena Center
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2000000111
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000110}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 4.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 776563260}
+  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
+--- !u!114 &2000000112
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000110}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c182ff9f2324616b580fc2770d5f056, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectU.EnemySpawner
+  halfExtent: 2
+  spacing: 0.25
+  searchStep: 0.5
+  navMeshSampleDistance: 0.5
+  maxBatchSize: 128
 --- !u!1 &2000010001
 GameObject:
   m_ObjectHideFlags: 0

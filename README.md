@@ -55,7 +55,7 @@
 | 6 | 6 | 8 | 10 | Slayer와 개량형만 등장한다. 마지막 웨이브는 앞선 적을 모두 처치한 뒤 시작한다. |
 | 7 | 7 | 9 | 11 | 첫 웨이브에서 두 명이 남으면 다음 적이 합류한다. 마지막에는 네 지점에서 공격한다. |
 | 8 | 8 | 10 | 12 | 매 웨이브 네 지점에서 등장한다. 마지막에는 Slayer 3명과 개량형 9명이 합류한다. |
-| 9 | 1 | — | — | `VanguardTestStage`에서 Vanguard 한 마리와 싸운다. |
+| 9 | 1 | — | — | `VanguardTestStage`에서 아레나 중앙 근처에 등장하는 Vanguard 한 마리와 싸운다. |
 
 Unity 메뉴의 `ProjectU/Validation/Validate Saved Stage Sequence`에서 저장된 스테이지의 시작, 웨이브 전환, 보상 선택과 승리까지 자동으로 검사한다.
 

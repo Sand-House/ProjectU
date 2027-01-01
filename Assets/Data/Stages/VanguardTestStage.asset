@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.StageData
   waves:
   - spawnGroups:
-    - enemies:
+    - location: 1
+      enemies:
       - enemyType: 10
         count: 1
     nextWaveRemainingEnemyThreshold: 0

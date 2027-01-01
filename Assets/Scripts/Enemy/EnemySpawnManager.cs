@@ -18,6 +18,7 @@ namespace ProjectU
 
         [SerializeField] private Entry[] entries = Array.Empty<Entry>();
         [SerializeField] private EnemySpawner[] spawners = Array.Empty<EnemySpawner>();
+        [SerializeField] private EnemySpawner arenaCenterSpawner;
         [SerializeField] private Combatant player;
         [SerializeField] private ProjectilePool projectilePool;
         [SerializeField] private Transform arenaCenter;
@@ -26,6 +27,7 @@ namespace ProjectU
         private IReadOnlyList<EnemySpawner> lastUsedSpawners = Array.Empty<EnemySpawner>();
         public IReadOnlyList<Entry> Entries => entries;
         public IReadOnlyList<EnemySpawner> Spawners => spawners;
+        public EnemySpawner ArenaCenterSpawner => arenaCenterSpawner;
         public IReadOnlyList<EnemySpawner> LastUsedSpawners => lastUsedSpawners;
         public string LastError { get; private set; }
 
@@ -50,7 +52,7 @@ namespace ProjectU
             if (!wave.TryValidate(true, out string error)) return Fail(error);
             if (!TryBuildRegistry(out Dictionary<EnemyType, EnemyAI> registry, out error)) return Fail(error);
             if (!TryGetCandidates(out List<EnemySpawner> candidates, out error)) return Fail(error);
-            if (candidates.Count < wave.SpawnGroups.Count) return Fail("Not enough active spawners for this wave.");
+            if (!TryValidateWaveSpawners(wave, candidates.Count, out error)) return Fail(error);
             if (!TryResolve(wave, registry, out EnemySpawner.PrefabRequest[][] requests, out error)) return Fail(error);
 
             transactionInProgress = true;
@@ -65,9 +67,13 @@ namespace ProjectU
                     candidates[index] = candidates[selected]; candidates[selected] = temporary;
                 }
                 Physics.SyncTransforms();
+                var groupCandidates = new IReadOnlyList<EnemySpawner>[requests.Length];
+                for (int group = 0; group < groupCandidates.Length; group++)
+                    groupCandidates[group] = wave.SpawnGroups[group].Location == EnemySpawnGroup.SpawnLocation.ArenaCenter
+                        ? new[] { arenaCenterSpawner } : candidates;
                 var plan = new List<EnemySpawner.Placement>();
                 var assigned = new EnemySpawner[requests.Length];
-                if (!TryAssign(0, requests, candidates, new bool[candidates.Count], assigned, plan))
+                if (!TryAssign(0, requests, groupCandidates, new HashSet<EnemySpawner>(), assigned, plan))
                     return Fail("The entire wave could not fit on the available NavMesh without overlap.");
 
                 // No yield between planning and commit. Reservations include every group in this wave.
@@ -109,24 +115,25 @@ namespace ProjectU
                 !TryGetCandidates(out List<EnemySpawner> candidates, out error)) return false;
             foreach (WaveData wave in data.Waves)
             {
-                if (wave.SpawnGroups.Count > candidates.Count) { error = "Not enough active spawners for a stage wave."; return false; }
+                if (!TryValidateWaveSpawners(wave, candidates.Count, out error)) return false;
                 if (!TryResolve(wave, registry, out _, out error)) return false;
             }
             return true;
         }
 
-        private static bool TryAssign(int group, EnemySpawner.PrefabRequest[][] requests, List<EnemySpawner> candidates,
-            bool[] used, EnemySpawner[] assigned, List<EnemySpawner.Placement> plan)
+        private static bool TryAssign(int group, EnemySpawner.PrefabRequest[][] requests, IReadOnlyList<EnemySpawner>[] groupCandidates,
+            HashSet<EnemySpawner> used, EnemySpawner[] assigned, List<EnemySpawner.Placement> plan)
         {
             if (group == requests.Length) return true;
-            for (int index = 0; index < candidates.Count; index++)
+            foreach (EnemySpawner candidate in groupCandidates[group])
             {
-                if (used[index]) continue;
+                if (used.Contains(candidate)) continue;
                 int start = plan.Count;
-                if (!candidates[index].TryPlan(requests[group], plan)) continue;
-                used[index] = true; assigned[group] = candidates[index];
-                if (TryAssign(group + 1, requests, candidates, used, assigned, plan)) return true;
-                used[index] = false;
+                if (!candidate.TryPlan(requests[group], plan)) continue;
+                used.Add(candidate);
+                assigned[group] = candidate;
+                if (TryAssign(group + 1, requests, groupCandidates, used, assigned, plan)) return true;
+                used.Remove(candidate);
                 plan.RemoveRange(start, plan.Count - start);
             }
             return false;
@@ -135,15 +142,32 @@ namespace ProjectU
         private bool TryGetCandidates(out List<EnemySpawner> candidates, out string error)
         {
             candidates = new List<EnemySpawner>(); error = null;
-            if (spawners == null || spawners.Length < 1 || spawners.Length > WaveData.MaxSpawnGroups)
-            { error = "Register 1 to 4 scene spawners."; return false; }
+            if (spawners == null || spawners.Length > WaveData.MaxSpawnGroups)
+            { error = "Register up to four random spawners."; return false; }
             var unique = new HashSet<EnemySpawner>();
             foreach (EnemySpawner spawner in spawners)
             {
                 if (spawner == null || !unique.Add(spawner)) { error = "Spawner references must be present and unique."; return false; }
+                if (spawner == arenaCenterSpawner) { error = "The arena center spawner must be separate from the random spawners."; return false; }
                 if (spawner.isActiveAndEnabled) candidates.Add(spawner);
             }
             return true;
+        }
+
+        private bool TryValidateWaveSpawners(WaveData wave, int randomCandidateCount, out string error)
+        {
+            error = null;
+            int randomGroupCount = wave.SpawnGroups.Count;
+            foreach (EnemySpawnGroup group in wave.SpawnGroups)
+            {
+                if (group.Location != EnemySpawnGroup.SpawnLocation.ArenaCenter) continue;
+                if (arenaCenterSpawner == null || !arenaCenterSpawner.isActiveAndEnabled)
+                { error = "An arena center group requires an active arena center spawner."; return false; }
+                randomGroupCount--;
+            }
+            if (randomGroupCount <= randomCandidateCount) return true;
+            error = "Not enough active random spawners for this wave.";
+            return false;
         }
 
         private bool TryBuildRegistry(out Dictionary<EnemyType, EnemyAI> registry, out string error)

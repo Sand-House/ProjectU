@@ -28,13 +28,14 @@ namespace ProjectU.Editor
             EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
             GameFlowValidationUtility.DisableAutomaticGameFlow();
             EnemyAI[] saved = UnityEngine.Object.FindObjectsByType<EnemyAI>(FindObjectsSortMode.None);
-            if (saved.Length != 0 || UnityEngine.Object.FindObjectsByType<EnemySpawner>(FindObjectsSortMode.None).Length != 4)
-                throw new InvalidOperationException("The saved stage must contain four spawners and no enemies.");
+            EnemySpawnManager manager = UnityEngine.Object.FindFirstObjectByType<EnemySpawnManager>();
+            if (saved.Length != 0 || manager == null || manager.Spawners.Count != 4 || manager.ArenaCenterSpawner == null)
+                throw new InvalidOperationException("The saved stage must contain four random spawners, a center spawner and no enemies.");
             EnemyUnitData meleeUnit = AssetDatabase.LoadAssetAtPath<EnemyUnitData>("Assets/Data/Enemies/TempMeleeEnemy.asset");
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TempEnemySetup.PrefabPath);
             if (meleeUnit == null || prefab == null || prefab.GetComponent<UnitDataContainer>().UnitData != meleeUnit)
                 throw new InvalidOperationException("TempEnemy must reference its unit data.");
-            Debug.Log("ENEMY EDIT VALIDATION PASSED: empty stage, four spawners and prefab unit data.");
+            Debug.Log("ENEMY EDIT VALIDATION PASSED: empty stage, configured spawners and prefab unit data.");
             SessionState.SetBool(Running, true);
             EditorApplication.EnterPlaymode();
         }

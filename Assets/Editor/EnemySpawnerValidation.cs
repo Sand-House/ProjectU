@@ -67,8 +67,12 @@ namespace ProjectU.Editor
 
         private IEnumerator Validate()
         {
-            EnemySpawner[] spawners = FindObjectsByType<EnemySpawner>(FindObjectsSortMode.None);
-            Check(spawners.Length == 4, "four saved spawners");
+            EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
+            EnemySpawner center = savedManager.ArenaCenterSpawner;
+            EnemySpawner[] spawners = savedManager.Spawners.ToArray();
+            Check(spawners.Length == 4 && center != null && !spawners.Contains(center) &&
+                FindObjectsByType<EnemySpawner>(FindObjectsSortMode.None).Length == 5,
+                "four saved random spawners and a separate arena center spawner");
             Check(spawners.All(s => Mathf.Abs(s.transform.position.x) == 16f && Mathf.Abs(s.transform.position.z) == 16f && s.transform.position.y == 0f) &&
                 spawners.Select(s => s.transform.position).Distinct().Count() == 4, "square placement at plus/minus 16");
             Check(GameObject.Find("Arena Floor (50 x 50)").transform.localScale == new Vector3(5f, 1f, 5f), "50 metre floor");
@@ -103,7 +107,6 @@ namespace ProjectU.Editor
             unconfigured.SetActive(true);
             Check(!unconfiguredCombat.enabled && unconfiguredCombat.Actions.Count == 0, "missing unit data prevents combat initialization");
             unconfigured.SetActive(false);
-            EnemySpawnManager savedManager = FindFirstObjectByType<EnemySpawnManager>();
             var slayer = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.SlayerPrefabPath).GetComponent<EnemyAI>();
             var vanguard = AssetDatabase.LoadAssetAtPath<GameObject>(StageSetup.VanguardPrefabPath).GetComponent<EnemyAI>();
             Check(savedManager != null && savedManager.Entries.Count == 6 && savedManager.Spawners.Count == 4 &&
@@ -282,6 +285,31 @@ namespace ProjectU.Editor
             Check(permutations.Count > 1, "fresh shuffles produce different direction assignments");
             yield return null;
 
+            StageData vanguardStage = AssetDatabase.LoadAssetAtPath<StageData>(StageSetup.VanguardTestStagePath);
+            EnemySpawnGroup centerGroup = vanguardStage.Waves[0].SpawnGroups[0];
+            var mixedLocations = new WaveData(0, Group(1, EnemyType.Striker), centerGroup);
+            Check(!new WaveData(0, centerGroup, centerGroup).TryValidate(true, out _),
+                "two groups cannot request the same arena center");
+            center.enabled = false;
+            Check(savedManager.CanSpawnStage(savedData, out _) && !savedManager.CanSpawnStage(vanguardStage, out _),
+                "only the stage with a center group requires the center spawner");
+            Check(!savedManager.TrySpawnWave(mixedLocations, out _) && EnemyCount() == 0,
+                "a disabled center spawner does not fall back to a random point");
+            center.enabled = true;
+            GameObject blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fixtures.Add(blocker);
+            blocker.transform.position = center.transform.position + Vector3.up;
+            blocker.transform.localScale = Vector3.one * (2f * center.HalfExtent);
+            Check(!savedManager.TrySpawnWave(mixedLocations, out _) && EnemyCount() == 0,
+                "an occupied center area rolls back the complete mixed wave");
+            blocker.SetActive(false);
+            Check(savedManager.TrySpawnWave(mixedLocations, out EnemyAI[] mixedBatch) && mixedBatch.Length == 2 &&
+                spawners.Contains(savedManager.LastUsedSpawners[0]) && savedManager.LastUsedSpawners[1] == center &&
+                (mixedBatch[1].transform.position - center.transform.position).sqrMagnitude < 0.25f,
+                "a mixed wave assigns the regular group to a corner and the boss to the center");
+            Track(mixedBatch);
+            foreach (EnemyAI enemy in mixedBatch) { enemy.gameObject.SetActive(false); Destroy(enemy.gameObject); }
+
             // Independent groups may reuse a type, but cannot reserve the same physical position.
             EnemySpawnManager overlapA = NewSpawner(new Vector3(-10f, 0f, 0f), prefab);
             EnemySpawnManager overlapB = NewSpawner(new Vector3(-10f, 0f, 0f), prefab);
@@ -400,6 +428,15 @@ namespace ProjectU.Editor
                 {
                     if (!(action is EnemyComboMeleeAttack combo) || combo.HitCount < 2 ||
                         combo.Attacks.Any(hit => hit.OwningAction != combo || hit.Data == null)) return false;
+                }
+                else if (unit.Attacks[i].UsePatternAttacks)
+                {
+                    if (!(action is EnemyPatternActionBase pattern) || pattern.AttackCount == 0) return false;
+                    for (int index = 0; index < pattern.AttackCount; index++)
+                    {
+                        AttackBase attack = pattern.GetAttack(index);
+                        if (attack == null || attack.OwningAction != pattern || attack.Data == null) return false;
+                    }
                 }
                 else if (action.Attack.Data != unit.Attacks[i].Data) return false;
             }

@@ -598,8 +598,9 @@ namespace ProjectU.Editor
             Check(vanguardStage.Waves.Count == 1 && vanguardStage.Waves[0].SpawnGroups.Count == 1 &&
                 vanguardStage.Waves[0].SpawnGroups[0].Enemies.Count == 1 &&
                 vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].EnemyType == EnemyType.Vanguard &&
-                vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].Count == 1,
-                "VanguardTestStage has a single wave containing one Vanguard");
+                vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].Count == 1 &&
+                vanguardStage.Waves[0].SpawnGroups[0].Location == EnemySpawnGroup.SpawnLocation.ArenaCenter,
+                "VanguardTestStage has a single wave containing one Vanguard assigned to the arena center");
             if (SessionState.GetBool(StageProgressionValidation.SequenceOnly, false))
             {
                 IEnumerator sequence = PlaySavedStages(0);
@@ -803,6 +804,16 @@ namespace ProjectU.Editor
                         runner.RemainingEnemyCount == count + survivors.Length && alive.Length == count + survivors.Length &&
                         survivors.All(alive.Contains), $"{stage.name} wave {waveIndex + 1} spawns {count} with {survivors.Length} survivors");
                     CheckWaveAssets(wave, alive.Except(survivors).ToArray());
+                    if (stage == game.Stages.Last())
+                    {
+                        EnemySpawnManager manager = runner.SpawnManager;
+                        EnemySpawner center = manager.ArenaCenterSpawner;
+                        Vector3 delta = alive[0].transform.position - center.transform.position;
+                        Check(manager.LastUsedSpawners.Single() == center &&
+                            Mathf.Abs(delta.x) < center.HalfExtent && Mathf.Abs(delta.z) < center.HalfExtent &&
+                            alive[0].Motor.Agent.isOnNavMesh,
+                            "Vanguard appears on the NavMesh inside the center spawn area after the G hold");
+                    }
 
                     int threshold = waveIndex + 1 < stage.Waves.Count ? wave.NextWaveRemainingEnemyThreshold : 0;
                     survivors = alive.Take(threshold).ToArray();

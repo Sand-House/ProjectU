@@ -16,6 +16,7 @@ namespace ProjectU.Editor
         private const float WallHeight = 4f;
         private const float WallThickness = 1f;
         private const float SpawnerOffset = 16f;
+        private const string ArenaCenterSpawnerName = "EnemySpawner Arena Center";
 
         public const string StagePath = "Assets/Data/Stages/TempStage.asset";
         public const string UpgradeStagePath = "Assets/Data/Stages/TempStage2.asset";
@@ -101,7 +102,7 @@ namespace ProjectU.Editor
             ConfigureStageSystem();
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
-            Debug.Log("STAGE SETUP PASSED: 50x50 arena, rebuilt NavMesh, zero enemies and four configured spawners.");
+            Debug.Log("STAGE SETUP PASSED: 50x50 arena, rebuilt NavMesh, zero enemies, four random spawners and one arena center spawner.");
         }
 
         [MenuItem("ProjectU/Setup/Connect Stage System")]
@@ -117,8 +118,26 @@ namespace ProjectU.Editor
 
         private static void ConfigureStageSystem()
         {
-            EnemySpawner[] spawners = UnityEngine.Object.FindObjectsByType<EnemySpawner>(FindObjectsSortMode.None).OrderBy(s => s.name).ToArray();
-            if (spawners.Length != 4) throw new InvalidOperationException("Expected four stage spawners.");
+            GameObject spawnerGroup = GameObject.Find("Enemy Spawners");
+            if (spawnerGroup == null) throw new InvalidOperationException("The Enemy Spawners group is missing.");
+            Transform centerPoint = spawnerGroup.transform.Find(ArenaCenterSpawnerName);
+            EnemySpawner centerSpawner = centerPoint != null ? centerPoint.GetComponent<EnemySpawner>() : null;
+            EnemySpawner[] spawners = UnityEngine.Object.FindObjectsByType<EnemySpawner>(FindObjectsSortMode.None)
+                .Where(spawner => spawner != centerSpawner).OrderBy(spawner => spawner.name).ToArray();
+            if (spawners.Length != 4) throw new InvalidOperationException("Expected four random stage spawners.");
+            if (centerPoint == null)
+            {
+                centerPoint = new GameObject(ArenaCenterSpawnerName).transform;
+                centerPoint.SetParent(spawnerGroup.transform, worldPositionStays: false);
+                centerPoint.SetPositionAndRotation(new Vector3(0f, 0f, 4.5f), Quaternion.Euler(0f, 180f, 0f));
+            }
+            if (centerSpawner == null)
+            {
+                centerSpawner = centerPoint.gameObject.AddComponent<EnemySpawner>();
+                using var centerSettings = new SerializedObject(centerSpawner);
+                centerSettings.FindProperty("halfExtent").floatValue = 2f;
+                centerSettings.ApplyModifiedPropertiesWithoutUndo();
+            }
             GameObject root = GameObject.Find("Enemy Spawn Manager");
             if (root == null) root = new GameObject("Enemy Spawn Manager");
             EnemySpawnManager manager = root.GetComponent<EnemySpawnManager>();
@@ -148,6 +167,7 @@ namespace ProjectU.Editor
             if (settings.FindProperty("projectilePool").objectReferenceValue == null)
                 settings.FindProperty("projectilePool").objectReferenceValue = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
             settings.FindProperty("player").objectReferenceValue = GameObject.FindGameObjectWithTag("Player").GetComponent<Combatant>();
+            settings.FindProperty("arenaCenterSpawner").objectReferenceValue = centerSpawner;
             settings.ApplyModifiedPropertiesWithoutUndo();
             ConfigureGameFlow(manager);
         }

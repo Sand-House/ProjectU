@@ -28,12 +28,18 @@ namespace ProjectU
             if (spawnGroups == null || spawnGroups.Length < 1 || spawnGroups.Length > MaxSpawnGroups)
             { error = "A wave must contain 1 to 4 spawn groups."; return false; }
             int total = 0;
+            bool hasArenaCenterGroup = false;
             for (int index = 0; index < spawnGroups.Length; index++)
             {
                 EnemySpawnGroup group = spawnGroups[index];
                 if (group == null) { error = "A spawn group is missing."; return false; }
                 if (!group.TryValidate(out error, out int count))
                 { error = $"Spawn group {index + 1}: {error}"; return false; }
+                if (group.Location == EnemySpawnGroup.SpawnLocation.ArenaCenter)
+                {
+                    if (hasArenaCenterGroup) { error = "A wave can have only one arena center spawn group."; return false; }
+                    hasArenaCenterGroup = true;
+                }
                 if (count > int.MaxValue - total) { error = "Wave count exceeds the integer limit."; return false; }
                 total += count;
             }

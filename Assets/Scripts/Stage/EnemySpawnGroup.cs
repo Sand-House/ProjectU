@@ -7,13 +7,24 @@ namespace ProjectU
     [Serializable]
     public sealed class EnemySpawnGroup
     {
+        public enum SpawnLocation
+        {
+            Random,
+            ArenaCenter
+        }
+
+        [SerializeField] private SpawnLocation location;
         [SerializeField] private EnemySpawnEntry[] enemies = Array.Empty<EnemySpawnEntry>();
+        public SpawnLocation Location => location;
         public IReadOnlyList<EnemySpawnEntry> Enemies => enemies;
 
         public EnemySpawnGroup() { }
 
-        public EnemySpawnGroup(params EnemySpawnEntry[] enemies)
+        public EnemySpawnGroup(params EnemySpawnEntry[] enemies) : this(SpawnLocation.Random, enemies) { }
+
+        public EnemySpawnGroup(SpawnLocation location, params EnemySpawnEntry[] enemies)
         {
+            this.location = location;
             this.enemies = (EnemySpawnEntry[])enemies?.Clone();
         }
 
@@ -30,6 +41,7 @@ namespace ProjectU
         public bool TryValidate(out string error, out int count)
         {
             error = null; count = 0;
+            if (!Enum.IsDefined(typeof(SpawnLocation), location)) { error = "The spawn location must be defined."; return false; }
             if (enemies == null || enemies.Length == 0) { error = "A spawn group must contain enemies."; return false; }
             var types = new HashSet<EnemyType>();
             foreach (EnemySpawnEntry entry in enemies)
@@ -45,6 +57,6 @@ namespace ProjectU
             return true;
         }
 
-        internal EnemySpawnGroup Copy() => new EnemySpawnGroup(enemies);
+        internal EnemySpawnGroup Copy() => new EnemySpawnGroup(location, enemies);
     }
 }
