@@ -21,3 +21,4 @@ MonoBehaviour:
     nextWaveRemainingEnemyThreshold: 0
   playBossIntro: 1
   bossSpawnDelay: 3
+  bossClearDelay: 4

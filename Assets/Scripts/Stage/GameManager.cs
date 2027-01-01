@@ -31,6 +31,7 @@ namespace ProjectU
         private bool startingStage;
         private bool stoppingGame;
         private double? bossSpawnAt;
+        private bool bossOutroStarted;
         private EnemyAI[] introEnemies = Array.Empty<EnemyAI>();
         private readonly List<IPlayerStageSubscriber> playerSubscribers = new List<IPlayerStageSubscriber>();
 #if UNITY_EDITOR
@@ -42,7 +43,8 @@ namespace ProjectU
         internal static GameMode? PendingMode { get; set; }
         public GameMode? Mode { get; private set; }
         public bool IsPreparingBossIntro => bossSpawnAt.HasValue;
-        public bool IsIntroducing => intro.IsPlaying || IsPreparingBossIntro || bossIntro.IsPlaying;
+        public bool IsIntroducing => intro.IsPlaying || IsPreparingBossIntro || (bossIntro.IsPlaying && !bossOutroStarted);
+        public bool IsEndingBossStage => State == StageState.OnStage && stageRunner != null && stageRunner.IsFinishing;
         public IReadOnlyList<StageData> Stages => stages;
         public StageRunner StageRunner => stageRunner;
         public StageState State { get; private set; } = StageState.BeforeStage;
@@ -115,7 +117,7 @@ namespace ProjectU
             if (state != State) return;
             if (state == StageState.AfterStage) ReturnProjectiles();
             else ResumeTime();
-            SetGameplayEnabled(!IsIntroducing && !IsChoosingReward && Result != GameResult.Lost &&
+            SetGameplayEnabled(!IsIntroducing && !IsEndingBossStage && !IsChoosingReward && Result != GameResult.Lost &&
                 !(state == StageState.OnStage && IsSpawnFailed));
         }
 
@@ -149,7 +151,7 @@ namespace ProjectU
             if (player == null || !player.IsAlive)
             {
                 intro.End();
-                EndBossIntro();
+                EndBossPresentation();
                 ClearReward();
                 SuspendGameplay();
                 if (stageRunner != null) stageRunner.AbortStage();
@@ -176,10 +178,24 @@ namespace ProjectU
                     SetGameplayEnabled(true);
                 return;
             }
+            if (IsEndingBossStage)
+            {
+                if (!bossOutroStarted)
+                {
+                    EndBossPresentation();
+                    bossOutroStarted = true;
+                    ReturnProjectiles();
+                    bossIntro.BeginOutro(stageRunner.OutroBoss, stageRunner.CurrentStage.BossClearDelay);
+                    SetGameplayEnabled(false);
+                }
+                else bossIntro.AdvanceOutro();
+                return;
+            }
+            if (bossOutroStarted) EndBossPresentation();
             if (bossIntro.IsPlaying)
             {
                 if (!bossIntro.Advance()) return;
-                EndBossIntro();
+                EndBossPresentation();
                 SetGameplayEnabled(true);
                 return;
             }
@@ -356,9 +372,10 @@ namespace ProjectU
             return true;
         }
 
-        private void EndBossIntro()
+        private void EndBossPresentation()
         {
             bossSpawnAt = null;
+            bossOutroStarted = false;
             bossIntro.End();
             foreach (EnemyAI enemy in introEnemies)
                 if (enemy != null) enemy.SetLandingHeld(false);
@@ -366,7 +383,7 @@ namespace ProjectU
         }
 
 #if UNITY_EDITOR
-        internal bool CanDebugAdvanceStage => isActiveAndEnabled && !startingStage && !IsRestarting && !IsIntroducing &&
+        internal bool CanDebugAdvanceStage => isActiveAndEnabled && !startingStage && !IsRestarting && !IsIntroducing && !IsEndingBossStage &&
             player != null && player.isActiveAndEnabled && player.IsAlive &&
             (State == StageState.BeforeStage && (Result == GameResult.None || Result == GameResult.Stopped) ||
              State == StageState.OnStage && Result == GameResult.None && stageRunner != null && stageRunner.IsRunning);
@@ -466,7 +483,7 @@ namespace ProjectU
             try
             {
                 intro.End();
-                EndBossIntro();
+                EndBossPresentation();
                 sessionRevision++;
                 ClearReward();
                 SetGameplayEnabled(false);

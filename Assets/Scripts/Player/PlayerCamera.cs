@@ -100,7 +100,7 @@ namespace ProjectU
             transform.SetPositionAndRotation(ResolvePosition(pivot, rotation * localOffset), rotation);
         }
 
-        private Vector3 ResolvePosition(Vector3 pivot, Vector3 offset)
+        internal Vector3 ResolvePosition(Vector3 pivot, Vector3 offset)
         {
             float length = offset.magnitude;
             if (length > MinCollisionCastDistance && Physics.SphereCast(pivot, collisionRadius, offset / length, out RaycastHit hit,

@@ -22,6 +22,7 @@ namespace ProjectU
         private int lastSpawnFrame = -1;
         private bool operationInProgress;
         private bool countChanged;
+        private double? clearAt;
 
         public EnemySpawnManager SpawnManager => spawnManager;
         public StageData CurrentStage { get; private set; }
@@ -31,6 +32,9 @@ namespace ProjectU
         public bool IsRunning { get; private set; }
         public bool IsComplete { get; private set; }
         public bool HasPendingWave => pendingWaveIndex >= 0;
+        internal bool IsFinishing => clearAt.HasValue;
+        internal EnemyAI OutroBoss => stageEnemies.Find(enemy => enemy != null && enemy.gameObject.activeInHierarchy &&
+            enemy.State == EnemyState.Dead && enemy.GetComponent<UnitDataContainer>().UnitData.IsBoss);
         public string LastError { get; private set; }
         public event Action<int> OnRemainingEnemyCountChanged;
         public event Action<int> OnWaveStarted;
@@ -131,6 +135,11 @@ namespace ProjectU
             if (CurrentWaveIndex == CurrentStage.Waves.Count - 1)
             {
                 if (RemainingEnemyCount != 0) return;
+                if (CurrentStage.BossClearDelay > 0f)
+                {
+                    clearAt ??= Time.timeAsDouble + CurrentStage.BossClearDelay;
+                    if (Time.timeAsDouble < clearAt.Value) return;
+                }
                 CompleteStage();
             }
             else if (RemainingEnemyCount <= CurrentStage.Waves[CurrentWaveIndex].NextWaveRemainingEnemyThreshold)
@@ -142,6 +151,7 @@ namespace ProjectU
 
         private void CompleteStage()
         {
+            clearAt = null;
             IsRunning = false;
             IsComplete = true;
             completedStages.Add(stageEnemies.ToArray());
@@ -165,7 +175,7 @@ namespace ProjectU
 #if UNITY_EDITOR
         internal bool TryDebugClear()
         {
-            if (!isActiveAndEnabled || !IsRunning || operationInProgress) return false;
+            if (!isActiveAndEnabled || !IsRunning || IsFinishing || operationInProgress) return false;
             operationInProgress = true;
             try
             {
@@ -180,6 +190,7 @@ namespace ProjectU
 
         public void AbortStage()
         {
+            clearAt = null;
             IsRunning = false;
             IsComplete = false; // Teardown must never look like a successful clear.
             RemoveStageEnemies();

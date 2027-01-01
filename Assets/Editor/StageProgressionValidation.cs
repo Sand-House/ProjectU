@@ -605,13 +605,14 @@ namespace ProjectU.Editor
                 "saved stages are valid and registered in campaign order");
             StageData vanguardStage = game.Stages.Last();
             Check(vanguardStage.PlayBossIntro && Mathf.Approximately(vanguardStage.BossSpawnDelay, 3f) &&
-                game.Stages.Take(game.Stages.Count - 1).All(stage => !stage.PlayBossIntro) &&
+                Mathf.Approximately(vanguardStage.BossClearDelay, 4f) &&
+                game.Stages.Take(game.Stages.Count - 1).All(stage => !stage.PlayBossIntro && stage.BossClearDelay == 0f) &&
                 vanguardStage.Waves.Count == 1 && vanguardStage.Waves[0].SpawnGroups.Count == 1 &&
                 vanguardStage.Waves[0].SpawnGroups[0].Enemies.Count == 1 &&
                 vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].EnemyType == EnemyType.Vanguard &&
                 vanguardStage.Waves[0].SpawnGroups[0].Enemies[0].Count == 1 &&
                 vanguardStage.Waves[0].SpawnGroups[0].Location == EnemySpawnGroup.SpawnLocation.ArenaCenter,
-                "only VanguardTestStage has the three-second boss intro and one Vanguard assigned to the arena center");
+                "only VanguardTestStage has boss cinematics and one Vanguard assigned to the arena center");
             if (SessionState.GetBool(StageProgressionValidation.BossIntroOnly, false))
             {
                 IEnumerator lifecycle = ValidateBossIntroLifecycle(vanguardStage);
@@ -838,6 +839,12 @@ namespace ProjectU.Editor
                     }
 
                     int threshold = waveIndex + 1 < stage.Waves.Count ? wave.NextWaveRemainingEnemyThreshold : 0;
+                    if (stage.BossClearDelay > 0f && waveIndex == stage.Waves.Count - 1)
+                    {
+                        IEnumerator outro = PlayBossOutro(stage, alive.Single());
+                        while (outro.MoveNext()) yield return outro.Current;
+                        continue;
+                    }
                     survivors = alive.Take(threshold).ToArray();
                     foreach (EnemyAI enemy in alive) enemy.enabled = false;
                     foreach (EnemyAI enemy in alive.Skip(threshold)) enemy.GetComponent<Mortal>().Dead();
@@ -852,6 +859,72 @@ namespace ProjectU.Editor
             }
             Check(game.Result == GameResult.Won && game.CurrentStageIndex == game.Stages.Count - 1,
                 "selecting the last stage reward finishes the run");
+        }
+
+        private IEnumerator PlayBossOutro(StageData stage, EnemyAI boss)
+        {
+            var lens = FindFirstObjectByType<PlayerCamera>().GetComponent<Camera>();
+            Canvas hud = player.GetComponent<PlayerHUD>().Canvas;
+            float gameplayFieldOfView = lens.fieldOfView;
+            int clearSequence = game.StageClearSequence;
+            Animator animator = boss.GetComponentInChildren<Animator>();
+            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            float standingHeight = hips.position.y;
+            double killedAt = Time.timeAsDouble;
+            var health = boss.GetComponent<Mortal>();
+            health.TakeDamage(health.HP, player.gameObject);
+            yield return null;
+            Check(health.isDead && boss.State == EnemyState.Dead && boss.gameObject.activeInHierarchy &&
+                boss.GetComponentsInChildren<Collider>().All(collider => !collider.enabled),
+                "lethal damage immediately stops Vanguard and leaves the death animation visible");
+            Check(runner.IsRunning && runner.RemainingEnemyCount == 0 && !runner.IsComplete &&
+                game.IsEndingBossStage && !game.IsGameplayEnabled && !hud.enabled &&
+                game.State == StageState.OnStage && !ui.IsRewardVisible && game.StageClearSequence == clearSequence,
+                "zero enemies starts the boss outro with input and rewards gated");
+            Vector3 opening = lens.transform.position;
+            yield return null;
+            AnimationClip death = animator.GetCurrentAnimatorClipInfo(0).Single().clip;
+            AnimatorStateInfo deathState = animator.GetCurrentAnimatorStateInfo(0);
+            Check(deathState.IsName("Base Layer.Dead") &&
+                death.name == "mid_boss_death" && death.humanMotion && !death.isLooping &&
+                Mathf.Approximately(death.length, 3.9f) && Mathf.Approximately(deathState.speed, 1.3f),
+                "Vanguard plays the full imported Sword And Shield Death clip at the outro's playback speed");
+            Capture("Boss-Death-Opening");
+            yield return new WaitForSeconds(1.5f);
+            Capture("Boss-Death-Fall");
+
+            Time.timeScale = 0f;
+            // Let Unity apply the new time scale before recording the paused frame.
+            yield return null;
+            yield return null;
+            float normalizedTime = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+            Vector3 pausedPosition = lens.transform.position;
+            for (int frame = 0; frame < 8; frame++) yield return null;
+            Check(game.IsEndingBossStage && !ui.IsRewardVisible &&
+                Mathf.Approximately(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, normalizedTime) &&
+                Vector3.Distance(lens.transform.position, pausedPosition) < 0.01f,
+                "pausing game time also pauses the death pose and camera travel");
+            Time.timeScale = 1f;
+
+            while (animator.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f && game.IsEndingBossStage)
+                yield return null;
+            Vector3 framed = lens.WorldToViewportPoint(hips.position);
+            Check(animator.GetCurrentAnimatorStateInfo(0).normalizedTime >= 1f &&
+                hips.position.y < standingHeight - 0.3f && boss.gameObject.activeInHierarchy &&
+                Vector3.Distance(opening, lens.transform.position) > 0.5f &&
+                framed.z > 0f && Mathf.Abs(framed.x - 0.5f) < 0.2f && Mathf.Abs(framed.y - 0.5f) < 0.2f &&
+                Mathf.Approximately(lens.fieldOfView, 38f),
+                "the camera moves with Vanguard and keeps the fallen body framed");
+            Capture("Boss-Death-Landed");
+
+            while (game.IsEndingBossStage && Time.timeAsDouble - killedAt < stage.BossClearDelay + 0.1d)
+                yield return null;
+            double elapsed = Time.timeAsDouble - killedAt;
+            Check(elapsed >= stage.BossClearDelay && elapsed < stage.BossClearDelay + 0.08d &&
+                game.StageClearSequence == clearSequence + 1 && !game.IsEndingBossStage && ui.IsRewardVisible &&
+                hud.enabled && Mathf.Approximately(lens.fieldOfView, gameplayFieldOfView),
+                "the stage clears once at the configured time, then restores HUD and the gameplay lens");
+            Capture("Boss-Death-Reward");
         }
 
         private IEnumerator PlayBossEntrance(StageData stage)
@@ -1008,6 +1081,36 @@ namespace ProjectU.Editor
                 Mathf.Approximately(lens.fieldOfView, gameplayFieldOfView),
                 "stopping during the cinematic restores the prior HUD state and lens and clears the boss");
             hud.enabled = true;
+
+            IEnumerator ending = ReachBossOutro(stage);
+            while (ending.MoveNext()) yield return ending.Current;
+            game.StopGame();
+            yield return new WaitForSeconds(stage.BossClearDelay + 0.05f);
+            Check(game.Result == GameResult.Stopped && !game.IsEndingBossStage && game.IsGameplayEnabled &&
+                !runner.IsRunning && !runner.IsComplete && !ui.IsRewardVisible && hud.enabled &&
+                Mathf.Approximately(lens.fieldOfView, gameplayFieldOfView),
+                "stopping the boss outro restores the view and cancels delayed clearance");
+
+            ending = ReachBossOutro(stage);
+            while (ending.MoveNext()) yield return ending.Current;
+            player.Dead();
+            yield return null;
+            Check(game.Result == GameResult.Lost && !game.IsEndingBossStage && !game.IsGameplayEnabled &&
+                !runner.IsRunning && !runner.IsComplete && !ui.IsRewardVisible && hud.enabled &&
+                Mathf.Approximately(lens.fieldOfView, gameplayFieldOfView),
+                "player death during the outro cancels clearance and restores the view before defeat");
+        }
+
+        private IEnumerator ReachBossOutro(StageData stage)
+        {
+            probe.PlaceNearStarter();
+            yield return probe.WaitForStarter();
+            yield return probe.HoldInteract(probe.StartButton.HoldDuration);
+            yield return new WaitForSeconds(stage.BossSpawnDelay + 7f);
+            Check(!game.IsIntroducing && game.State == StageState.OnStage, "boss combat starts before testing outro cancellation");
+            Enemies().Single().GetComponent<Mortal>().Dead();
+            yield return null;
+            Check(game.IsEndingBossStage && !game.IsGameplayEnabled, "boss outro is active before cancellation");
         }
 
         private void CheckWaveAssets(WaveData wave, EnemyAI[] enemies)

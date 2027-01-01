@@ -8,6 +8,7 @@ namespace ProjectU
     {
         private const float EntranceFrameRate = 60f;
         private const float EntranceFieldOfView = 36f;
+        private const float OutroFieldOfView = 38f;
 
         [SerializeField] private PlayerCamera playerCamera;
         [SerializeField] private Transform playerStart;
@@ -23,6 +24,9 @@ namespace ProjectU
         private Transform hips;
         private Transform head;
         private Vector3 shotPosition;
+        private Quaternion outroFacing;
+        private Vector3 outroFocus;
+        private float outroDuration;
         private float gameplayFieldOfView;
         private float holdDuration;
         private double startedAt;
@@ -37,8 +41,6 @@ namespace ProjectU
         internal void Begin(EnemyAI subject, float landDuration)
         {
             boss = subject;
-            viewCamera = playerCamera.GetComponent<Camera>();
-            gameplayFieldOfView = viewCamera.fieldOfView;
             Animator animator = boss.GetComponentInChildren<Animator>();
             if (animator != null && animator.isHuman)
             {
@@ -53,6 +55,28 @@ namespace ProjectU
             }
             shotPosition = boss.transform.position + boss.transform.rotation * shotOffset;
             holdDuration = landDuration;
+            CaptureView();
+            playerCamera.FacePoint(boss.transform.position + Vector3.up * 1.35f);
+            ApplyShot(0f, 0f);
+        }
+
+        internal void BeginOutro(EnemyAI subject, float duration)
+        {
+            if (subject == null || playerCamera == null || !playerCamera.isActiveAndEnabled) return;
+            Transform root = subject.transform;
+            outroFacing = root.rotation;
+            Animator animator = subject.GetComponentInChildren<Animator>(true);
+            focus = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
+            outroFocus = focus != null ? focus.position : root.position + Vector3.up * 1.2f;
+            outroDuration = duration;
+            CaptureView();
+            AdvanceOutro();
+        }
+
+        private void CaptureView()
+        {
+            viewCamera = playerCamera.GetComponent<Camera>();
+            gameplayFieldOfView = viewCamera.fieldOfView;
             startedAt = Time.timeAsDouble;
             IsPlaying = true;
             overlayStates = new bool[overlays.Length];
@@ -63,8 +87,28 @@ namespace ProjectU
                 overlayStates[index] = overlay.enabled;
                 overlay.enabled = false;
             }
-            playerCamera.FacePoint(boss.transform.position + Vector3.up * 1.35f);
-            ApplyShot(0f, 0f);
+        }
+
+        internal void AdvanceOutro()
+        {
+            if (!IsPlaying || playerCamera == null || !playerCamera.isActiveAndEnabled) return;
+            float elapsed = (float)(Time.timeAsDouble - startedAt);
+            float handoff = Mathf.Min(returnDuration, outroDuration * 0.25f);
+            float shotDuration = outroDuration - handoff;
+            float travel = Ease(elapsed, 0f, shotDuration);
+            float blend = Ease(elapsed, shotDuration, outroDuration);
+
+            if (focus != null && focus.gameObject.activeInHierarchy)
+                outroFocus = Vector3.Lerp(outroFocus, focus.position, 1f - Mathf.Exp(-9f * Time.deltaTime));
+            Vector3 target = outroFocus + Vector3.up * 0.18f;
+            Vector3 offset = outroFacing * (Quaternion.Euler(0f, Mathf.Lerp(36f, 68f, travel), 0f)
+                * Vector3.forward * Mathf.Lerp(5.2f, 6.6f, travel)) + Vector3.up * Mathf.Lerp(1.6f, 2.5f, travel);
+            Vector3 position = playerCamera.ResolvePosition(target, offset);
+            Quaternion rotation = Quaternion.LookRotation(-offset);
+            Transform view = playerCamera.transform;
+            view.SetPositionAndRotation(Vector3.Lerp(position, view.position, blend),
+                Quaternion.Slerp(rotation, view.rotation, blend));
+            viewCamera.fieldOfView = Mathf.Lerp(OutroFieldOfView, gameplayFieldOfView, blend);
         }
 
         // GameManager runs after PlayerCamera has resolved its gameplay follow pose.
