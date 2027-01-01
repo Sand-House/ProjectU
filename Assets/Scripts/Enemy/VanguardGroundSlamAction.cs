@@ -117,7 +117,9 @@ namespace ProjectU
         private void ShowImpact()
         {
             HideAttackAlert();
-            Brain.Effects.PlayEffectAtOnce(EffectType.LandingPlasma);
+            var data = (MeleeAttackData)Attack.Data;
+            Brain.Effects.PlayEffectAtOnce(EffectType.VanguardGroundSlam,
+                new VanguardGroundSlamEffect.Impact(OwnerTransform.position, data.Range));
         }
 
         protected override bool TryGetAttackAlertProgress(out float progress)

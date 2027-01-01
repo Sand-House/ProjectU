@@ -18,6 +18,7 @@ namespace ProjectU
         private bool followingUp;
 
         private VanguardDashContactAttack ContactAttack => (VanguardDashContactAttack)Attack;
+        protected override EffectType SlashEffect => EffectType.VanguardForwardSlash;
         public override int AttackAlertStageCount => MaxDashes;
         public override string GetAttackAlertStageName(int index) => $"Dash {index + 1}";
 
@@ -49,6 +50,8 @@ namespace ProjectU
             followingUp = false;
             HideAttackAlert();
             SetSabers(true);
+            Vector3 center = OwnerTransform.position + Vector3.up * 1.75f;
+            Brain.Effects.PlayEffectAtOnce(SlashEffect, new VanguardSlashEffect.Sweep(center, direction, 2.55f, OwnerTransform));
         }
 
         protected override void TickActive(float deltaTime)

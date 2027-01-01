@@ -32,7 +32,7 @@ namespace ProjectU
 
         protected abstract Mesh CreateMesh();
 
-        private void OnDestroy()
+        protected virtual void OnDestroy()
         {
             if (mesh != null) Destroy(mesh);
         }

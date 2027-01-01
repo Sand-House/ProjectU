@@ -89,6 +89,7 @@ MonoBehaviour:
     - {fileID: 0}
     shotOffset: {x: 5, y: 3.8, z: 9}
     returnDuration: 0.85
+    vanguardUnit: {fileID: 11400000, guid: ba5c4c1cfe2fa764ab7569ce59a4d5de, type: 2}
   projectilePools:
   - {fileID: 0}
   rarityChances:

@@ -136,7 +136,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3246b29dd49244be808f46aa126d4fc3, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.Hitbox
   combatant: {fileID: 0}
   isCritical: 0
@@ -711,6 +711,14 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078212].beamWidth
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].beamWidth
+      value: 1.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078218].rightShot
       value: 8415239371242078220
       objectReference: {fileID: 0}
@@ -723,9 +731,17 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078212].beamMuzzle
+      value: 
+      objectReference: {fileID: 7888962377419209608}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078212].windupTime
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].beamMuzzle
+      value: 
+      objectReference: {fileID: 7888962377419209608}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078214].windupTime
       value: 0
@@ -803,6 +819,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078212].beamIntensity
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078212].lockedAimTime
       value: 1
       objectReference: {fileID: 0}
@@ -811,12 +831,12 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078214].finisherDelay
-      value: 1.7
+      propertyPath: managedReferences[8415239371242078214].beamIntensity
+      value: 0.85
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078214].finisherLockedAimTime
-      value: 1
+      propertyPath: managedReferences[8415239371242078214].finisherDelay
+      value: 1.7
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078214].useRootMotion
@@ -1035,6 +1055,10 @@ PrefabInstance:
       value: 0.4
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078214].finisherLockedAimTime
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078208].obstructionMask.m_Bits
       value: 4294967295
       objectReference: {fileID: 0}
@@ -1107,27 +1131,47 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078208].attackAlertStages.Array.size
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078210].attackAlertStages.Array.size
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371242078212].attackAlertStages.Array.size
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.size
       value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[0]
+      propertyPath: managedReferences[8415239371242078218].attackAlertStages.Array.size
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: managedReferences[8415239371905826816].attackAlertStages.Array.size
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: 'managedReferences[8415239371242078214].attackAlertStages.Array.data[0]'
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[1]
+      propertyPath: 'managedReferences[8415239371242078214].attackAlertStages.Array.data[1]'
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[2]
+      propertyPath: 'managedReferences[8415239371242078214].attackAlertStages.Array.data[2]'
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[3]
+      propertyPath: 'managedReferences[8415239371242078214].attackAlertStages.Array.data[3]'
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 6219130167299351993, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
-      propertyPath: managedReferences[8415239371242078214].attackAlertStages.Array.data[4]
+      propertyPath: 'managedReferences[8415239371242078214].attackAlertStages.Array.data[4]'
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6779140257815239463, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
@@ -1149,6 +1193,14 @@ PrefabInstance:
     - target: {fileID: 7741458857360556725, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
       propertyPath: requireHitbox
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9081000000000000043, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: death
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 9081000000000000043, guid: f8ab349a2cb4c2f4493d437a7be41933, type: 3}
+      propertyPath: landing
+      value: 
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1186,7 +1238,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a4b06b3edec4f2c4fb9ba5d9735a0966, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectU.VanguardEvasion
   animator: {fileID: 6148577113774501412}
   cooldownOptions:

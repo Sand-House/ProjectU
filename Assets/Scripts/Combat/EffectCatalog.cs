@@ -9,7 +9,11 @@ namespace ProjectU
         StunStars = 1,
         PulseRifle = 2,
         SlayerImpact = 3,
-        SlayerCharge = 4
+        SlayerCharge = 4,
+        VanguardBeam = 5,
+        VanguardSpinSlash = 6,
+        VanguardForwardSlash = 7,
+        VanguardGroundSlam = 8
     }
 
     [CreateAssetMenu(menuName = "ProjectU/Effects/Catalog")]

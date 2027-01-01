@@ -581,6 +581,7 @@ namespace ProjectU.Editor
                 Check(Mathf.Abs(Mathf.DeltaAngle(roots[i * 2], roots[i * 2 + 2]) - turns[i]) < 1f,
                     $"Eight-way scripted turn {i + 1}.");
             Check(player.Mortal.HP < damageBefore, "Opening projectile at muzzle height damages the grounded target.");
+            Check(boss.GetComponentInChildren<VanguardBeamEffect>() == null, "The ordinary eight-way volleys only fire projectiles.");
             PlaceTarget(start + new Vector3(5.6f, 0f, 2.3f));
             Vector3 lockedHeading = player.transform.position - boss.transform.position;
             yield return new WaitForSeconds(0.55f);
@@ -603,10 +604,15 @@ namespace ProjectU.Editor
             yield return WaitForRecovery(action);
             Check(Math.Abs(Time.timeAsDouble - alertAt - 0.8d) <= 2f * Frame,
                 "The saved finisher override warns 0.8 game seconds before impact.");
-            var impact = boss.GetComponentInChildren<SlayerImpactEffect>();
+            var impact = boss.GetComponentInChildren<VanguardBeamEffect>();
             Check(player.Mortal.HP == damageBefore && ActiveAlert() == null && impact != null &&
                 Vector3.Angle(impact.transform.forward, lockedHeading) < 1f,
-                "A late dodge avoids the finisher and the impact follows the locked heading.");
+                "A late dodge avoids the finisher and the beam follows the locked heading.");
+            var muzzle = ((ProjectileAttack)action.Attack).Origin;
+            Check(Vector3.Distance(impact.transform.position, muzzle.position) < 0.08f &&
+                Mathf.Abs(impact.transform.lossyScale.x - 1.15f) < 0.01f &&
+                Mathf.Abs(EffectFloat(impact, "_Intensity") - 0.85f) < 0.01f,
+                "The finisher uses the animated right muzzle and saved weak beam settings.");
             Check(action.CooldownRemaining > 20f && !action.TryStartFor(player), "Eight-way starts its own cooldown.");
             action.ResetForStage();
         }
@@ -725,6 +731,18 @@ namespace ProjectU.Editor
             Begin(action);
             yield return WaitForRecovery(action);
             Check(player.Mortal.HP == hp - 35, "Charged rectangle applies real damage once.");
+            var beam = boss.GetComponentInChildren<VanguardBeamEffect>();
+            Check(beam != null && Vector3.Angle(beam.transform.forward, Vector3.forward) < 1f &&
+                Mathf.Abs(beam.transform.lossyScale.x - 2f) < 0.01f && Mathf.Abs(EffectFloat(beam, "_Intensity") - 1.8f) < 0.01f,
+                "The dedicated charged shot uses a wider and brighter beam.");
+            Vector3 endpoint = beam.transform.TransformPoint(Vector3.forward);
+            Transform muzzle = ((ProjectileAttack)Action<VanguardEightWayAction>().Attack).Origin;
+            yield return new WaitForSeconds(0.18f);
+            Check(Vector3.Distance(beam.transform.position, muzzle.position) < 0.08f &&
+                Vector3.Distance(beam.transform.TransformPoint(Vector3.forward), endpoint) < 0.01f,
+                "The beam follows the recoiling muzzle and keeps its locked endpoint.");
+            yield return new WaitForSeconds(0.3f);
+            Check(!beam.gameObject.activeSelf, "The beam expires and is ready for reuse.");
             action.ResetForStage();
         }
 
@@ -754,11 +772,16 @@ namespace ProjectU.Editor
 
             yield return WaitForRecovery(action);
             Check(player.Mortal.HP == hp - 35, $"{action.GetType().Name} deals finisher damage across the arena.");
-            var impact = boss.GetComponentInChildren<SlayerImpactEffect>();
-            Bounds arena = GameObject.Find("Arena Floor (50 x 50)").GetComponent<Collider>().bounds;
-            float diagonal = new Vector2(arena.size.x, arena.size.z).magnitude;
-            Check(impact != null && impact.transform.lossyScale.z >= diagonal,
-                $"{action.GetType().Name} shows an impact at least as long as the arena diagonal.");
+            var beam = boss.GetComponentInChildren<VanguardBeamEffect>();
+            Check(beam != null, $"{action.GetType().Name} displays its beam.");
+            float targetDistance = Vector3.Dot(far.position - beam.transform.position, beam.transform.forward);
+            float beamLength = beam.transform.lossyScale.z;
+            var arenaMask = ((MeleeAttackData)(action is VanguardEightWayAction ? action.GetAttack(2) : action.Attack).Data).ObstructionMask;
+            RaycastHit[] contacts = Physics.RaycastAll(beam.transform.position, beam.transform.forward, 75f, arenaMask, QueryTriggerInteraction.Ignore);
+            float wall = contacts.Where(hit => hit.collider.name.EndsWith("Wall", StringComparison.Ordinal))
+                .Select(hit => hit.distance).DefaultIfEmpty(float.PositiveInfinity).Min();
+            Check(beamLength >= targetDistance - 0.2f && beamLength <= wall + 0.05f,
+                $"{action.GetType().Name} reaches across the arena and stops at solid world geometry.");
             action.ResetForStage();
         }
 
@@ -790,6 +813,10 @@ namespace ProjectU.Editor
                 yield return new WaitForSeconds(0.76f);
                 Check(sabers.All(saber => saber.activeSelf) && boss.transform.position.z > start.z + 0.3f,
                     "Dash deploys both sabers and moves on the arena NavMesh.");
+                var slash = boss.GetComponentInChildren<VanguardSlashEffect>();
+                Check(slash != null && slash.name == "Vanguard Forward Slash" &&
+                    Vector3.Distance(slash.transform.position, boss.transform.position + Vector3.up * 1.75f) < 0.03f,
+                    "The forward crescent follows the moving boss through the swing.");
                 yield return WaitForRecovery(action);
                 Check(executed - before == expected, $"Dash chain executes {expected} contacts.");
                 Check(audibleReleases - beforeAudio == expected, $"All {expected} dash releases play the spatial slash sound.");
@@ -889,6 +916,8 @@ namespace ProjectU.Editor
             action.Attack.OnExecuted -= RecordSpin;
             Check(played, "Spin release plays its spatial slash sound at the attack origin.");
             Check(player.Mortal.HP == hp - 26 && sabers.All(saber => saber.activeSelf), "Spin damages the rear and deploys sabers.");
+            Check(boss.GetComponentInChildren<VanguardSlashEffect>()?.name == "Vanguard Spin Slash",
+                "The spin starts its circular blade effect at the hit.");
             CrowdControl status = boss.GetComponent<Combatant>().CrowdControl;
             Check(status.IsImmune && status.ApplyStun(1f) == null && status.ApplySlow(0.3f, 0.5f) == null,
                 "A boss rejects timed stun and persistent slow.");
@@ -950,6 +979,11 @@ namespace ProjectU.Editor
             Check(impacts.Count == 1 && AtLanding(impacts[0], first) && player.Mortal.HP == hp - 32 &&
                 action.Phase == ActionPhase.Active && boss.Motor.IsGrounded && ActiveAlert() == null,
                 "The first landing damages once, restores navigation, and begins the follow-up pause.");
+            var slam = boss.GetComponentInChildren<VanguardGroundSlamEffect>();
+            Check(slam != null && AtLanding(slam.transform.position, first) &&
+                slam.GetComponentsInChildren<ParticleSystem>().Count(particles => particles.particleCount > 0) == 2 &&
+                Mathf.Abs(EffectFloat(slam, "_Radius") - 4.2f) < 0.001f,
+                "The first strike emits dust and debris at the landing point and sizes the shockwave to the impact.");
             Check(action.CooldownRemaining > 13.8f && action.CooldownRemaining <= 14f, "Cooldown starts on the first impact.");
 
             PlaceTarget(second);
@@ -963,6 +997,8 @@ namespace ProjectU.Editor
             Check(impacts.Count == 2 && AtLanding(impacts[1], second) && player.Mortal.HP == hp - 64 &&
                 action.CooldownRemaining < 12f && !action.TryStartFor(player),
                 "The second landing deals damage without resetting the cooldown.");
+            Check(slam.gameObject.activeSelf && AtLanding(slam.transform.position, second),
+                "The follow-up plays the effect again at the new strike point.");
             action.ResetForStage();
 
             ResetPosition();
@@ -993,7 +1029,8 @@ namespace ProjectU.Editor
             Check(boss.Motor.IsGrounded && boss.Motor.Agent.updatePosition && Mathf.Abs(boss.transform.position.y - start.y) < 0.05f &&
                 ActiveAlert() == null, "Cancelling an airborne leap restores the agent and clears the warning.");
             yield return new WaitForSeconds(0.8f);
-            Check(impacts.Count == 3 && player.Mortal.HP == hp, "Cancelled jumps do not apply delayed damage.");
+            Check(impacts.Count == 3 && player.Mortal.HP == hp && !slam.gameObject.activeSelf,
+                "Cancelled jumps produce neither a delayed hit nor impact particles.");
 
             ResetPosition();
             PlaceTarget(first);
@@ -1008,6 +1045,13 @@ namespace ProjectU.Editor
             action.ResetForStage();
             PlayerActionValidationUtility.Set(action, "attackAlertLeadTime", savedLeadTime);
             UnityEngine.Random.state = random;
+        }
+
+        private static float EffectFloat(EffectBase effect, string name)
+        {
+            var properties = new MaterialPropertyBlock();
+            effect.GetComponent<MeshRenderer>().GetPropertyBlock(properties);
+            return properties.GetFloat(name);
         }
 
         private static bool AtLanding(Vector3 actual, Vector3 destination)

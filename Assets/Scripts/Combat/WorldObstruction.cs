@@ -19,6 +19,14 @@ namespace ProjectU
             return false;
         }
 
+        internal static float DistanceToWorld(Vector3 origin, Vector3 direction, float distance, int mask)
+        {
+            float nearest = distance;
+            foreach (RaycastHit hit in Physics.RaycastAll(origin, direction, distance, mask, QueryTriggerInteraction.Ignore))
+                if (hit.distance < nearest && IsWorld(hit.collider)) nearest = hit.distance;
+            return nearest;
+        }
+
         private static bool IsWorld(Collider collider)
             => collider != null && collider.GetComponentInParent<Combatant>() == null && !Hitbox.TryResolve(collider, out _, out _) &&
                 collider.GetComponentInParent<ProjectileBase>() == null;

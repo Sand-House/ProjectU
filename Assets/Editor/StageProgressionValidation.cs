@@ -859,6 +859,9 @@ namespace ProjectU.Editor
             double acceptedAt = -1d;
             double spawnedAt = -1d;
             int starts = 0;
+            var camera = FindFirstObjectByType<PlayerCamera>();
+            var lens = camera.GetComponent<Camera>();
+            float gameplayFieldOfView = lens.fieldOfView;
             game.OnGameplayEnabledChanged += OnGameplayChanged;
             runner.OnWaveStarted += OnWaveStarted;
             void OnGameplayChanged(bool enabled)
@@ -887,10 +890,9 @@ namespace ProjectU.Editor
 
                 EnemyAI boss = Enemies().Single();
                 var animator = boss.GetComponentInChildren<Animator>();
-                var camera = FindFirstObjectByType<PlayerCamera>();
                 Canvas hud = player.GetComponent<PlayerHUD>().Canvas;
                 Vector3 root = boss.transform.position;
-                Vector3 shot = camera.transform.position;
+                Vector3 openingPosition = camera.transform.position;
                 var marker = GameObject.Find("Boss Intro Player Start").transform;
                 yield return null;
                 Check(Vector3.Distance(player.transform.position, marker.position) < 0.1f &&
@@ -901,19 +903,53 @@ namespace ProjectU.Editor
                     animator.GetCurrentAnimatorClipInfo(0).Any(info => info.clip.name == "mid_boss_entrance") &&
                     boss.GetComponentInChildren<LandingPlasmaEffect>(true) == null,
                     "the saved entrance clip plays without a spawn plasma instance");
+                Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                Check(hips.position.y > root.y + 5f && camera.transform.right.y < -0.06f &&
+                    Mathf.Approximately(lens.fieldOfView, 36f), "the first shot tracks the airborne entrance with the preview lens and roll");
                 Capture("Boss-Entrance");
-                yield return new WaitForSeconds(2.5f);
+
+                yield return new WaitUntil(() => Time.timeAsDouble - spawnedAt >= 1.22d);
+                Vector3 flightPosition = camera.transform.position;
+                Check(Vector3.Distance(openingPosition, flightPosition) > 3f && camera.transform.right.y < 0f,
+                    "the camera tracks in during the opening flyby");
+                yield return new WaitUntil(() => Time.timeAsDouble - spawnedAt >= 1.3d);
+                Check(Vector3.Distance(flightPosition, camera.transform.position) > 3f && camera.transform.right.y > 0.06f,
+                    "the descent cuts to the side angle with opposite roll");
+                Capture("Boss-Descent");
+
+                yield return new WaitUntil(() => Time.timeAsDouble - spawnedAt >= 2.45d);
                 Check(game.IsIntroducing && !game.IsGameplayEnabled && !boss.CanAct &&
                     Vector3.Distance(root, boss.transform.position) < 0.01f && boss.Motor.Agent.isOnNavMesh &&
-                    Vector3.Distance(shot, camera.transform.position) < 0.01f,
-                    "the camera holds the shot and the boss root stays on its reserved NavMesh point");
+                    Vector3.Distance(hips.position, camera.transform.position) < 2.85f,
+                    "the braking cut closes in while the boss root stays on its reserved NavMesh point");
                 Capture("Boss-Landed");
+
+                yield return new WaitUntil(() => Time.timeAsDouble - spawnedAt >= 3.45d);
+                Check(Vector3.Distance(hips.position, camera.transform.position) > 5.5f &&
+                    Mathf.Approximately(lens.fieldOfView, 36f), "the camera widens as the boss raises the weapon");
+                Capture("Boss-Weapon-Raise");
+                yield return new WaitUntil(() => Time.timeAsDouble - spawnedAt >= 3.85d);
+                Check(Vector3.Distance(hips.position, camera.transform.position) < 3.6f &&
+                    Mathf.Approximately(lens.fieldOfView, 22f), "the push-in reaches the close-up as the weapon levels");
+                Capture("Boss-Aim");
+                yield return new WaitUntil(() => Time.timeAsDouble - spawnedAt >= 4.9d);
+                Check(lens.fieldOfView < 26f && game.IsIntroducing && !boss.CanAct && !hud.enabled,
+                    "the camera stays tight through the extended aim while combat remains locked");
+                yield return new WaitUntil(() => Time.timeAsDouble - spawnedAt >= 5.65d);
+                Check(Vector3.Distance(hips.position, camera.transform.position) > 5.9f &&
+                    Mathf.Abs(lens.fieldOfView - 36f) < 0.1f, "the final pullback restores the wide arena shot before the handoff");
+                Capture("Boss-Pullback");
+
+                yield return new WaitUntil(() => Time.timeAsDouble - spawnedAt >= 6.18d);
+                Check(game.IsIntroducing && !game.IsGameplayEnabled && lens.fieldOfView > 36f &&
+                    lens.fieldOfView < gameplayFieldOfView, "the shoulder handoff blends the lens while input remains locked");
+                Capture("Boss-Handoff");
                 for (int frame = 0; frame < 300 && game.IsIntroducing; frame++) yield return null;
                 Vector3 toBoss = boss.transform.position + Vector3.up * 1.35f - camera.transform.position;
                 Check(!game.IsIntroducing && game.IsGameplayEnabled && hud.enabled && starts == 1 &&
                     Vector3.Dot(camera.transform.forward, toBoss.normalized) > 0.99f &&
-                    Vector3.Distance(shot, camera.transform.position) > 3f,
-                    "the camera returns to the shoulder aimed at the boss before restoring input");
+                    Mathf.Approximately(lens.fieldOfView, gameplayFieldOfView),
+                    "the camera returns to the shoulder with the gameplay lens before restoring input");
                 yield return null;
                 Check(boss.CanAct && boss.State != EnemyState.Land, "the boss can act after the camera return");
                 Capture("Boss-Combat-Start");
@@ -940,6 +976,8 @@ namespace ProjectU.Editor
                 "stopping during the reservation cancels the spawn and restores the device");
 
             var center = runner.SpawnManager.ArenaCenterSpawner;
+            var lens = FindFirstObjectByType<PlayerCamera>().GetComponent<Camera>();
+            float gameplayFieldOfView = lens.fieldOfView;
             var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
             blocker.transform.position = center.transform.position + Vector3.up;
             blocker.transform.localScale = Vector3.one * (2f * center.HalfExtent);
@@ -959,14 +997,16 @@ namespace ProjectU.Editor
             yield return null;
             yield return null;
             Check(!game.IsPreparingBossIntro && game.IsIntroducing && !game.IsGameplayEnabled &&
-                !game.IsSpawnFailed && runner.RemainingEnemyCount == 1 && Enemies().Length == 1,
+                !game.IsSpawnFailed && runner.RemainingEnemyCount == 1 && Enemies().Length == 1 &&
+                Mathf.Approximately(lens.fieldOfView, 36f),
                 "G retries the pending spawn and starts the cinematic once");
 
             game.StopGame();
             yield return null;
             Check(!game.IsIntroducing && game.IsGameplayEnabled && !hud.enabled &&
-                game.State == StageState.BeforeStage && !runner.IsRunning && Enemies().Length == 0,
-                "stopping during the cinematic restores the prior HUD state and clears the boss");
+                game.State == StageState.BeforeStage && !runner.IsRunning && Enemies().Length == 0 &&
+                Mathf.Approximately(lens.fieldOfView, gameplayFieldOfView),
+                "stopping during the cinematic restores the prior HUD state and lens and clears the boss");
             hud.enabled = true;
         }
 

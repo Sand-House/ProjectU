@@ -14,6 +14,9 @@ namespace ProjectU
         [SerializeField, Min(0f), Tooltip("Seconds at normal attack speed to hold the finisher aim before firing.")]
         private float finisherLockedAimTime = VanguardChargedShotAction.DefaultLockedAimTime;
         [SerializeField, Min(0.01f)] private float turnDuration = 0.24f;
+        [SerializeField] private Transform beamMuzzle;
+        [SerializeField, Min(0f)] private float beamIntensity = 0.85f;
+        [SerializeField, Min(0.1f)] private float beamWidth = 1.15f;
 
         private AttackBase currentAttack;
         private int volleys;
@@ -93,7 +96,7 @@ namespace ProjectU
             if (ExecuteFollowUp(finisher.Origin.position, OwnerTransform.forward))
             {
                 HideAttackAlert();
-                VanguardChargedShotAction.ShowImpact(Brain, finisher, OwnerTransform.forward);
+                VanguardBeamEffect.Play(Brain.Effects, finisher, beamMuzzle, OwnerTransform.forward, beamIntensity, beamWidth);
                 FinishActive();
             }
             else Cancel(ActionCancelReason.Disabled);

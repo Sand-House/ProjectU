@@ -9,6 +9,9 @@ namespace ProjectU
         internal const float DefaultLockedAimTime = 1f;
 
         [SerializeField, Min(0f)] private float lockedAimTime = DefaultLockedAimTime;
+        [SerializeField] private Transform beamMuzzle;
+        [SerializeField, Min(0f)] private float beamIntensity = 1.8f;
+        [SerializeField, Min(0.1f)] private float beamWidth = 2f;
         private bool aimLocked;
 
         protected override void OnAccepted(in ActionContext request)
@@ -33,17 +36,8 @@ namespace ProjectU
             Vector3 direction = OwnerTransform.forward;
             if (!ExecuteOpening(Attack.Origin.position, direction)) return ActionResult.Failed;
             HideAttackAlert();
-            ShowImpact(Brain, (MeleeAttack)Attack, direction);
+            VanguardBeamEffect.Play(Brain.Effects, (MeleeAttack)Attack, beamMuzzle, direction, beamIntensity, beamWidth);
             return ActionResult.Completed;
-        }
-
-        internal static void ShowImpact(EnemyAI brain, MeleeAttack attack, Vector3 direction)
-        {
-            var data = (MeleeAttackData)attack.Data;
-            attack.GetVolume(attack.LastAttackPosition, direction, out Vector3 center, out Vector3 forward);
-            center.y = brain.transform.position.y;
-            brain.Effects.PlayEffectAtOnce(EffectType.SlayerImpact,
-                new AttackAlertArea(AttackAlertShape.Rectangle, center, forward, data.Range, data.Width));
         }
 
         protected override bool TryGetAttackAlert(out AttackAlertArea area)

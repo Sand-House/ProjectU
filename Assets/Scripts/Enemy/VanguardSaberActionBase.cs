@@ -7,6 +7,7 @@ namespace ProjectU
     public abstract class VanguardSaberActionBase : EnemyPatternActionBase
     {
         [SerializeField] private GameObject[] plasmaSabers = Array.Empty<GameObject>();
+        protected abstract EffectType SlashEffect { get; }
 
         protected void SetSabers(bool active)
         {
@@ -23,6 +24,7 @@ namespace ProjectU
         protected override void Cleanup(ActionCancelReason reason)
         {
             SetSabers(false);
+            Brain?.Effects?.Stop(SlashEffect);
             base.Cleanup(reason);
         }
     }
